@@ -1,0 +1,4 @@
+# s9a mutants (name | outcome | commit | test | first failure line)
+a setting kept without its confirm | killed | f57ba7f1e | ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test user_profile an_import_keeps_what_is_confirmed | assertion `left == right` failed: a setting kept without its confirm
+the hidden name drawn | killed | f57ba7f1e | ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test user_profile a_create_and_an_export_are_reviewed | a hidden name or a passphrase drawn: scaas-tui
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure
