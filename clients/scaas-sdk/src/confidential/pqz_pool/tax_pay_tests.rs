@@ -173,6 +173,7 @@ impl Paying {
             read_agreed: false,
             paid_confirmed: vec![],
             least_deposits: None,
+            second_auditor: None,
         }
     }
 
@@ -229,6 +230,11 @@ impl Paying {
             hidden: false,
             paid: None,
         });
+        if let Some(a) = p.t.extra.get("a") {
+            let of = |k: &str| word_field(a, k).unwrap().try_into().unwrap();
+            let named = (of("secondAuditorUA"), of("payId"));
+            self.w.second.insert(key, named);
+        }
         self.w.land();
         self.w.scan().await;
         hex(&word_field(m, "nullifier").unwrap())
@@ -856,6 +862,7 @@ async fn pool_tax_step_a_same_as_untaxed() {
         confirmed: None,
         change: None,
         valid_blocks: ask.valid_blocks,
+        second_auditor: None,
     };
     let plain = p.w.sdk.confidential().pqz_anon_withdraw(plain).await;
     let plain = plain.unwrap();
@@ -1329,6 +1336,7 @@ async fn submitted_as(taxed: bool) -> (Paying, String, String) {
                 confirmed: None,
                 change: None,
                 valid_blocks: 100,
+                second_auditor: None,
             };
             p.w.sdk.confidential().pqz_anon_withdraw(r).await.unwrap()
         }
@@ -1617,4 +1625,86 @@ async fn the_taxed_fit_counts_the_verdict() {
     // recovery is in the row
     assert_eq!(with - plain, 96 * 16);
     assert_eq!((p.proofs(), shelf.put.lock().unwrap().len()), (0, 0));
+}
+
+/// SAU-0028, SAU-0039, SAU-0070: with a second auditor the one review says everything of it, both steps are its forms', and its refusals come
+/// before anything is proved.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_with_a_second_auditor() {
+    use super::super::paid_second::tests::{with_second, SECOND};
+    let mut p = Paying::new(FITS).await;
+    let of = |p: &Paying, ua: [u8; 32]| PqzAnonTaxPay {
+        second_auditor: Some(hex(&ua)),
+        ..p.ask()
+    };
+    let gas = with_second(rows(FITS), 5_000_000);
+    p.w.with_second(rows(FITS)).await;
+    const NO_KEY: W = [0x5e; 32];
+    for ua in [SECOND, NO_KEY].map(B256::from) {
+        p.answer(REG, kindOfCall { ua }, 0x0142u32.abi_encode());
+    }
+    let none = (NO_KEY, Address::ZERO);
+    p.w.node.s.lock().unwrap().keyed_apart.push(none);
+    let bare = p.review(of(&p, SECOND)).await;
+    assert_eq!(bare.err().unwrap().code(), "GasUnquoted");
+    p.w.with_second(gas).await;
+    for (ua, want) in [
+        ([0; 32], "SecondAuditorRequired"),
+        (OTHER, "SecondAuditorAsParty"),
+        (TAX, "SecondAuditorAsParty"),
+        (NO_KEY, "SecondAuditorKeyMissing"),
+    ] {
+        let r = PqzAnonTaxPay {
+            payment: format!("order-{}", ua[0]),
+            ..of(&p, ua)
+        };
+        assert_eq!(p.review(r).await.err().unwrap().code(), want);
+    }
+    let r = p.review(of(&p, SECOND)).await.unwrap();
+    assert_eq!(p.proofs(), 0);
+    let f = r.fields();
+    assert_eq!(shown(&f, "secondAuditor.ua"), Some(hex(&SECOND)));
+    assert_eq!(shown(&f, "secondAuditor.keyVersion"), Some("1".into()));
+    for k in ["cost", "private", "after", "reference", "reads"] {
+        assert!(shown(&f, &format!("secondAuditor.{k}")).is_some(), "{k}");
+    }
+    let a = p.pay(r, true).await.unwrap();
+    assert_eq!(a.entry(), "mtxPoolWithdrawStepASecondAuditor");
+    let nf = p.land(&a).await;
+    let b = ready(p.next(p.on(&nf)).await.unwrap());
+    assert_eq!(b.entry(), ENTRY_SECOND);
+    let ends = &b.t.pqz_pool.get().unwrap().ends;
+    assert!(matches!(ends, Ends::Continuation { event: 10, .. }));
+    let f = b.review();
+    assert_eq!(shown(&f, "secondAuditor.ua"), Some(hex(&SECOND)));
+    assert_eq!(shown(&f, "secondAuditor.cost"), None);
+}
+
+/// SAU-0070: on a token with the taxed way out, an untaxed step A with a second auditor says when that one does not fit the chain, and is not
+/// shown at all where the chain has no figure of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_untaxed_step_a_with_a_second_auditor_names_the_ways_out() {
+    use super::super::paid_second::tests::{with_second, SECOND};
+    let mut p = Paying::new(FITS).await;
+    let id = B256::from(PQZH_POOL_TAX_ID_MDS);
+    p.answer(TOKEN, poolTaxPsidCall {}, id.abi_encode());
+    let all = with_second(rows(FITS), 5_000_000);
+    let taxed = |b: &GasBase| b.entry == ENTRY_SECOND && b.kind.starts_with("pqz.0");
+    for (figure, want) in [
+        (Some(5_000_000), Ok(false)),
+        (Some(1 << 24), Ok(true)),
+        (None, Err("GasUnquoted")),
+    ] {
+        let mut g = all.clone();
+        g.base.retain(|b| figure.is_some() || !taxed(b));
+        for b in g.base.iter_mut().filter(|b| taxed(b)) {
+            (b.gas, b.regular) = (figure.unwrap(), figure);
+        }
+        p.w.with_second(g).await;
+        let r = p.w.to_second(p.note);
+        assert_eq!(r.second_auditor.as_ref().unwrap().ua, hex(&SECOND));
+        let said = p.w.told_of(&r).await;
+        let said = said.map(|s| shown(&s.fields, "secondAuditor.waysOut").is_some());
+        assert_eq!(said.map_err(|e| e.code()), want);
+    }
 }

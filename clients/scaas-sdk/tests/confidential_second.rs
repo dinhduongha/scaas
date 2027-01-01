@@ -258,7 +258,12 @@ async fn a_missing_key_is_named_with_its_registration() {
     };
     for proven in [false, true] {
         let ptr = [if proven { 0u8 } else { 0xa5 }; 20];
-        let key = (1u64, alloy::primitives::Address::from(ptr), B256::ZERO, proven);
+        let key = (
+            1u64,
+            alloy::primitives::Address::from(ptr),
+            B256::ZERO,
+            proven,
+        );
         w.all(|c| answer(c, REGISTRY, at.clone(), key.abi_encode()));
         match review(&w, &r).await.err() {
             Some(SdkError::SecondAuditorKeyMissing(k)) => {
@@ -356,7 +361,11 @@ async fn an_offchain_token_is_refused_by_name() {
     r.accept_token_key_exposure = accepted(TOKEN);
     assert_eq!(code(review(&w, &r).await), "PoolReleaseUnsupported");
     r.second_auditor = None;
-    assert_ne!(code(build(&w, &r).await), "PoolReleaseUnsupported", "control");
+    assert_ne!(
+        code(build(&w, &r).await),
+        "PoolReleaseUnsupported",
+        "control"
+    );
 }
 
 /// SAU-0030: a token with the opening takes one payee, and says so before anything else of the payment is looked at.
@@ -367,7 +376,11 @@ async fn several_payees_on_an_opening_token_are_refused_first() {
     let r = transfer(&w, &[60, 40], &[9; 32]);
     assert_eq!(code(review(&w, &r).await), "OpUnsupported");
     let r = transfer(&w, &[60], &[9; 32]);
-    assert_eq!(code(review(&w, &r).await), "PoolReleaseUnsupported", "control");
+    assert_eq!(
+        code(review(&w, &r).await),
+        "PoolReleaseUnsupported",
+        "control"
+    );
 }
 
 /// A public fee is in the review by its amount and its payee; nothing of the payment is in a log line.
@@ -532,7 +545,14 @@ async fn a_hidden_fee_that_does_not_fit_is_never_replaced() {
     assert_eq!(line(&s, "payment.hiddenFee"), Some("3".into()));
     assert_eq!(line(&s, "warning.fee"), None, "it is hidden");
 
-    let w = taxed_world(|k| Some(if k == "pqz.010" { 40_000_000 } else { 3_000_000 })).await;
+    let w = taxed_world(|k| {
+        Some(if k == "pqz.010" {
+            40_000_000
+        } else {
+            3_000_000
+        })
+    })
+    .await;
     match taxed_review(&w, &hidden(&w)).await.err() {
         Some(SdkError::HiddenFeeUnfit(f)) => {
             assert!(f.hidden.regular_gas > 40_000_000, "{f:?}");
@@ -556,5 +576,9 @@ async fn a_taxed_form_without_a_row_has_no_figure() {
     let w = taxed_world(|k| (k != "pqz.000").then_some(3_000_000)).await;
     assert_eq!(code(taxed_review(&w, &taxed(&w, "a")).await), "GasUnquoted");
     let w = taxed_world(|_| Some(3_000_000)).await;
-    assert_eq!(code(taxed_review(&w, &taxed(&w, "a")).await), "Ok", "control");
+    assert_eq!(
+        code(taxed_review(&w, &taxed(&w, "a")).await),
+        "Ok",
+        "control"
+    );
 }

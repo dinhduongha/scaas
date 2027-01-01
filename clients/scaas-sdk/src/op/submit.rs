@@ -197,7 +197,7 @@ pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value),
     if let Some((td, ex, slot)) = &p.t.owner {
         #[cfg(feature = "pqz")]
         let o = match p.t.tax.get() {
-            Some(t) => t.sign(t.shown(), k.signer()).map_err(SdkError::from)?,
+            Some(t) => t.sign(k.signer())?,
             None => sign_one(sdk, &k, td, ex).await?,
         };
         #[cfg(not(feature = "pqz"))]

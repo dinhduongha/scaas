@@ -55,6 +55,7 @@ impl World {
             confirmed: None,
             change: None,
             valid_blocks: 100,
+            second_auditor: None,
         }
     }
     async fn spends(&self, r: PqzAnonWithdraw) -> Result<Arc<Prepared>, SdkError> {

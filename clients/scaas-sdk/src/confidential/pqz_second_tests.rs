@@ -5,7 +5,12 @@ use super::*;
 
 const C: W = [7; 32];
 
-fn told(class: TokenKeyClass, logged: bool, form: Form, pay_id: Option<W>) -> Vec<(String, String)> {
+fn told(
+    class: TokenKeyClass,
+    logged: bool,
+    form: Form,
+    pay_id: Option<W>,
+) -> Vec<(String, String)> {
     let second = Second {
         ua: C,
         version: 4,
@@ -39,7 +44,10 @@ fn every_statement_is_said() {
         assert!(!line(&t, "reads").unwrap().contains("EVERY"));
         let tax = told(class, false, Form::Taxed, None);
         assert_eq!(line(&tax, "payId"), None);
-        assert_eq!(line(&tax, "reads").unwrap().contains("the TAX"), class.opening());
+        assert_eq!(
+            line(&tax, "reads").unwrap().contains("the TAX"),
+            class.opening()
+        );
         for steps in [false, true] {
             let of = |taxed| told(class, false, Form::Pool { steps, taxed }, Some([3; 32]));
             let (pool, taxed) = (of(false), of(true));
@@ -48,7 +56,10 @@ fn every_statement_is_said() {
             assert_eq!(line(&pool, "private"), Some(POOL_PRIVATE));
             assert_eq!(line(&pool, "after"), steps.then_some(AFTER_STEP_A));
             assert!(line(&pool, "reads").unwrap().contains("not who paid"));
-            assert_eq!(line(&taxed, "reads").unwrap().contains("the TAX"), class.opening());
+            assert_eq!(
+                line(&taxed, "reads").unwrap().contains("the TAX"),
+                class.opening()
+            );
         }
         // a payment from a balance says nothing of the pool
         assert_eq!(line(&t, "cost"), None);
@@ -66,7 +77,11 @@ fn every_statement_is_said() {
 fn the_excepted_class_is_told() {
     for class in [TokenKeyClass::Registry, SHARED, OPENED] {
         let t = told(class, true, Form::Transfer(1), None);
-        assert_eq!((line(&t, "exposure"), line(&t, "proof")), (None, None), "{class:?}");
+        assert_eq!(
+            (line(&t, "exposure"), line(&t, "proof")),
+            (None, None),
+            "{class:?}"
+        );
     }
     let pool = Form::Pool {
         steps: true,
@@ -89,7 +104,10 @@ fn the_excepted_class_is_told() {
 /// The one refusal of a token whose verdicts are its verifier's, and its control.
 #[test]
 fn a_verdict_with_a_second_auditor_is_refused_by_name() {
-    assert!(matches!(verdict_form(true), Err(SdkError::PoolReleaseUnsupported)));
+    assert!(matches!(
+        verdict_form(true),
+        Err(SdkError::PoolReleaseUnsupported)
+    ));
     assert!(verdict_form(false).is_ok());
 }
 

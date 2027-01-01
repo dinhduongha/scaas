@@ -96,9 +96,10 @@ pub(crate) struct Typed {
     pub owner: Option<(TypedData, Expect, &'static str)>,
     /// of a PQZ token that takes a proof by its hash: the job names it beside the proof ([`super::submit::name_proof`])
     pub hash_carry: bool,
-    /// a taxed payment's proof: its holder's statement is signed by it alone, over the terms it was built with (PTX-0042)
+    /// the proof of a taxed payment or of one with a second auditor: its holder's statement is signed by it alone, over the terms it
+    /// was built with (PTX-0042)
     #[cfg(feature = "pqz")]
-    pub tax: std::sync::OnceLock<scaas_ua::facade::pqz::ProvenTax>,
+    pub tax: std::sync::OnceLock<crate::confidential::Statement>,
     /// the signing key's index in a `SmartKeyAccount`
     pub key_index: U256,
     /// the entry's contract when it is not the domain's
@@ -363,10 +364,12 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
     ("mtxEnrolAuditorUA", &["gov_router"]),
     // SAU-0070: measured with the entries' own task; until then a payment with a second auditor is `GasUnquoted`
-    ("mtxConfidentialPayWithTaxSecondAuditor", &["zether"]),
-    ("mtxConfidentialTransferSecondAuditor", &["zether"]),
-    ("mtxPoolPayWithTaxSecondAuditor", &["zether"]),
-    ("mtxPoolWithdrawHiddenSecondAuditor", &["zether"]),
+    ("mtxConfidentialPayWithTaxSecondAuditor", &["pqz", "zether"]),
+    ("mtxConfidentialTransferSecondAuditor", &["pqz", "zether"]),
+    ("mtxPoolPayWithTaxSecondAuditor", &["pqz", "zether"]),
+    ("mtxPoolWithdrawHiddenSecondAuditor", &["pqz", "zether"]),
+    ("mtxPoolWithdrawStepASecondAuditor", &["pqz"]),
+    ("mtxPoolWithdrawStepBSecondAuditor", &["pqz"]),
 ];
 
 /// The entries whose reference rows are keyed by variant (PQP-0118, ZAP-0078: "The row's key"), each a fresh lane's alone: a
@@ -475,7 +478,9 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxPoolWithdrawHidden",
     "mtxPoolWithdrawHiddenSecondAuditor",
     "mtxPoolWithdrawStepA",
+    "mtxPoolWithdrawStepASecondAuditor",
     "mtxPoolWithdrawStepB",
+    "mtxPoolWithdrawStepBSecondAuditor",
     "mtxPqzCancelVerifier",
     "mtxPqzPoolExclude",
     "mtxPqzRevokeVerifier",
@@ -837,8 +842,11 @@ impl Reads {
     ) -> Result<(), SdkError> {
         let l = self.limits(sdk, chain_profile)?;
         let (rows, opt_in) = (&chain_profile.gas, &chain_profile.gas_opt_in);
-        let entry = crate::tax::fit::ENTRY;
+        let entry = f.entry();
         let sum = crate::tax::fit::execution(rows, opt_in, &sdk.gas_tables, entry, f)?;
+        if sum.is_none() && f.second {
+            return Err(SdkError::GasUnquoted);
+        }
         if sum.is_none() {
             return self.quoted_over(None);
         }
@@ -856,8 +864,54 @@ impl Reads {
                 Check::Of { gas, bytes } => (gas, bytes),
             },
         };
-        crate::tax::fit::fits(&t, f, l.regular, l.block)?;
+        if f.second {
+            // SAU-0070: a hidden fee that does not fit is refused beside the public one that does
+            let public = crate::tax::fit::TaxForm {
+                hidden_fee: false,
+                public_fee: true,
+                ..*f
+            };
+            let public = || match f.hidden_fee {
+                true => t.cost(&public),
+                false => Ok(None),
+            };
+            crate::confidential::second_fits(t.cost(f)?, public, &l)?;
+        } else {
+            crate::tax::fit::fits(&t, f, l.regular, l.block)?;
+        }
         self.quoted_over(sum)
+    }
+
+    /// The `(regular, regular + state)` gas of the transfer with a second auditor `(entry's struct, form)` by `signer`, over its form's row
+    /// and what its account's state adds, `parts`, at `calldata` bytes before its signatures; its quote is then over the same rows.
+    /// `None`: the chain has no measured row of the form (SAU-0070).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn second_cost(
+        &mut self,
+        sdk: &Sdk,
+        chain: &str,
+        (name, form): (&str, &str),
+        (signer, shape): (&KeyRef, &Value),
+        parts: &[(&str, u64)],
+        calldata: usize,
+    ) -> Result<Option<(u64, u64)>, SdkError> {
+        let (chain_profile, _, _) = evm(sdk, chain)?;
+        let kind = self.quote.as_ref().ok_or(SdkError::Internal)?.signer;
+        let entry = entry_named(name, "pqz").ok_or(SdkError::Argument)?;
+        let fee = scaas_ua::wallet::fee_due(name, shape).is_ok_and(|f| f != "0");
+        let rows = (
+            &chain_profile.gas,
+            &chain_profile.gas_opt_in[..],
+            &sdk.gas_tables[..],
+        );
+        let key = (entry, "pqz", kind, true);
+        let Some(sum) = super::gas::debit_sum(rows, key, Some(form), (shape, fee), parts)? else {
+            return Ok(None);
+        };
+        self.quoted_over(Some(sum))?;
+        let len = super::gas::Calldata::Unsigned(calldata);
+        let f = self.shaped_at(sdk, chain, (name, "pqz"), signer, shape, &[], len)?;
+        Ok(f.map(|f| (f.regular, f.whole)))
     }
 
     /// The quote of the debit `name` of `kind` over its own row and what its account's state adds, `parts` ([`super::gas::debit_sum`]);
@@ -1033,6 +1087,23 @@ impl Reads {
         shape: &Value,
         variants: &[String],
     ) -> Result<Option<super::gas::Figure>, SdkError> {
+        let none = super::gas::Calldata::Unsigned(0);
+        self.shaped_at(sdk, chain, (name, kind), signer, shape, variants, none)
+    }
+
+    /// [`Self::shaped`] with calldata of `len`.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    #[allow(clippy::too_many_arguments)]
+    fn shaped_at(
+        &self,
+        sdk: &Sdk,
+        chain: &str,
+        (name, kind): (&str, &str),
+        signer: &KeyRef,
+        shape: &Value,
+        variants: &[String],
+        len: super::gas::Calldata,
+    ) -> Result<Option<super::gas::Figure>, SdkError> {
         let (chain_profile, _, _) = evm(sdk, chain)?;
         let q = self.quote.as_ref().ok_or(SdkError::Internal)?;
         let l = q.limits(sdk, &chain_profile);
@@ -1049,7 +1120,7 @@ impl Reads {
             shape,
             &fee,
             None,
-            super::gas::Calldata::Unsigned(0),
+            len,
             super::bls_multi::members(signer),
             &q.slots,
             &[],

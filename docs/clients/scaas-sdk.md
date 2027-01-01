@@ -744,6 +744,34 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
     asked of a node after it.
   - **The payee** sees which second auditor a credit names (`second_auditor` of `zether_received`, `zether_tax_credits` and the pool's
     credits) before it delivers.
+- **A second auditor of one PQZ payment** ([SAU-0070](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0070), SAU-0004, SAU-0022,
+  SAU-0027, SAU-0028, SAU-0033, SAU-0040; BUILT for the tokens whose proofs the chain checks itself, UNAUDITED;
+  `src/confidential/{pqz_second.rs,pqz_second_read.rs,pqz_pool/paid_second.rs}`, `tests/confidential_second.rs`). The payer names C on
+  `prepare_pqz_transfer_multi` and `_compact` (1, 2, 4 or 8 payees, the decoys among them), on a taxed payment from a balance, on
+  `pqz_anon_withdraw` of a hidden payout and on `pqz_anon_tax_pay`; the SDK never fills it. Each is shown whole first and is built
+  with the word of what was shown (`ConfirmationMissing`): `pqz_transfer_second_auditor_review`, `pqz_tax_fit` (`second`),
+  `pqz_pool_withdraw_second_auditor_review`, and the pool's taxed review itself. A taxed payment's reference is its own: C's `pay_id`
+  there is `Argument`.
+  - **The refusals**, all before the proof and by the token's own names: `OpUnsupported` first for several payees on a token with the
+    sealed opening, and for a number of payees no proof is made for; `SecondAuditorRequired`; `SecondAuditorKeyMissing`, which says
+    whose key and which registration is missing; `SecondAuditorAsParty`; `SecondAuditorPayeesOverCap` where the token's own
+    `secondAuditorBothMaxPayees()` is below the payees of a payment that carries the copy of the token's auditor too (a larger payment is
+    several payments; the SDK splits none); `SecondAuditorFormUnsupported` for a public payout of the pool.
+  - **A token of an off-chain verifier** refuses each of them, and C's two calls with a key, as `PoolReleaseUnsupported`: one function,
+    `verdict_form`, until the verifier's service takes these forms.
+  - **The fit.** As for the Zether payments above: no chain has a measured row of these forms, so each is `GasUnquoted`, and no row of
+    another form stands in. Before a pool's step A both ways out of its record are priced; where none fits, step A is refused
+    (`AnonContinuationUnfit`), and where one fits the confirmation says that only that one finishes the payment. The reference is fixed and public from
+    step A on, and a step A without one says that none can be added.
+  - **Step B** takes C and the reference from the record on chain, never from the caller, and C's key at the head.
+  - **Who sends it.** The user's own account, until the node has a job of these entries: a gateway is `SubmitPathNone`.
+  - **C's side** (SAU-0042, SAU-0050): `pqz_second_auditor_list` on every token by public words; `pqz_second_auditor_read` and
+    `pqz_second_auditor_disclose` with C's registry key. The caller names a chain, a token and a reference; the entry's words, its place in the
+    list and the key's version are checked before the key is used, and nothing is asked of a node after it.
+  - **The payee** reads from state alone which second auditor a payment names (`second_auditor` of `pqz_received`: its UA, whether the
+    token's auditor has its copy too, the reference) before it delivers. A blob whose entry is missing or is another blob's is
+    `Unresolved`. Not built: on a token with the sealed opening, the amount of such a credit (`NoReader`) and whether C's copy and
+    opening are the seed's; the seller's list of taxed payments and the payer's list of sent ones leave these payments out.
 - **The configuration.** The six setters (a rate, its recipient, a confidential class and its retirement, the token's tax account,
   a seller's own) are `admin`'s, with the PQZ payment's (`admin_ua_set_tax_rate` to `admin_ua_set_tax_account_of`; BUILT, UNAUDITED,
   `tax_setters_are_shown_and_quoted`).

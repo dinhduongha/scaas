@@ -752,7 +752,9 @@ pub(crate) fn statement(entry: &str, kind: &str) -> Option<bool> {
         | "mtxConfidentialTransferSingleCompact"
         | "mtxUnshield"
         | "mtxUnshieldUnwrap"
-        | "mtxConfidentialPayWithTax" => Some(false),
+        | "mtxConfidentialPayWithTax"
+        | "mtxConfidentialTransferSecondAuditor"
+        | "mtxConfidentialPayWithTaxSecondAuditor" => Some(false),
         _ => None,
     }
 }

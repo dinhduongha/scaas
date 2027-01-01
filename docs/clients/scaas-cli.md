@@ -188,6 +188,12 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   payments that name a UA, `zether-second-auditor-read` opens one, `zether-second-auditor-check` names each leg's payee with a
   public key alone and no amount, and `zether-second-auditor-disclose` asks first, for whoever holds its opening learns that
   amount for good. The prompt names the leg and not its payee, for nothing is read before the answer: run the check first.
+- **A second auditor of one PQZ payment** ([SAU-0070](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0070),
+  [SAU-0042](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0042); BUILT for the tokens whose proofs the chain checks itself, UNAUDITED).
+  The payer: `confidential pqz-transfer-second-auditor-review` and `pqz-pool-withdraw-second-auditor-review` print what naming one
+  means and the word the payment takes; the review of a taxed payment prints the same. Each is `GasUnquoted`, for no measured row is
+  there yet. The second auditor: `pqz-second-auditor-list`, `pqz-second-auditor-read`, and `pqz-second-auditor-disclose`, which asks
+  first: whoever holds its opening learns that amount for good.
 - **Sessions.** `scaas [options] session` reads one command per line from stdin, each a JSON array of words; `["--as", "p",
   …]` names what the line returns (a prepared operation, registry writes, an order, a quote, an app key, a subscription, a seed
   backup), and later lines pass it by that name. An `op` command in a session keeps its object instead of submitting it; the

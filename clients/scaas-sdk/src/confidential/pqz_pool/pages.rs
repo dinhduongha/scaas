@@ -128,6 +128,7 @@ pub(crate) mod abi {
         function poolCompletions(uint64 from, uint64 count) external view returns (uint64[] depositNos, uint64 completionCount);
         function poolSpends(uint64 from, uint64 count) external view returns (PqzPoolSpendRecord[] spends, uint64 spendCount);
         function poolSecondAuditorSpends(uint64 from, uint64 count) external view returns (PqzPoolStepASecondAuditorRecord[] records, uint64 spendCount);
+        function poolTaxPsid() external view returns (bytes32);
         function secondAuditorOf(bytes32 ref) external view returns (SecondAuditorRecord);
         function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
 
@@ -742,6 +743,29 @@ impl Reader<'_> {
                 leaves: leaves.await?.iter().flatten().map(el).collect(),
                 deposits,
             }))
+        });
+        Ok(a.await?.value?)
+    }
+
+    /// The key of a payout's second auditor `ua` at the head (`None`: none at the token's scope), and whether the token has the taxed step B
+    /// (its kinds without the tax round have no `poolTaxPsid()`).
+    pub(crate) async fn second_key(
+        &self,
+        ua: W,
+    ) -> Result<(Option<super::keys::Current>, bool), SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let a = pool.read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
+            let space = match self.config(&at).await? {
+                Ok((_, _, space)) => space,
+                Err(r) => return Ok(Err(r)),
+            };
+            let key = super::keys::current(pool, &at, &space, ua).await?;
+            let taxed = match view_at(pool, &at, token, poolTaxPsidCall {}).await {
+                Ok(id) => id.0 != [0; 32],
+                Err(ReadError::Revert { .. }) => false,
+                Err(e) => return Err(e),
+            };
+            Ok(Ok((key, taxed)))
         });
         Ok(a.await?.value?)
     }

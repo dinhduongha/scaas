@@ -41,6 +41,8 @@ fn chain() -> GasRows {
             row(ENTRY, "pqz.111", 14_000_000, 50_000_000),
             row(ENTRY, "pqz.101", 10_000_000, 36_000_000),
             row(ENTRY, "pqz.envelope", 500_000, 6_000_000),
+            row(ENTRY_SECOND, "pqz.111", 14_000_000, 50_000_000),
+            row(ENTRY_SECOND, "pqz.101", 10_000_000, 36_000_000),
         ],
         verify: vec![GasLine::default()]
             .into_iter()
@@ -71,6 +73,7 @@ const FULL: TaxForm = TaxForm {
     materialised: false,
     memo: false,
     version: false,
+    second: false,
 };
 const OTHERS: Others = Others {
     step_a: (9_000_000, 20_000_000),
@@ -82,7 +85,7 @@ const CAP: Option<u64> = Some(1 << 24);
 fn run(f: &TaxForm, o: &Others, cap: Option<u64>, block: u64) -> Result<bool, SdkError> {
     let rows = chain();
     let t = Tables {
-        entry: ENTRY,
+        entry: if f.second { ENTRY_SECOND } else { ENTRY },
         // its execution alone (its length is `pool_tax_calldata_is_the_builders`)
         calldata: |_| 0,
         rows: &rows,
@@ -175,18 +178,57 @@ fn pool_tax_warns_of_the_ways_out() {
         ..v
     };
     let fits = |t| run(&small, &untaxed(t), CAP, 60_000_000).unwrap();
-    assert_eq!(lines(fits(60_000_001), &none), [ONLY_TAXED_FITS]);
-    assert!(lines(fits(60_000_000), &none).is_empty());
-    assert_eq!(lines(true, &v), [VERIFIER_REVOCABLE]);
-    assert!(lines(true, &Verifier { fixed: true, ..v }).is_empty());
+    assert_eq!(lines(fits(60_000_001), &none, false), [ONLY_TAXED_FITS]);
+    let named = lines(fits(60_000_001), &none, true);
+    assert_eq!(named, [ONLY_TAXED_FITS_SECOND]);
+    assert!(named[0].1.contains("no payout without the second auditor"));
+    assert!(lines(fits(60_000_000), &none, true).is_empty());
+    assert_eq!(lines(true, &v, false), [VERIFIER_REVOCABLE]);
+    assert!(lines(true, &Verifier { fixed: true, ..v }, false).is_empty());
     assert!(lines(
         true,
         &Verifier {
             admin: [0; 32],
             ..v
-        }
+        },
+        false
     )
     .is_empty());
+}
+
+/// SAU-0070, the anchor `fee-fit`: a hidden fee beside a second auditor that does not fit is refused with the figures of the public one that
+/// does, and by the chain's limit alone where neither does; the form is never changed here.
+#[test]
+fn pool_tax_fit_second() {
+    let named = TaxForm {
+        second: true,
+        ..FULL
+    };
+    let small = Others {
+        untaxed_step_b: (1, 1),
+        step_a: (1, 1),
+        ..OTHERS
+    };
+    assert!(run(&named, &small, CAP, 70_000_000).unwrap());
+    match run(&named, &small, CAP, 60_000_000) {
+        Err(SdkError::HiddenFeeUnfit(f)) => {
+            assert_eq!(f.hidden.total_gas, 64_200_000);
+            assert_eq!(f.hidden.fits, [TaxFitOffer::WithoutHiddenFee]);
+            let public = (f.public_regular_gas, f.public_total_gas);
+            assert_eq!(public, (10_200_000, 46_200_000));
+        }
+        x => panic!("{x:?}"),
+    }
+    assert!(refused(run(&named, &small, CAP, 40_000_000))
+        .fits
+        .is_empty());
+    // no row of a payment without one stands in
+    let other = TaxForm {
+        audited: false,
+        ..named
+    };
+    let e = run(&other, &small, CAP, 70_000_000).unwrap_err();
+    assert_eq!(e.code(), "GasUnquoted");
 }
 
 /// The length the fit prices is the builder's, for each form and at any proof.
@@ -217,6 +259,28 @@ fn pool_tax_calldata_is_the_builders() {
             "openingAuditor": o(s && a), "openingFee": o(s && fee), "openingFeeAuditor": o(s && fee && a),
             "envPayee": z(f.envelopes > 0, ENVELOPE), "envPayeeKemVersion": "0", "envTax": z(f.envelopes > 1, ENVELOPE),
             "envTaxKemVersion": "0", "sealedRef": z(reference, SEALED_REF)});
+        let named = TaxForm { second: true, ..f };
+        for proof in [0, 1, 70_000, MAX_PROOF_PQZL] {
+            let (mut b, mut out) = (b.clone(), out.clone());
+            b.as_object_mut().unwrap().remove("payId");
+            b["secondAuditorKeyVersion"] = "0".into();
+            out["vNetSecondAuditor"] = v(true).into();
+            out["openingSecondAuditor"] = o(s);
+            // the tax leg's group: its own, or the one a hidden fee's leg is in
+            out["uTax"] = z(named.apart(), PKP).into();
+            out["uFee"] = z(fee && !named.apart(), PKP).into();
+            let args = json!({"b": b, "out": out, "proof": z(true, proof), "pqzVerdict": crate::confidential::no_verdict()});
+            let e = scaas_ua::wallet::entries::unsigned_entry(
+                "PqzPoolPayWithTaxSecondAuditor",
+                &[0; 20],
+                &args,
+            );
+            assert_eq!(
+                calldata_at(&named, proof),
+                e.unwrap().calldata.len(),
+                "{named:?} {proof}"
+            );
+        }
         for proof in [0, 1, 70_000, MAX_PROOF_PQZL] {
             let args = json!({"b": b, "out": out, "proof": z(true, proof), "pqzVerdict": crate::confidential::no_verdict()});
             let e = scaas_ua::wallet::entries::unsigned_entry("PqzPoolPayWithTax", &[0; 20], &args);

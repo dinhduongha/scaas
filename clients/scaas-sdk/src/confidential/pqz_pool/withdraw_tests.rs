@@ -78,7 +78,17 @@ fn a_first_spend_ends_by_the_struct_it_proved() {
         let op = of(name);
         let nf = [&op["nullifier"]["w0"], &op["nullifier"]["w1"]];
         let nf = nf.map(arr::<32>).concat();
-        let got = ends(form, &op).unwrap();
+        let twin = ends((form, true), &op).unwrap();
+        // with a second auditor its own event (SAU-0039); a public payout has none of it
+        let of_twin = match form {
+            Form::TwoStep => 7,
+            _ => 9,
+        };
+        assert!(
+            form == Form::Public
+                || matches!(twin, Ends::FirstSpend { event, .. } if event == of_twin)
+        );
+        let got = ends((form, false), &op).unwrap();
         // as a message holds it, its words decimal
         let mut said = op.clone();
         for w in ["w0", "w1"] {

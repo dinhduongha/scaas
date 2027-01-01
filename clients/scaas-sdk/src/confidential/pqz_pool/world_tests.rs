@@ -1152,7 +1152,7 @@ impl World {
         let store: Arc<dyn SecureStore> = mem.clone();
         let sdk = sdk_on(store.clone(), &[&node.url]).await;
         let seed = words_in(&sdk, words).await;
-        World {
+        let w = World {
             sim,
             node,
             sdk,
@@ -1166,7 +1166,10 @@ impl World {
             depositors: (OWNER_UA, OTHER),
             epoch: 0,
             to: OTHER,
-        }
+        };
+        // no kind of this pool has the tax round, until a test says so
+        w.answers("poolTaxPsid()", &[0; 32]);
+        w
     }
     /// The owner under its own key's UA, so that it signs: the deposits of this pool are that UA's.
     pub(super) async fn signing(creator: bool, kind: u16) -> (World, crate::op::KeyRef) {
@@ -1425,6 +1428,12 @@ impl World {
         let auth = fake_chain::keccak_hex(auth.as_bytes())[..10].to_owned();
         let mut c = self.node.c.lock().unwrap();
         c.answers.push((low(REG), auth, "0x".to_owned()));
+    }
+    /// The token answers its view `view` with `word`, whatever it is asked about.
+    pub(super) fn answers(&self, view: &str, word: &W) {
+        let of = fake_chain::keccak_hex(view.as_bytes())[..10].to_owned();
+        let mut c = self.node.c.lock().unwrap();
+        c.answers.push((low(TOKEN), of, hex::encode_prefixed(word)));
     }
     /// It takes a proof by its hash, or whole (CTR-PQZ-0082).
     pub(super) fn hash_carry(&self, hash: bool) {

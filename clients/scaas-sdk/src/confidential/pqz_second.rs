@@ -251,7 +251,7 @@ impl TransferForm {
     }
 }
 
-const WORDS: usize = 90;
+const WORDS: usize = 89;
 const LEG: usize = 8;
 
 /// What a transfer with C comes to: shown, or built.
@@ -364,7 +364,10 @@ pub(super) async fn transfer(
         fields.push(visible_fee(&e.fee, e.fee_recipient.as_deref()));
     }
     let (auditor, version) = b.auditor_key().unwrap_or_default();
-    fields.push(own("auditor", if audited { "include" } else { "omit" }.into()));
+    fields.push(own(
+        "auditor",
+        if audited { "include" } else { "omit" }.into(),
+    ));
     if audited {
         fields.push(own("auditor.ua", hex(&auditor)));
         fields.push(own("auditor.keyVersion", version.to_string()));
@@ -378,7 +381,17 @@ pub(super) async fn transfer(
     fields.extend(opens.shown());
     let shown = reviewed(&named, &fields)?;
     // the holder's own words, the lane's nonce, the chain's time and its limits: the last requests before the proof
-    let words = read(sdk, &r.chain, &r.token, ua, r.key_version, &key.own_pk(), false, None).await?;
+    let words = read(
+        sdk,
+        &r.chain,
+        &r.token,
+        ua,
+        r.key_version,
+        &key.own_pk(),
+        false,
+        None,
+    )
+    .await?;
     let pqzh = pqz_set().pqzh_id.is_some_and(|i| i == words.psid);
     if pqzh {
         return Err(SdkError::OpUnsupported);
@@ -470,7 +483,13 @@ pub(super) async fn transfer(
         key_index: U256::ZERO,
         target: None,
     };
-    let p = Op::build(sdk, d, None, reads.hash_carry(hash_carry(&words.slot0)), None)?;
+    let p = Op::build(
+        sdk,
+        d,
+        None,
+        reads.hash_carry(hash_carry(&words.slot0)),
+        None,
+    )?;
     let set = |ok: bool| ok.then_some(()).ok_or(SdkError::Internal);
     set(p.t.tax.set(Statement::Second(Box::new(proven))).is_ok())?;
     let attempt = attempt(earlier.as_ref(), &p, hex(&tag), beside);
@@ -495,7 +514,9 @@ impl super::Confidential {
         compact: bool,
     ) -> Result<PqzSecondReview, SdkError> {
         let sdk = self.sdk.clone();
-        let done = self.sdk.spawn(async move { transfer(&sdk, r, compact, true).await });
+        let done = self
+            .sdk
+            .spawn(async move { transfer(&sdk, r, compact, true).await });
         match done.await? {
             Done::Shown(s) => Ok(s),
             Done::Built(_) => Err(SdkError::Internal),

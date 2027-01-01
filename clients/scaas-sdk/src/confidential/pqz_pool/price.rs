@@ -37,6 +37,14 @@ const MAX_PROOF: &str = if cfg!(feature = "pqz-set-n2048-kmax1024") {
 /// The longest proof the verifier takes for `e` under `m`; `None`: an entry without a pool proof, or a set without a pool.
 pub(crate) fn max_proof(e: Entry, m: &Modes) -> Option<usize> {
     let n = u8::from;
+    // no row of a relation with a second auditor's copy there: the longest proof the verifier takes of any. A step A is its twin's
+    let copied = matches!(
+        e,
+        Entry::WithdrawHidden { .. } | Entry::StepB | Entry::PayWithTax
+    );
+    if m.second && copied {
+        return Some(scaas_ua::facade::pqz::lengths::MAX_PROOF_PQZL);
+    }
     // the flags a relation has; the others are 0 in its rows
     let (relation, [a, c, l, u]) = match e {
         Entry::DepositComplete => ("NOTE-IN", [0, n(m.creator), 0, 0]),

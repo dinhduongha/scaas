@@ -21,8 +21,8 @@ mod pqz_world;
 use fake_chain::{fake, fake_verifier, serve, uid, Fake, CHAIN_ID};
 use pqz_world::*;
 use scaas_sdk::confidential::{
-    PqzBalanceRequest, PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest, PqzShieldPayer,
-    PqzTaxRole, PqzUnread,
+    PqzBalanceRequest, PqzReceived, PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest,
+    PqzShieldPayer, PqzTaxRole, PqzUnread,
 };
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::MemoryStore;
@@ -1191,6 +1191,7 @@ async fn pqz_transfer_multi_pairs() {
         valid_until_block: 1000,
         envelope: env(),
         rebuilds: None,
+        second_auditor: None,
     };
     for (n, compact) in [false, true].into_iter().enumerate() {
         let p = if compact {
@@ -1259,6 +1260,7 @@ async fn pqz_op7_draws_its_decoys_from_the_line() {
         valid_until_block: 1000,
         envelope: env(),
         rebuilds: None,
+        second_auditor: None,
     };
     let cf = s.confidential();
     assert!(
@@ -2034,6 +2036,7 @@ async fn debit_with(
                 valid_until_block: 1000,
                 envelope: env(),
                 rebuilds: None,
+                second_auditor: None,
             };
             match op {
                 7 => cf.prepare_pqz_transfer_multi(t).await,
@@ -3358,6 +3361,7 @@ async fn pqz_auditor_never_a_decoy() {
             valid_until_block: 1000,
             envelope: env(),
             rebuilds: rebuilds.map(Into::into),
+            second_auditor: None,
         })
     };
     for i in 0..21 {
@@ -3446,6 +3450,7 @@ async fn pqz_rebuild_keeps_its_legs_and_their_order() {
             valid_until_block: 1000,
             envelope: env(),
             rebuilds: rebuilds.map(Into::into),
+            second_auditor: None,
         })
     };
     refuse(&c, "AuditorNotListed(bytes32)");
@@ -3597,6 +3602,7 @@ async fn pqz_audited_token_every_form() {
             valid_until_block: 1000,
             envelope: env(),
             rebuilds: None,
+            second_auditor: None,
         };
         let p = if compact {
             cf.prepare_pqz_transfer_multi_compact(m).await
@@ -4738,6 +4744,7 @@ async fn a_quote_reads_the_tokens_settings() {
         valid_until_block: 1000,
         envelope: env(),
         rebuilds: None,
+        second_auditor: None,
     };
     let multi = |fee: &'static str| async move {
         let p = s.confidential().prepare_pqz_transfer_multi(pay(fee)).await;
@@ -4891,6 +4898,7 @@ async fn pqz_rebuild_is_the_refused_payment_only() {
                 valid_until_block: 1000,
                 envelope: env(),
                 rebuilds: Some(first.clone()),
+                second_auditor: None,
             };
             let r = cf.prepare_pqz_transfer_multi(m).await;
             assert_eq!(code(r), want, "op 7 of {amount}");
@@ -5153,6 +5161,7 @@ async fn pqz_rebuild_above_a_cap_refused_before_the_proof() {
             valid_until_block: 1000,
             envelope: env(),
             rebuilds: Some(first.clone()),
+            second_auditor: None,
         };
         code(s.confidential().prepare_pqz_transfer_multi(m).await)
     };
@@ -5510,6 +5519,198 @@ async fn pqz_received_names_the_leg_and_the_role() {
     let code = [&head[..], &legs, &pay_id, &[0; 44], &tail(3, &paid)].concat();
     place([0xB1; 20], &code, (16, first + 2 * (VP + 32)));
     assert_eq!(role(read().await), (FeePayee, None));
+}
+
+/// SAU-0070: a payment with a second auditor is read by whom it pays, from state alone: its leg, its amount, whom it names, whether the
+/// state's auditor has its copy and the reference. A blob whose entry is not there, or is another blob's, is told and never guessed.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_received_names_the_second_auditor() {
+    use alloy::primitives::{Address, B256, U256};
+    use alloy::sol_types::{SolCall, SolValue};
+    use scaas_ua::facade::pqz_pack::{PKP, VP};
+    use scaas_ua::pqz3k::Origin;
+    alloy::sol! {
+        struct Entry {
+            bytes32 secondAuditorUA; uint64 index; bool stateCopy; bool pool; uint8 legs; uint8 form; uint64 landedBlock;
+            bytes32 payId; uint64 keyVersion; address blob; bool split; address other;
+        }
+        function secondAuditorOf(bytes32 ref) external view returns (Entry);
+        function secondAuditorTaxedEntry(bytes32 ref) external view returns (bytes32);
+        function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
+    }
+    let (s, seed, c, r) = one("B:", 1).await;
+    let ua = ua_of(&s, &seed, 1).await;
+    let (_, blob) = sent_to(&c, &r, &ua);
+    let v = &blob[17 + PKP..17 + PKP + VP];
+    /// `entrySecondAuditor`'s place in the token's state; `entrySecondAuditorMeta` is the next one.
+    const SECOND_WORDS: u64 = 38;
+    let (x, copy, named, pay_id) = ([0xEE; 32], [0u8; VP], [0xC5; 32], [0x77; 32]);
+    let head = [&blob[..1], &blob[1..17 + PKP]].concat();
+    let first = 16 + PKP;
+    let base = map(&be(0), &map(&ua, &add(&root(), 8)));
+    let uid: W = unhex(&uid()).try_into().unwrap();
+    let sent = Origin::Balance {
+        from_ua: [0xA1; 32],
+        send_counter: 5,
+    };
+    let paid = Origin::Pool {
+        nullifier: [0x4e4e_4e4e_4e4e_4e4e; 8],
+    };
+    // `ownTag ‖ versions ‖ origin ‖ count`, the count marked
+    let tail = |n: u8, of: &Origin| {
+        let of = match of {
+            Origin::Balance { .. } => [&[0xA1; 32][..], &be(5)[24..], &[1]].concat(),
+            Origin::Pool { .. } => [&[0x4e; 64][..], &[2]].concat(),
+        };
+        [&[0; 32][..], &vec![0; 8 * usize::from(n)], &of, &[0x80 | n]].concat()
+    };
+    let ask = |data: Vec<u8>, ret: Vec<u8>| {
+        let mut c = c.lock().unwrap();
+        c.answers.retain(|a| a.1 != hx(&data));
+        c.answers.insert(0, (TOKEN.into(), hx(&data), hx(&ret)));
+    };
+    // form, legs, the state's copy, the payment's origin, and the blob its entry names
+    let entry = |(form, legs, audited): (u8, u8, bool), of: &Origin, at: u8| {
+        let entry_ref = of.entry_ref(CHAIN_ID, &uid, &a20(TOKEN));
+        let pool = form > 3;
+        let e = Entry {
+            secondAuditorUA: named.into(),
+            index: 0,
+            stateCopy: audited,
+            pool,
+            legs,
+            form,
+            landedBlock: 7,
+            payId: pay_id.into(),
+            keyVersion: 1,
+            blob: Address::from([at; 20]),
+            split: false,
+            other: Address::ZERO,
+        };
+        let r#ref = B256::from(entry_ref);
+        ask(secondAuditorOfCall { r#ref }.abi_encode(), e.abi_encode());
+        ask(
+            auditorUAOfCall { entryRef: r#ref }.abi_encode(),
+            vec![0xA4; 32],
+        );
+        let word = |bit: bool, n: usize| -> U256 { U256::from(u8::from(bit)) << n };
+        let meta: U256 = word(audited, 64)
+            | word(pool, 65)
+            | U256::from(legs) << 66
+            | U256::from(form) << 74
+            | U256::from(7) << 82;
+        for (n, x) in [
+            (SECOND_WORDS, named),
+            (SECOND_WORDS + 1, meta.to_be_bytes()),
+        ] {
+            put(&c, TOKEN, &map(&entry_ref, &add(&root(), n)), &x);
+        }
+        entry_ref
+    };
+    let place = |code: &[u8], v_off: usize| {
+        c.lock().unwrap().code.insert(hx(&[0xB1; 20]), hx(code));
+        let mut e = w(&r["request"]["pending"][0]["word"]);
+        e[..20].copy_from_slice(&[0xB1; 20]);
+        e[20..22].copy_from_slice(&16u16.to_be_bytes());
+        e[22..24].copy_from_slice(&(v_off as u16).to_be_bytes());
+        put(&c, TOKEN, &map(&be(0), &add(&base, 4)), &e);
+    };
+    let read = || async {
+        let p = from(&seed, 1, (0, 0), 0);
+        let mut v = s.confidential().pqz_received(p).await.unwrap().credits;
+        v.swap_remove(0)
+    };
+    let second = |x: &PqzReceived, audited: bool| {
+        let n = x.second_auditor.as_ref().unwrap();
+        assert_eq!((&n.ua, &n.pay_id), (&hx(&named), &hx(&pay_id)));
+        assert_eq!(n.state_copy, audited);
+        assert_eq!((x.amount.as_deref(), x.unread), (Some("250"), None));
+    };
+
+    // the second payee of a transfer with both auditors' copies
+    let legs = [&copy[..], &copy, &copy, &x, v, &copy, &copy, &ua].concat();
+    let code = [&head[..], &legs, &copy, &tail(4, &sent)].concat();
+    place(&code, first + 3 * VP + 32);
+    let none = read().await;
+    assert!(matches!(none.from, PqzReceivedFrom::Unresolved { .. }));
+    assert_eq!((none.amount, none.second_auditor), (None, None), "no entry");
+    entry((1, 2, true), &sent, 0xB2);
+    let other = read().await;
+    assert!(matches!(other.from, PqzReceivedFrom::Unresolved { .. }));
+    assert_eq!(other.second_auditor, None, "another blob's entry");
+    let entry_ref = entry((1, 2, true), &sent, 0xB1);
+    let got = read().await;
+    second(&got, true);
+    let want = PqzReceivedFrom::Transfer {
+        entry_ref: hx(&entry_ref),
+        from_ua: hx(&[0xA1; 32]),
+        send_counter: 5,
+        leg: 1,
+        tax: None,
+    };
+    assert_eq!(got.from, want);
+
+    // a hidden payout of the pool, its second auditor alone
+    let code = [&head[..], v, &copy, &ua, &copy, &tail(2, &paid)].concat();
+    place(&code, first);
+    let entry_ref = entry((4, 1, false), &paid, 0xB1);
+    let got = read().await;
+    second(&got, false);
+    let want = PqzReceivedFrom::Pool {
+        entry_ref: hx(&entry_ref),
+        nullifier: hx(&[0x4e; 64]),
+        tax: None,
+    };
+    assert_eq!(got.from, want);
+
+    // a taxed payment, read by its payee and by its tax account
+    for (role, payee, account, v_off) in [
+        (PqzTaxRole::Payee, ua, x, first),
+        (PqzTaxRole::TaxAccount, x, ua, first + 2 * VP + 32),
+    ] {
+        let legs = [v, &copy, &payee, v, &account, &pay_id].concat();
+        let code = [&head[..], &legs, &copy, &tail(3, &sent)].concat();
+        place(&code, v_off);
+        let entry_ref = entry((3, 2, false), &sent, 0xB1);
+        // the blob, not split, then the record: part 1, class 3
+        let mut t = [[0; 32]; 22];
+        t[0][12..].copy_from_slice(&[0xB1; 20]);
+        (t[2], t[9]) = (be(1), be(3));
+        let r#ref = B256::from(entry_ref);
+        ask(
+            secondAuditorTaxedEntryCall { r#ref }.abi_encode(),
+            t.concat(),
+        );
+        let got = read().await;
+        second(&got, false);
+        let PqzReceivedFrom::Transfer { tax: Some(t), .. } = got.from else {
+            panic!("a taxed payment")
+        };
+        assert_eq!((t.role, t.tax_class, t.pay_id), (role, 3, hx(&pay_id)));
+    }
+
+    // a token with the sealed opening: the list is read, the payment's second auditor is told and its amount is not
+    let mut modes = [0u8; 32];
+    modes[31 - 25] = 1;
+    put(&c, TOKEN, &root(), &modes);
+    let sealed = vec![0; 2 * scaas_ua::pqz3k::OPENING];
+    let code = [
+        &head[..],
+        v,
+        &copy,
+        &ua,
+        &blob[17..17 + PKP],
+        &copy,
+        &sealed,
+        &tail(2, &sent),
+    ]
+    .concat();
+    place(&code, first);
+    entry((2, 1, false), &sent, 0xB1);
+    let got = read().await;
+    assert_eq!((got.amount, got.unread), (None, Some(PqzUnread::NoReader)));
+    assert_eq!(got.second_auditor.unwrap().ua, hx(&named));
+    assert!(matches!(got.from, PqzReceivedFrom::Transfer { leg: 0, .. }));
 }
 
 /// PFS-0005: a place past the credits of a node is no `Argument` while another node may be ahead: the next one is asked. With none

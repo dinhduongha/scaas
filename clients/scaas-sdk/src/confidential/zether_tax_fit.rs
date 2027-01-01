@@ -7,7 +7,7 @@
 //! without its row saves nothing.
 //!
 //! The answer is the payer's early one and guards nothing: the node reads the chain itself at send time. UNAUDITED.
-use super::zether_second::over;
+use super::second_shared::over;
 use super::zether_tax_read::Occupied;
 use crate::config::PAID_LEGS;
 use crate::op::gas::{self, OpGas};

@@ -202,6 +202,7 @@ async fn an_opening_tokens_holder_reads_and_debits() {
             envelope: env(),
             rebuilds: None,
             accept_token_key_exposure: None,
+            second_auditor: None,
         };
         let several = o.s.confidential().prepare_pqz_transfer_multi(several).await;
         assert_eq!(code(several), "PqzOpeningUnsupported");

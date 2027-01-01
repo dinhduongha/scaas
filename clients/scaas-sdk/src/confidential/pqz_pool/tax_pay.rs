@@ -22,6 +22,7 @@ use super::lines::{End, Line as NoteLine, Words};
 use super::ops::{Class, Ends, Tx};
 use super::owed::{displayed, owed, sender, tries_of, Finish, PqzAnonOwed, PqzAnonOwedBy};
 use super::pages::{el, token_json, Deposit, Reader, CHAIN_DERIVED, HIDDEN, LANDED, NAMED_ASP};
+use super::paid_second;
 use super::price::{fresh_slots, Later};
 use super::public::{finish, line, At, Built, Place};
 use super::relay::{child_bound, said, Fees, Offer};
@@ -30,18 +31,20 @@ use super::spend::{
     draft, entered, modes_of, own_confirmed, units, Drafted, PqzAnonCarrier, PqzAnonPayout,
     PqzAnonWithdraw, Turn,
 };
-use super::tax::{self, calldata, Others, Verifier, ENTRY};
+use super::tax::{self, calldata, Others, Verifier, ENTRY, ENTRY_SECOND};
 use super::tip::Tip;
 use super::tries::Tries;
 use super::withdraw::{field as word_of, nullifier_key};
 use crate::confidential::pqz_debit::no_verdict;
+use crate::confidential::pqz_second::{self, PqzSecondAuditor};
 use crate::confidential::pqz_tax::{
     amounts, asked, changed, fee_leg, kept_read, meta_of, payee_of, referenced, sent, told_of, Pay,
     PqzHiddenFee, PqzTaxPay, PqzTaxReference, PqzTaxSeal, Sent, PAYMENT_MAX,
 };
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
+use crate::confidential::second_shared::{ua as second_ua, visible_fee};
 use crate::confidential::tax_read::{
-    confirmed, reference_name, reread, Kept as Read, PqzTaxReread, Record, Slot,
+    confirmed, reference_name, reread, Ask, Kept as Read, PqzTaxReread, Record, Slot,
 };
 use crate::confidential::Confidential;
 use crate::op::pool_door::{reviewed, Way};
@@ -56,8 +59,9 @@ use scaas_rpc::pool::BlockChoice;
 use scaas_ua::facade::pqz::{HiddenFee, KeyCache, TaxError, TaxPayment};
 use scaas_ua::facade::pqz_pool::{
     PqzPoolDomain, PqzPoolHandles, PqzPoolRules, PqzPoolSender, PqzPoolStepARecord,
-    PqzPoolTaxConfirmed, PqzPoolTaxDeposits, PqzPoolTaxFeasible, PqzPoolTaxLanded, PqzPoolTaxPay,
-    PqzPoolTaxPrepared, PqzPoolTaxShown, PqzPoolTaxWarning, PqzPoolToken,
+    PqzPoolStepASecond, PqzPoolTaxConfirmed, PqzPoolTaxDeposits, PqzPoolTaxFeasible,
+    PqzPoolTaxLanded, PqzPoolTaxPay, PqzPoolTaxPrepared, PqzPoolTaxShown, PqzPoolTaxWarning,
+    PqzPoolToken,
 };
 use scaas_ua::tax::StatedTax;
 use serde::{Deserialize, Serialize};
@@ -106,6 +110,11 @@ pub struct PqzAnonTaxPay {
     /// the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
     #[serde(default)]
     pub least_deposits: Option<u64>,
+    /// a second auditor for this payment alone, `0x` + 64 hex (none: none, and the SDK never proposes one). The review says everything of
+    /// it (`secondAuditor.…`) and its one confirmation is for that too; the reference is the payment's own
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub second_auditor: Option<String>,
 }
 
 /// What a taxed payment pays and says.
@@ -418,9 +427,10 @@ fn tables<'a>(
     (sdk, c): (&'a Sdk, &'a ChainProfile),
     precompiled: &'a [u16],
     verdict: (u64, u64),
+    second: bool,
 ) -> Tables<'a> {
     Tables {
-        entry: ENTRY,
+        entry: if second { ENTRY_SECOND } else { ENTRY },
         calldata,
         rows: &c.gas,
         opt_in: &c.gas_opt_in,
@@ -431,6 +441,27 @@ fn tables<'a>(
     }
 }
 
+/// Whether the plain taxed step B with a second auditor, one without an envelope, a hidden fee or a reference, fits the chain: the other way
+/// out of an untaxed step A that names one. `GasUnquoted`: no measured row of it.
+pub(super) fn way_fits(
+    c: (&Sdk, &ChainProfile),
+    (fit, modes): (&Fit, &Modes),
+    reads: &Reads,
+) -> Result<bool, SdkError> {
+    let l = reads.limits(c.0, c.1)?;
+    let t = tables(c, &l.precompiled, fit.verdict(c)?, modes.second);
+    let f = TaxForm {
+        second: modes.second,
+        offchain: modes.offchain,
+        audited: modes.audited,
+        auditor_word: fit.copies(modes),
+        signer: NATIVE_EVM,
+        ..TaxForm::default()
+    };
+    let cost = t.cost(&f)?.ok_or(SdkError::GasUnquoted)?;
+    Ok(crate::tax::fit::within(cost, l.regular, l.block))
+}
+
 impl Taxed<'_> {
     /// The form of the taxed step B, by which its gas rows go.
     fn form(&self, fit: &Fit, modes: &Modes) -> TaxForm {
@@ -438,6 +469,7 @@ impl Taxed<'_> {
         let opening = self.read.class().opening();
         TaxForm {
             opening,
+            second: modes.second,
             offchain: modes.offchain,
             hidden_fee: self.terms.fee.is_some(),
             audited: modes.audited,
@@ -487,9 +519,9 @@ impl Taxed<'_> {
             untaxed_step_b: fit.cost(c, modes, (Entry::StepB, fresh_slots(b)))?,
         };
         let l = reads.limits(c.0, c.1)?;
-        let t = tables(c, &l.precompiled, fit.verdict(c)?);
+        let t = tables(c, &l.precompiled, fit.verdict(c)?, modes.second);
         let fits = tax::operation_fits(&t, &self.form(fit, modes), &o, l.regular, l.block)?;
-        Ok(tax::lines(fits, v))
+        Ok(tax::lines(fits, v, modes.second))
     }
 
     /// The taxed step B alone, before one is built after step A; its quote is then over the same rows.
@@ -500,11 +532,11 @@ impl Taxed<'_> {
         reads: &mut Reads,
     ) -> Result<(), SdkError> {
         let l = reads.limits(c.0, c.1)?;
-        let t = tables(c, &l.precompiled, fit.verdict(c)?);
+        let t = tables(c, &l.precompiled, fit.verdict(c)?, modes.second);
         let f = self.form(fit, modes);
         let sum = crate::tax::fit::execution(t.rows, t.opt_in, t.tables, t.entry, &f)?;
         let sum = sum.ok_or(SdkError::GasUnquoted)?;
-        crate::tax::fit::fits(&t, &f, l.regular, l.block)?;
+        tax::form_fits(&t, &f, l.regular, l.block)?;
         reads.quoted_over(Some(sum))
     }
 
@@ -576,6 +608,33 @@ fn words(s: &PqzPoolTaxShown) -> Result<Value, SdkError> {
         "feeB": s.fee_b, "auditor": a, "readers": readers, "envelopes": s.envelopes, "warnings": warned,
         "feasible": feasible(s.feasible, FEW).1}),
     )
+}
+
+/// What the review says of the payment's second auditor, and its refusals before (SAU-0004, SAU-0040); `before`: no step A is out yet, which
+/// is when what the pool costs and the private way are said, and that only a payout that names it can follow.
+fn second_lines(
+    read: &Read,
+    ua: W,
+    terms: &Terms,
+    (pay_id, before): (W, bool),
+) -> Result<Vec<ReviewField>, SdkError> {
+    let second = pqz_second::second_of(read, ua)?;
+    let parties = [read.payee, read.tax_account].into_iter();
+    let parties = parties.chain(terms.fee.map(|f| f.0));
+    let parties = parties.chain((read.auditor != [0; 32]).then_some(read.auditor));
+    second.apart(&parties.collect::<Vec<_>>())?;
+    let form = pqz_second::Form::Pool {
+        steps: before,
+        taxed: true,
+    };
+    let mut out = second.told(form, Some(pay_id));
+    if before {
+        out.push(paid_second::reference(&pay_id));
+    } else {
+        let past = ["secondAuditor.cost", "secondAuditor.private"];
+        out.retain(|f| !past.contains(&&*f.name));
+    }
+    Ok(out)
 }
 
 /// A warning's name and what a wallet shows.
@@ -772,7 +831,7 @@ fn refused(rows: &[state::Row], name: &str, since: &[String]) -> bool {
     rows.iter().any(|r| {
         let salt = r.message.get("salt").and_then(Value::as_str);
         r.pays(name)
-            && r.entry == ENTRY
+            && [ENTRY, ENTRY_SECOND].contains(&r.entry.as_str())
             && salt.is_some_and(|s| since.iter().any(|x| x == s))
             && (changed(r) || proof(r))
     })
@@ -823,12 +882,14 @@ async fn review(sdk: &Arc<Sdk>, r: PqzAnonTaxPay) -> Result<Arc<PqzAnonTaxReview
     let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
     let (ua, seed) = (word32(&r.scan.ua)?, sdk.open_seed(&r.scan.seed)?);
     let payee = payee_of(&r.terms.pay, sdk.now())?;
-    let ask = asked(
+    let second = r.second_auditor.as_deref().map(second_ua).transpose()?;
+    let mut ask = asked(
         payee,
         fee_leg(&r.terms.hidden_fee)?,
         &r.terms.reference,
         (&r.read_with, r.read_agreed),
     )?;
+    ask.second = second;
     let of = (r.scan.chain.as_str(), &at.token);
     let (mut slot, kept) = place(sdk, (&seed, ua), (&r.payment, &payee), of).await?;
     let lost = slot.was.is_some() && kept.is_none();
@@ -891,6 +952,15 @@ async fn review(sdk: &Arc<Sdk>, r: PqzAnonTaxPay) -> Result<Arc<PqzAnonTaxReview
         confirmed: r.confirmed.clone(),
         change: r.change.clone(),
         valid_blocks: r.valid_blocks,
+        second_auditor: second.map(|ua| PqzSecondAuditor {
+            ua: hex(&ua),
+            pay_id: Some(hex(&pay_id)),
+            confirm: None,
+        }),
+    };
+    let mut of_second = match second {
+        Some(c) => second_lines(&record.read, c, &terms, (pay_id, true))?,
+        None => vec![],
     };
     let x = Taxed {
         read: &record.read,
@@ -921,7 +991,7 @@ async fn review(sdk: &Arc<Sdk>, r: PqzAnonTaxPay) -> Result<Arc<PqzAnonTaxReview
                     quote,
                     paid: &paid,
                     deposits: Some(&counted),
-                    second_auditor: None,
+                    second_auditor: second,
                 };
                 let cache = &mut KeyCache::default();
                 let fee_b = fees.fee_b.unwrap_or(0);
@@ -962,6 +1032,13 @@ async fn review(sdk: &Arc<Sdk>, r: PqzAnonTaxPay) -> Result<Arc<PqzAnonTaxReview
         let v = format!("this payment or its reference is already paid, or is on its way: {v}");
         out.push(line("warning.paid", &v));
     }
+    // a public fee beside a second auditor may stand where a hidden one did not fit: the person sees that it is public
+    if second.is_some() && fees.fee > 0 {
+        let to = Some(d.o.fee_recipient).filter(|f| *f != [0; 32]);
+        let to = to.map(|f| hex(&f));
+        of_second.push(visible_fee(&fees.fee.to_string(), to.as_deref()));
+    }
+    out.extend(of_second);
     out.extend(own_lines(&r.by, &d.o));
     let step = Step {
         salt: hex(&word_of(step_a, "salt")?),
@@ -1069,7 +1146,7 @@ async fn step_a(sdk: &Arc<Sdk>, a: StepA, one_deposit: bool) -> Result<Arc<Prepa
             let none = PqzPoolHandles::default();
             let b = k.with_spend_args(&args, &none, |a| k.prove_tax_step_a(a, &prepared, &c))?;
             let b = checked(b)?;
-            Ok(json!({"op": b.op, "stmt": hex(&b.stmt), "proof": hex(&b.proof)}))
+            Ok(json!({"op": b.op, "stmt": hex(&b.stmt), "proof": hex(&b.proof), "a": b.second}))
         })
         .await?;
     let p = entered(sdk, a.draft, built).await?;
@@ -1103,7 +1180,7 @@ async fn step_b(sdk: &Arc<Sdk>, b: StepB, one_deposit: bool) -> Result<Arc<Prepa
     let made = json!({"stmt": hex(&built.stmt), "proof": hex(&built.proof)});
     let own = b.step.by.door.is_none();
     let (subject, by) = party(own, &b.step.by.relayer, &b.payee, &b.scan)?;
-    let of_entry = (Entry::PayWithTax.name(), &args);
+    let of_entry = (Entry::PayWithTax.called(&b.modes), &args);
     let verdict = super::auth::verdict(
         (&at, &b.t),
         of_entry,
@@ -1113,7 +1190,10 @@ async fn step_b(sdk: &Arc<Sdk>, b: StepB, one_deposit: bool) -> Result<Arc<Prepa
     )?;
     let p = finish(Built {
         at: &at,
-        name: "PqzPoolPayWithTax",
+        name: match b.modes.second {
+            true => "PqzPoolPayWithTaxSecondAuditor",
+            false => "PqzPoolPayWithTax",
+        },
         class: Class::Continuation,
         args,
         message: built.op,
@@ -1124,7 +1204,10 @@ async fn step_b(sdk: &Arc<Sdk>, b: StepB, one_deposit: bool) -> Result<Arc<Prepa
         reads: b.reads,
         hash_carry: b.t.hash_carry,
         review: b.fields,
-        ends: Ends::Continuation { key, event: 6 },
+        ends: Ends::Continuation {
+            key,
+            event: if b.modes.second { 10 } else { 6 },
+        },
         until: b.until,
         from: b.from,
         entry: Entry::PayWithTax,
@@ -1208,11 +1291,19 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
         return Ok(PqzAnonTaxNext::Owed(o));
     };
     let a = &s.stepA;
-    if super::pages::seconded(s) {
-        // its step B names the second auditor of its step A, which this release does not build
-        return Err(SdkError::PoolReleaseUnsupported);
-    }
-    if s.nullifier.kind != 3 || a.recipient.0 != payee {
+    // its step B names the second auditor of its step A, under the reference that one fixed
+    let second = match super::pages::seconded(s) {
+        true => {
+            let s = st.held.second.get(&alloy::primitives::B256::from(key));
+            let s = s.ok_or_else(super::pages::node_fault)?;
+            Some(PqzPoolStepASecond {
+                ua: s.secondAuditorUA.0,
+                pay_id: s.payId.0,
+            })
+        }
+        false => None,
+    };
+    if !(second.is_some() || s.nullifier.kind == 3) || a.recipient.0 != payee {
         return Err(SdkError::Argument);
     }
     if a.consumed {
@@ -1239,7 +1330,7 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
         },
         fee_b: a.feeB,
         auditor_epoch: a.auditorEpoch.into(),
-        second_auditor: None,
+        second_auditor: second,
     };
     let fees_a = s.nullifier.fee.checked_add(s.link.feeL);
     let fees_a = fees_a.ok_or_else(super::pages::node_fault)?;
@@ -1263,7 +1354,10 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
                 invoice.checked(chain_id)?;
             }
             let read = (r.read_with.as_slice(), r.read_agreed);
-            asked(payee, fee_leg(&t.hidden_fee)?, &t.reference, read)?
+            Ask {
+                second: second.map(|c| c.ua),
+                ..asked(payee, fee_leg(&t.hidden_fee)?, &t.reference, read)?
+            }
         }
         (None, Some(k)) if step.is_some() => k.ask.clone(),
         // nothing kept says what was confirmed: the person gives the payment again
@@ -1281,7 +1375,11 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     // a key the last scan saw replaced: a proof under the old one is refused (PPX-0013)
     let auditor = record.read.auditor_key();
     let seller = record.read.key_version(&payee).map(|v| (payee, v));
-    for (ua, v) in auditor.into_iter().chain(seller) {
+    let named = match second {
+        Some(c) => Some((c.ua, record.read.second_version(&c.ua)?)),
+        None => None,
+    };
+    for (ua, v) in auditor.into_iter().chain(seller).chain(named) {
         if current(&ua).is_some_and(|now| now != v) {
             return Err(SdkError::TaxReadUnconfirmed);
         }
@@ -1319,7 +1417,10 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
         read: &record.read,
         terms: &terms,
     };
-    let modes = modes_of(&t);
+    let modes = match second.is_some() {
+        true => paid_second::modes(modes_of(&t))?,
+        false => modes_of(&t),
+    };
     x.step_b_fits((sdk, &chain_profile), (&fit, &modes), &mut reads)?;
     let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();
     let by = match (&r.by, &step) {
@@ -1353,6 +1454,12 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
         _ => head.checked_add(r.valid_blocks).ok_or(SdkError::Argument)?,
     };
     let (payment, pay_id) = terms.payment(&record.read)?;
+    let of_second = match second {
+        // step A fixed the reference: another one's step B is refused
+        Some(c) if c.pay_id != pay_id => return Err(SdkError::Argument),
+        Some(c) => second_lines(&record.read, c.ua, &terms, (pay_id, false))?,
+        None => vec![],
+    };
     let told = told(
         &seed,
         (&r.scan.chain, &at),
@@ -1402,7 +1509,7 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
                     quote,
                     paid: &paid,
                     deposits: counted.as_ref(),
-                    second_auditor: None,
+                    second_auditor: second.map(|c| c.ua),
                 };
                 let cache = &mut KeyCache::default();
                 k.prepare_tax_step_b(
@@ -1425,6 +1532,7 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     let least = step.as_ref().and_then(|s| s.least_deposits);
     let few = least.unwrap_or(FEW);
     let mut out = fields(shown, &terms, &record.read, &[], few)?;
+    out.extend(of_second);
     if by.door.is_none() && by.relayer != [0; 20] {
         out.extend(Way::Own(Address::from(by.relayer)).lines(
             "this account sends it: the chain shows it beside the withdrawal's record, whose recipient is public, for good",

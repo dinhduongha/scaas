@@ -1839,6 +1839,19 @@ calls! { cx;
         let r = PqzAuditReadRequest { auditor, chain, token, from_ua, send_counter, accept_token_key_exposure };
         js(sdk(cx)?.confidential().pqz_audit_read(r).await?)
     };
+    // a payment's second auditor (SAU-0070): the review whose word the payment takes, and what the auditor itself reads
+    "confidential pqz-transfer-second-auditor-review" "Confidential::pqz_transfer_second_auditor_review" {payment: PqzTransferMulti, compact: bool} => js(sdk(cx)?.confidential().pqz_transfer_second_auditor_review(payment, compact).await?);
+    "confidential pqz-pool-withdraw-second-auditor-review" "Confidential::pqz_pool_withdraw_second_auditor_review" (mut r: PqzAnonWithdraw) => {
+        cx.pqz_carrier(Some(&mut r.by), "a withdrawal").await?;
+        js(sdk(cx)?.confidential().pqz_pool_withdraw_second_auditor_review(r).await?)
+    };
+    "confidential pqz-second-auditor-list" "Confidential::pqz_second_auditor_list" (r: PqzSecondAuditorListRequest) => js(sdk(cx)?.confidential().pqz_second_auditor_list(r).await?);
+    "confidential pqz-second-auditor-read" "Confidential::pqz_second_auditor_read" (r: PqzSecondAuditorReadRequest) => js(sdk(cx)?.confidential().pqz_second_auditor_read(r).await?);
+    "confidential pqz-second-auditor-disclose" "Confidential::pqz_second_auditor_disclose" {entry: PqzSecondAuditorReadRequest, index: u32} @sign => {
+        cx.ask(json!({"disclose": entry.entry_ref, "leg": index, "chain": entry.chain, "token": entry.token,
+            "note": "whoever holds the opening learns this amount, for good"}), "no opening was made")?;
+        js(sdk(cx)?.confidential().pqz_second_auditor_disclose(PqzSecondAuditorDisclosureRequest { entry, index }).await?)
+    };
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => {
         cx.exposed(r.accept_token_key_exposure.as_ref())?;
         js(sdk(cx)?.confidential().pqz_balance(r).await?)

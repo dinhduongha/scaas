@@ -11,8 +11,10 @@
 //! under the payer's acceptance ([`super::pqz_key`]). UNAUDITED.
 use super::pqz::{read, PqzRead};
 use super::pqz_debit::{opening_debit, requested};
-use super::pqz_key::{AcceptPqzTokenKeyExposure, HolderKey, Opens};
+use super::pqz_key::{AcceptPqzTokenKeyExposure, HolderKey, Opens, Statement};
 use super::pqz_pool::ask;
+use super::pqz_second::{self, PqzSecondAuditor, PqzSecondReview};
+use super::second_shared::{own, paid, visible_fee};
 use super::tax_offer::salt32;
 use super::tax_read::{build_read, reference_name, Ask, Record, Slot};
 use crate::op::follow;
@@ -27,8 +29,8 @@ use crate::wallet::{put_envelope, Envelope};
 use crate::{Sdk, SdkError};
 use alloy::primitives::U256;
 use scaas_ua::facade::pqz::{
-    bind_mode, envelope_binding, HiddenFee, Mode, PayReference, PqzEnvelope, ProvenTax, SealTo,
-    TaxError, TaxPayment, Verification,
+    bind_mode, envelope_binding, HiddenFee, Mode, PayReference, PqzEnvelope, ProvenSecondTax,
+    ProvenTax, SealTo, TaxError, TaxPayment, TaxShown, Verification,
 };
 use scaas_ua::pay::{meta_pay_id_v3, PayMeta};
 use scaas_ua::pqz3k::Refused;
@@ -39,6 +41,8 @@ use std::sync::Arc;
 type W = [u8; 32];
 const NAME: &str = "UAPqzPayWithTax";
 const ENTRY: &str = "mtxConfidentialPayWithTax";
+/// The same with a second auditor (SAU-0031).
+const NAME_SECOND: &str = "UAPqzPayWithTaxSecondAuditor";
 /// Above the bytes of any payment's calldata: a proof of at most 98,304 beside its ciphertexts and envelopes.
 pub(super) const CALLDATA: usize = 160 * 1024;
 /// The longest id a caller gives a payment.
@@ -135,6 +139,11 @@ pub struct PqzTaxPayment {
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     #[serde(default)]
     pub accept_token_key_exposure: Option<AcceptPqzTokenKeyExposure>,
+    /// a second auditor for this payment, named by the payer alone (SAU-0070): [`PqzTaxReview::second`] is what it will do, and the
+    /// payment takes its word. It names no reference of its own: the payment's is the one
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub second_auditor: Option<PqzSecondAuditor>,
 }
 
 // CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt
@@ -156,6 +165,10 @@ pub struct PqzTaxReview {
     /// operation of this payment whose own nonce another call spent is here too. What was pruned of a payment is here by the
     /// payment's own name
     pub paid: Vec<String>,
+    /// of a payment with a second auditor: everything it will do, for the person to confirm; `None` beside `fit` or `paid`
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub second: Option<PqzSecondReview>,
 }
 
 /// The payee, the amounts and the class of a payment, in shielded units.
@@ -200,7 +213,7 @@ pub(super) fn told_of(paid: &[String], shown: &[String]) -> Result<(), SdkError>
 /// The token's refusals that name a value of the build read as no longer the token's, or may stand for one: an auditor or its key
 /// replaced since is refused by name, another party's key as a statement the buyer did not sign, and so is a debit that landed in
 /// between.
-const CHANGED: [&str; 15] = [
+const CHANGED: [&str; 18] = [
     "AuthRejected()",
     "TaxAccountMismatch(bytes32,bytes32)",
     "TaxTermsMismatch()",
@@ -219,6 +232,9 @@ const CHANGED: [&str; 15] = [
     "AuditorRequired()",
     "AuditorNotListed(bytes32)",
     "AuditorKeyMoved(bytes32,uint64,uint64)",
+    "SecondAuditorKeyMissing(bytes32)",
+    "SecondAuditorKeyMoved(bytes32,uint64,uint64)",
+    "SecondAuditorAsParty(bytes32)",
 ];
 
 /// Whether `row`'s last refusal names a changed value, as the endpoint or the gateway decoded it or by its selector.
@@ -293,16 +309,18 @@ impl super::Confidential {
         self.sdk
             .spawn(async move {
                 let mut warnings = vec![];
-                let (fit, paid) = match before_proof(&sdk, &r, true, &mut warnings).await {
-                    Ok(_) => (None, vec![]),
-                    Err(SdkError::TxExceedsChainLimit(f)) => (Some(*f), vec![]),
-                    Err(SdkError::PayIdPaid(ops)) => (None, ops),
+                let ready = before_proof(&sdk, &r, true, &mut warnings).await;
+                let (fit, paid, second) = match ready {
+                    Ok(p) => (None, vec![], p.second.map(|s| s.1)),
+                    Err(SdkError::TxExceedsChainLimit(f)) => (Some(*f), vec![], None),
+                    Err(SdkError::PayIdPaid(ops)) => (None, ops, None),
                     Err(e) => return Err(e),
                 };
                 Ok(PqzTaxReview {
                     fit,
                     warnings,
                     paid,
+                    second,
                 })
             })
             .await
@@ -329,6 +347,8 @@ struct Ready {
     words: super::pqz::PqzRead,
     reads: crate::op::Reads,
     batch: U256,
+    /// the payment's second auditor with what was shown of it
+    second: Option<(W, PqzSecondReview)>,
 }
 
 /// What the buyer pays, from the caller or from the invoice against the record's own classes.
@@ -428,6 +448,7 @@ pub(super) fn asked(
         ],
         also: with.iter().map(|u| w32(u)).collect::<Result<_, _>>()?,
         majority,
+        ..Ask::default()
     })
 }
 
@@ -601,12 +622,22 @@ async fn before_proof(
     super::pqz::holder_ua(sdk, &r.signer)?;
     let space = super::pqz::key_space_served(sdk, on, r.read_agreed).await?;
     let opens = Opens::over(space, accept)?;
+    let named = match &r.second_auditor {
+        // the payment's own reference is the one it has
+        Some(s) if s.pay_id.is_some() => return Err(SdkError::Argument),
+        Some(s) => Some(s.named(fresh)?),
+        None => None,
+    };
+    if named.is_some() {
+        pqz_second::verdict_form(opens.offchain())?;
+    }
     let (ua, key) = opens.key(sdk, (&r.signer, r.key_version))?;
     let t = crate::op::addr20(&r.token.to_ascii_lowercase())?;
     let batch = dec(&json!(r.batch))?;
     let payee = payee_of(&r.pay, sdk.now())?;
     let fee = fee_leg(&r.hidden_fee)?;
-    let ask = asked(payee, fee, &r.reference, (&r.read_with, r.read_agreed))?;
+    let mut ask = asked(payee, fee, &r.reference, (&r.read_with, r.read_agreed))?;
+    ask.second = named.as_ref().map(|n| n.ua);
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
     let (mut slot, held) = Slot::load(sdk, (&key.seed, ua), &r.payment, &payee).await?;
     // one of another token or chain is a lost one, as one that does not open: what was sent there answers below, by its rows
@@ -638,7 +669,7 @@ async fn before_proof(
     }
     let refused = |since: &[String]| {
         rows.iter().any(|row| {
-            row.entry == ENTRY
+            [ENTRY, crate::tax::fit::ENTRY_SECOND].contains(&row.entry.as_str())
                 && changed(row)
                 && row
                     .message
@@ -722,6 +753,15 @@ async fn before_proof(
         memo: super::pqz::field(&words.slot0, "disclosureMode") == 1,
         version: words.first_at_version(),
         public_fee: r.envelope.fee.bytes().any(|b| b != b'0'),
+        second: named.is_some(),
+    };
+    let second = match &named {
+        Some(n) => {
+            let of = (&pay, fee.as_ref(), meta, audited);
+            let shown = second_shown(r, &record, (ua, n.ua), of)?;
+            Some((n.ua, pqz_second::reviewed(n, &shown)?))
+        }
+        None => None,
     };
     reads.tax_fits(sdk, &chain_profile, &form)?;
     state::room(sdk, state::row_room(CALLDATA)).await?;
@@ -740,11 +780,58 @@ async fn before_proof(
         words,
         reads,
         batch,
+        second,
     })
 }
 
+/// Everything a payment with the second auditor `to` will do, its refusals before (SAU-0004, SAU-0040). The reference's salt is not
+/// here: a build draws its own.
+fn second_shown(
+    r: &PqzTaxPayment,
+    record: &Record,
+    (ua, to): (W, W),
+    (pay, fee, meta, audited): (&Pay, Option<&HiddenFee>, Option<(W, W)>, bool),
+) -> Result<Vec<ReviewField>, SdkError> {
+    let k = &record.read;
+    let second = pqz_second::second_of(k, to)?;
+    let parties = [ua, k.payee, k.tax_account].into_iter();
+    let parties = parties.chain(fee.map(|f| f.payee));
+    let parties = parties.chain(audited.then_some(k.auditor));
+    second.apart(&parties.collect::<Vec<_>>())?;
+    let mut out = vec![
+        own("payment.chain", r.chain.clone()),
+        own("payment.token", hex(&k.token)),
+        own("payment.from", hex(&ua)),
+        own("payment.payee", hex(&pay.payee)),
+        own("payment.net", pay.net.to_string()),
+        own("payment.tax", pay.tax.to_string()),
+        own("payment.taxAccount", hex(&k.tax_account)),
+        own("payment.taxClass", pay.class.to_string()),
+    ];
+    if let Some(f) = fee {
+        out.push(own("payment.hiddenFee", f.amount.to_string()));
+        out.push(own("payment.hiddenFeePayee", hex(&f.payee)));
+    }
+    let e = &r.envelope;
+    if paid(&e.fee) {
+        out.push(visible_fee(&e.fee, e.fee_recipient.as_deref()));
+    }
+    let with = if audited { "include" } else { "omit" };
+    out.push(own("auditor", with.into()));
+    if let Some((a, v)) = k.auditor_key().filter(|_| audited) {
+        out.push(own("auditor.ua", hex(&a)));
+        out.push(own("auditor.keyVersion", v.to_string()));
+    }
+    if let Some((_, no)) = meta {
+        out.push(own("reference.payNo", hex(&no)));
+    }
+    let none = meta.is_none().then_some([0; 32]);
+    out.extend(second.told(pqz_second::Form::Taxed, none));
+    Ok(out)
+}
+
 /// The debit's words of the read `w` on a token without the opening; `bound`: its statement's envelope word.
-fn plain_debit(
+pub(super) fn plain_debit(
     w: &PqzRead,
     chain_id: u64,
     until: u64,
@@ -780,6 +867,7 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
         words,
         reads,
         batch,
+        second,
     } = before_proof(sdk, &r, false, &mut warnings).await?;
     let (chain_profile, chain_id, _) = evm(sdk, &r.chain)?;
     let uid = w32(&chain_profile.chain_uid)?;
@@ -843,13 +931,25 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
     let kept = record.read.clone();
     let reads = reads.hash_carry(super::pqz::hash_carry(&words.slot0));
     // off the async workers; the seed stays open meanwhile
-    let proven: ProvenTax = sdk
-        .heavy(move || {
-            let of = (&words.slot0, &words.psid);
-            let p = kept.with(|b| key.prove_tax_payment(of, &debit, b, &payment, mode))?;
-            Ok(p?)
+    let with = second.as_ref().map(|s| s.0);
+    let proven = sdk
+        .heavy(move || match with {
+            None => {
+                let of = (&words.slot0, &words.psid);
+                let p = kept.with(|b| key.prove_tax_payment(of, &debit, b, &payment, mode))?;
+                Ok(Proven::Taxed(Box::new(p?)))
+            }
+            Some(c) => {
+                let of = (&payment, &c);
+                let p = kept.with(|b| key.prove_tax_payment_second_auditor(&debit, b, of, mode))?;
+                Ok(Proven::Second(Box::new(p?)))
+            }
         })
         .await?;
+    warnings.extend(second.into_iter().flat_map(|s| {
+        let of = |f: &ReviewField| f.name.starts_with("secondAuditor.");
+        s.1.fields.into_iter().filter(of)
+    }));
     warnings.extend(opens.shown());
     let verdict = match commitment {
         Some(c) => {
@@ -863,7 +963,7 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
                 ("auditorCheck", json!(0)),
             ];
             let rest = words.map(|(k, v)| (k.to_owned(), v)).into_iter().collect();
-            let Value::Object(args) = proven.args()? else {
+            let Value::Object(args) = proven.named_args()?.0 else {
                 return Err(SdkError::Internal);
             };
             let of = (r.chain.as_str(), r.token.as_str());
@@ -895,6 +995,49 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
     Ok(p)
 }
 
+/// A proven payment, with a second auditor or without one.
+enum Proven {
+    Taxed(Box<ProvenTax>),
+    Second(Box<ProvenSecondTax>),
+}
+
+impl Proven {
+    fn shown(&self) -> &TaxShown {
+        match self {
+            Proven::Taxed(p) => p.shown(),
+            Proven::Second(p) => &p.shown().tax,
+        }
+    }
+    fn stmt(&self) -> &[u8] {
+        match self {
+            Proven::Taxed(p) => p.stmt(),
+            Proven::Second(p) => p.stmt(),
+        }
+    }
+    fn proof(&self) -> &[u8] {
+        match self {
+            Proven::Taxed(p) => p.proof(),
+            Proven::Second(p) => p.proof(),
+        }
+    }
+    /// The entry's arguments and, with a second auditor, its own.
+    fn named_args(&self) -> Result<(Value, Option<Value>), SdkError> {
+        Ok(match self {
+            Proven::Taxed(p) => (p.args()?, None),
+            Proven::Second(p) => {
+                let (args, second) = p.args()?;
+                (args, Some(second))
+            }
+        })
+    }
+    fn typed_data(&self) -> Result<scaas_ua::wallet::TypedData, SdkError> {
+        Ok(match self {
+            Proven::Taxed(p) => p.typed_data()?,
+            Proven::Second(p) => p.typed_data()?,
+        })
+    }
+}
+
 /// The prepared operation of a proven payment: its named arguments, the buyer's statement with the terms it is checked against,
 /// and the review.
 #[allow(clippy::too_many_arguments)]
@@ -904,13 +1047,17 @@ fn build(
     (mut record, slot, seen, told): (Record, Slot, state::Past, state::Told),
     (pay, warnings): (Pay, Vec<ReviewField>),
     meta: Option<(W, W)>,
-    proven: ProvenTax,
+    proven: Proven,
     nonce: U256,
     reads: crate::op::Reads,
     (verdict, public_fee): (Option<Value>, u64),
 ) -> Result<Arc<Prepared>, SdkError> {
     let shown = proven.shown();
-    let args = proven.args()?;
+    let (args, second) = proven.named_args()?;
+    let (name, statement) = match second {
+        Some(_) => (NAME_SECOND, "PqzTaxSecondAuditorAuth"),
+        None => (NAME, "PqzTaxAuth"),
+    };
     let salt = args
         .get("salt")
         .and_then(Value::as_str)
@@ -919,18 +1066,23 @@ fn build(
     let mut message = Map::new();
     message.insert("from".into(), json!(hex(&shown.from)));
     message.insert("args".into(), args);
-    // CTR-GOV-0037: the auditor of the copy, its key's version and no check of an assignment asked, as the builder signs them
-    message.insert("auditorUA".into(), json!(hex(&shown.auditor)));
-    message.insert(
-        "auditorKeyVersion".into(),
-        json!(shown.auditor_key_version.to_string()),
-    );
-    message.insert("auditorCheck".into(), json!(0));
+    match second {
+        // the auditor's three words among the second one's
+        Some(s) => {
+            message.insert("second".into(), s);
+        }
+        // CTR-GOV-0037: the auditor of the copy, its key's version and no check of an assignment asked, as the builder signs them
+        None => {
+            message.insert("auditorUA".into(), json!(hex(&shown.auditor)));
+            let v = shown.auditor_key_version.to_string();
+            message.insert("auditorKeyVersion".into(), json!(v));
+            message.insert("auditorCheck".into(), json!(0));
+        }
+    }
     message.insert("proof".into(), json!(hex(proven.proof())));
     message.insert("accHint".into(), json!("0x"));
     put_envelope(&mut message, &r.batch, &r.envelope);
     message.insert("nonce".into(), json!(nonce.to_string()));
-    let own = |k: &str, v: String| field(k, &v, &v, Source::Derived);
     let w = shown.class.words;
     let class = record.read.classes.iter().find(|c| c.id == shown.class.id);
     let tax_mode = class.and_then(|c| c.mode).ok_or(SdkError::Internal)?;
@@ -981,7 +1133,7 @@ fn build(
         sdk,
         Draft {
             chain: r.chain,
-            name: NAME,
+            name,
             kind: "pqz",
             contract: shown.token,
             message: Value::Object(message),
@@ -993,7 +1145,7 @@ fn build(
             opaque: false,
             ids: false,
             relay_call: None,
-            owner: Some(("PqzTaxAuth", "pqzAuth", auth)),
+            owner: Some((statement, "pqzAuth", auth)),
             key_index: U256::ZERO,
             target: None,
         },
@@ -1002,6 +1154,10 @@ fn build(
         verdict,
     )?;
     // the one route that signs this statement is the builder's own, over exactly the terms shown (PTX-0042)
+    let proven = match proven {
+        Proven::Taxed(p) => Statement::Taxed(p),
+        Proven::Second(p) => Statement::SecondTaxed(p),
+    };
     p.t.tax.set(proven).map_err(|_| SdkError::Internal)?;
     record.salts.push(salt);
     let paying = state::Paying {

@@ -3318,6 +3318,7 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
             "zether_tax_invoice",
             // SAU-0050: the opening of one amount for a third party
             "zether_second_auditor_disclose",
+            "pqz_second_auditor_disclose",
             // the SDK's client calls, Part 2: with the seller's UA key, which also spends
             "pqz_tax_invoice",
             // Part 1: the payee's own key

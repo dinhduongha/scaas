@@ -309,6 +309,11 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async pqz_anon_withdraw_relayers / pqz_anon_withdraw_relayers_blocking (req: PqzAnonScanRequest, hidden: bool) -> Vec<PqzAnonRelayer>;
                 #[cfg(feature = "pqz")] async pqz_anon_withdraw_state / pqz_anon_withdraw_state_blocking (op: String) -> PqzAnonWithdrawState;
                 #[cfg(feature = "pqz")] async pqz_audit_read / pqz_audit_read_blocking (r: PqzAuditReadRequest) -> PqzAuditRead;
+                #[cfg(feature = "pqz")] async pqz_pool_withdraw_second_auditor_review / pqz_pool_withdraw_second_auditor_review_blocking (req: PqzAnonWithdraw) -> PqzSecondReview;
+                #[cfg(feature = "pqz")] async pqz_second_auditor_disclose / pqz_second_auditor_disclose_blocking (r: PqzSecondAuditorDisclosureRequest) -> PqzSecondAuditorDisclosure;
+                #[cfg(feature = "pqz")] async pqz_second_auditor_list / pqz_second_auditor_list_blocking (r: PqzSecondAuditorListRequest) -> PqzSecondAuditorList;
+                #[cfg(feature = "pqz")] async pqz_second_auditor_read / pqz_second_auditor_read_blocking (r: PqzSecondAuditorReadRequest) -> PqzSecondAuditorRead;
+                #[cfg(feature = "pqz")] async pqz_transfer_second_auditor_review / pqz_transfer_second_auditor_review_blocking (r: PqzTransferMulti, compact: bool) -> PqzSecondReview;
             }
             /// The DEX (spec §10).
             #[cfg(feature = "dex")]

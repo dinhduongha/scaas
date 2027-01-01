@@ -166,6 +166,7 @@ async fn pqz_signers_absent_is_named() {
             confirmed: None,
             change: None,
             valid_blocks: 100,
+            second_auditor: None,
         };
         told((&w, &w.sdk), &format!("withdraw, {of}"), both, async || {
             c.pqz_anon_withdraw(r.clone()).await

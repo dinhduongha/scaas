@@ -74,6 +74,7 @@ pub(super) fn own(k: &str, v: String) -> ReviewField {
 }
 
 /// `SecondAuditorFormUnsupported` for a call that has no form with a second auditor and was asked for one (SAU-0070).
+#[cfg(feature = "zether")]
 pub(super) fn unsupported(second: Option<&String>) -> Result<(), SdkError> {
     match second {
         Some(_) => Err(SdkError::SecondAuditorFormUnsupported),

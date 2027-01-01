@@ -167,6 +167,12 @@ pub use invoice_carrier::{CarriedInvoice, InvoiceCarried, InvoiceCarrier, Invoic
 mod tax_offer;
 #[cfg(any(feature = "pqz", feature = "zether"))]
 pub use tax_offer::InvoiceSigner;
+#[cfg(feature = "pqz")]
+mod pqz_second;
+#[cfg(feature = "pqz")]
+mod pqz_second_read;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+mod second_shared;
 #[cfg(any(feature = "pqz", feature = "zether"))]
 mod tax_shared;
 #[cfg(feature = "pqz")]
@@ -193,6 +199,8 @@ mod zether_tax_seller;
 #[cfg(feature = "zether")]
 mod zether_tax_sent;
 
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub use crate::tax::fit::{HiddenFeeFit, PayeesOverCap};
 #[cfg(feature = "pqz")]
 pub use pqz::*;
 #[cfg(feature = "pqz")]
@@ -200,14 +208,22 @@ pub use pqz_audit::*;
 #[cfg(feature = "pqz")]
 pub use pqz_debit::*;
 #[cfg(feature = "pqz")]
+pub(crate) use pqz_key::Statement;
+#[cfg(feature = "pqz")]
 pub use pqz_received::{
     PqzReceived, PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest, PqzReceivedTax,
     PqzShieldPayer, PqzTaxRole, PqzUnread,
 };
 #[cfg(feature = "pqz")]
+pub use pqz_second::{PqzSecondAuditor, PqzSecondReview};
+#[cfg(feature = "pqz")]
+pub use pqz_second_read::*;
+#[cfg(feature = "pqz")]
 pub use pqz_tax::*;
 #[cfg(feature = "pqz")]
 pub use pqz_tax_sent::*;
+#[cfg(feature = "pqz")]
+pub(crate) use second_shared::fits as second_fits;
 #[cfg(feature = "pqz")]
 pub use tax_read::{PqzTaxChange, PqzTaxReread};
 #[cfg(feature = "pqz")]
@@ -222,8 +238,6 @@ pub(crate) use verdict::holds as verdict_holds;
 pub(crate) use verdict::request as verdict_of;
 #[cfg(feature = "pqz")]
 pub use verdict::PqzVerdictRequest;
-#[cfg(any(feature = "zether", feature = "pqz"))]
-pub use crate::tax::fit::{HiddenFeeFit, PayeesOverCap};
 #[cfg(feature = "zether")]
 pub use zether::*;
 #[cfg(feature = "zether")]
@@ -437,11 +451,13 @@ impl Confidential {
 /// account's credits, a lane or head read, a `prepare` that reads, or a verdict request.
 #[cfg(test)]
 mod order {
-    const SOURCES: [(&str, &str); 20] = [
+    const SOURCES: [(&str, &str); 22] = [
         ("mod.rs", include_str!("mod.rs")),
         ("pqz.rs", include_str!("pqz.rs")),
         ("pqz_debit.rs", include_str!("pqz_debit.rs")),
         ("pqz_received.rs", include_str!("pqz_received.rs")),
+        ("pqz_second.rs", include_str!("pqz_second.rs")),
+        ("pqz_second_read.rs", include_str!("pqz_second_read.rs")),
         ("pqz_tax.rs", include_str!("pqz_tax.rs")),
         ("read.rs", include_str!("read.rs")),
         ("tax_read.rs", include_str!("tax_read.rs")),

@@ -384,6 +384,8 @@ pub(crate) fn last_block(kind: &str, entry: &str, m: &Value) -> Result<Option<u6
         | "mtxConfidentialTransferSingle"
         | "mtxConfidentialTransferSingleCompact"
         | "mtxConfidentialPayWithTax"
+        | "mtxConfidentialTransferSecondAuditor"
+        | "mtxConfidentialPayWithTaxSecondAuditor"
         | "mtxUnshield"
         | "mtxUnshieldUnwrap" => "/args/validUntilBlock",
         "mtxPoolDepositPublic"
@@ -394,6 +396,10 @@ pub(crate) fn last_block(kind: &str, entry: &str, m: &Value) -> Result<Option<u6
         | "mtxPoolWithdrawStepB"
         | "mtxPoolLink"
         | "mtxPoolPayWithTax"
+        | "mtxPoolWithdrawHiddenSecondAuditor"
+        | "mtxPoolWithdrawStepASecondAuditor"
+        | "mtxPoolWithdrawStepBSecondAuditor"
+        | "mtxPoolPayWithTaxSecondAuditor"
         | "mtxPoolPostAspRoot" => "/validUntilBlock",
         "mtxPoolRagequit" => "/op/validUntilBlock",
         // it proves nothing and has a last block all the same

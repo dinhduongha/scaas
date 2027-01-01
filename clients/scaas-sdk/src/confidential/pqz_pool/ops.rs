@@ -21,12 +21,22 @@ impl Class {
         Some(match (kind, entry) {
             ("pqz", "mtxPoolDepositHidden") => Class::StepOne,
             ("pqz", "mtxPoolDepositComplete") => Class::StepTwo,
-            ("pqz", "mtxPoolWithdraw" | "mtxPoolWithdrawHidden" | "mtxPoolWithdrawStepA") => {
-                Class::FirstSpend
-            }
-            ("pqz", "mtxPoolWithdrawStepB" | "mtxPoolPayWithTax" | "mtxPoolLink") => {
-                Class::Continuation
-            }
+            (
+                "pqz",
+                "mtxPoolWithdraw"
+                | "mtxPoolWithdrawHidden"
+                | "mtxPoolWithdrawStepA"
+                | "mtxPoolWithdrawHiddenSecondAuditor"
+                | "mtxPoolWithdrawStepASecondAuditor",
+            ) => Class::FirstSpend,
+            (
+                "pqz",
+                "mtxPoolWithdrawStepB"
+                | "mtxPoolPayWithTax"
+                | "mtxPoolLink"
+                | "mtxPoolWithdrawStepBSecondAuditor"
+                | "mtxPoolPayWithTaxSecondAuditor",
+            ) => Class::Continuation,
             ("pqz", "mtxPoolRagequit") => Class::Ragequit,
             ("pqz", "mtxPoolDepositPublic") => Class::PublicDeposit,
             ("pqz", "mtxPoolPostAspRoot") => Class::AspRoot,

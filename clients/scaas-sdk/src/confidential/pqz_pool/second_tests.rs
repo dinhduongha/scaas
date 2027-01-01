@@ -8,7 +8,6 @@
     clippy::panic
 )]
 use super::audit::{PqzAnonAuditAmount, PqzAnonAuditRequest};
-use super::owed::PqzAnonOwedBy;
 use super::pages::abi::{poolSpendsCall, SecondAuditorRecord};
 use super::pages::{el, El};
 use super::scan::{PqzAnonAmount, PqzAnonNotes, PqzAnonOwes};
@@ -84,22 +83,14 @@ fn landed(w: &mut World, key: [u8; 32], nf: &str) {
     w.land();
 }
 
-/// Step A, then step B: the same install and one restored from its words between the steps and after them see the same note, and the step
-/// B still owed is refused by name, for this release builds none with C.
+/// Step A, then step B: the same install and one restored from its words between the steps and after them see the same note. Its step B
+/// is built in `paid_second_tests.rs`.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_step_a_with_c_is_followed_to_its_step_b() {
     let (mut w, key, nf) = stepped().await;
     let owes = (value(686), value(300), Some(PqzAnonOwes::StepB));
     assert_eq!(paid(&w.notes().await), owes);
     assert_eq!(paid(&w.restored(PAYEE).await), owes);
-    let by = PqzAnonOwedBy::Own {
-        account: hex(&[0xaa; 20]),
-        linked: true,
-        fee_recipient: Some(hex(&OTHER)),
-    };
-    let c = w.sdk.confidential();
-    let r = c.pqz_anon_withdraw_owed(w.r.clone(), nf.clone(), by, 100);
-    assert_eq!(code(r.await), "PoolReleaseUnsupported");
     landed(&mut w, key, &nf);
     let done = (value(686), value(300), None);
     assert_eq!(paid(&w.scan().await), done);

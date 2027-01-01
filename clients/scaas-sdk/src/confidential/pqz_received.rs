@@ -10,6 +10,7 @@ use super::pqz::{
 use super::pqz_key::{AcceptPqzTokenKeyExposure, Opens};
 use super::pqz_opening::Entry;
 use super::pqz_pool::pages::spend_slot;
+use super::pqz_second_read::{stored_at, PqzSecondAuditorOf, Stored};
 use super::pqz_tax_sent::Place;
 use super::words::{
     add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX,
@@ -23,7 +24,7 @@ use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
-use scaas_ua::facade::pqz::{FeeBlob, MainBlob, TaxedBlob, PQZL_SPLIT_ID, STATE_LAYOUT};
+use scaas_ua::facade::pqz::{FeeBlob, MainBlob, SecondAt, TaxedBlob, PQZL_SPLIT_ID, STATE_LAYOUT};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_path::{bundle_shape, tail};
 use scaas_ua::pqz3k::Origin;
@@ -163,6 +164,9 @@ pub struct PqzReceived {
     pub amount: Option<String>,
     pub unread: Option<PqzUnread>,
     pub from: PqzReceivedFrom,
+    /// the second auditor the payment names; `None`: none
+    #[serde(default)]
+    pub second_auditor: Option<PqzSecondAuditorOf>,
 }
 
 /// The credits after the request's place, oldest first within each key version.
@@ -221,6 +225,8 @@ enum Of {
         fee: Option<TaxedBlob>,
         /// what the holder's check of it takes, on a token with the opening
         check: Option<Box<Entry>>,
+        /// the payment with a second auditor its bytes say it is of
+        second: Option<Box<Stored>>,
     },
 }
 
@@ -377,6 +383,20 @@ async fn of_slot(
     let ptr = low_addr(e, 12);
     let blob = Address::from(ptr);
     let code = code_within(pool, at, blob, CODE_MAX).await?;
+    // a payment with a second auditor is stored by a layout of its own, which the twin's views do not answer for (SAU-0038); what its
+    // bytes say is a place to look and no proof
+    let marked = SecondAt::reference_of(&code, p.chain_id, &p.chain_uid, &p.token.into_array());
+    if let Ok(Some(of)) = marked {
+        let second = stored_at((pool, at), p.token, &of).await?;
+        return Ok(Of::Blob {
+            ptr,
+            code,
+            taxed: None,
+            fee: None,
+            check: None,
+            second: second.map(Box::new),
+        });
+    }
     let check = match place {
         Some(t) => {
             let on = (p.chain_id, &p.chain_uid);
@@ -417,6 +437,7 @@ async fn of_slot(
         taxed: out.0,
         fee: out.1,
         check,
+        second: None,
     })
 }
 
@@ -519,14 +540,21 @@ async fn fetch(pool: &EvmPool, at: At, p: &Plan, short: &Short) -> Result<Raw, R
 }
 
 /// What a blob slot says, checked against the UA: its origin, its leg, its tax. `None`: no payment to this UA.
-fn from_blob(p: &Plan, s: &Slot, opening: bool) -> Option<PqzReceivedFrom> {
+fn from_blob(p: &Plan, s: &Slot, x: &Rest, psid: W) -> Option<PqzReceivedFrom> {
     let Of::Blob {
-        code, taxed, fee, ..
+        ptr,
+        code,
+        taxed,
+        fee,
+        second,
+        ..
     } = &s.of
     else {
         return None;
     };
+    let opening = field(&x.slot0, "pqzOpening") == 1;
     let (origin, leg, tax) = match (taxed.as_deref(), fee) {
+        _ if second.is_some() => of_second(p, (ptr, code), second.as_deref()?, [x.slot0, psid])?,
         (Some((t, _)), f) => {
             let b = MainBlob::parse(&t.code, &t.record).ok()?;
             let of_fee = match f {
@@ -592,6 +620,50 @@ fn from_blob(p: &Plan, s: &Slot, opening: bool) -> Option<PqzReceivedFrom> {
             }
         }
     })
+}
+
+/// [`from_blob`] of the payment `b` with a second auditor, whose blob at `ptr` the slot names: its words hold together, it is that blob's, and
+/// one of its legs is this UA's. No key of it is used.
+fn of_second(
+    p: &Plan,
+    (ptr, code): (&[u8; 20], &[u8]),
+    b: &Stored,
+    slots: [W; 2],
+) -> Option<(Origin, u32, Option<PqzReceivedTax>)> {
+    let at = b.at((p.chain_id, p.chain_uid, p.token.into_array()), slots, None);
+    let named = at.named().ok().filter(|_| b.names(ptr))?;
+    let legs = at.stored().ok()?.legs;
+    // no two legs of one payment are one UA's (`DuplicateRecipient`)
+    let leg = legs.iter().position(|l| l.0 == p.ua)?;
+    // the blob ends by its origin, that origin's kind and the count of its readers
+    let origin = match code.split_last_chunk::<2>()? {
+        (d, [1, _]) => {
+            let (from_ua, n) = d.last_chunk::<40>()?.split_first_chunk::<32>()?;
+            Origin::Balance {
+                from_ua: *from_ua,
+                send_counter: n.iter().fold(0, |a, x| (a << 8) | u64::from(*x)),
+            }
+        }
+        (d, [2, _]) => {
+            let mut nullifier = [0; 8];
+            let words = d.last_chunk::<64>()?.as_chunks::<8>().0;
+            for (x, w) in nullifier.iter_mut().zip(words) {
+                *x = u64::from_be_bytes(*w);
+            }
+            Origin::Pool { nullifier }
+        }
+        _ => return None,
+    };
+    let tax = b.tax_class().map(|tax_class| PqzReceivedTax {
+        role: match leg {
+            0 => PqzTaxRole::Payee,
+            1 => PqzTaxRole::TaxAccount,
+            _ => PqzTaxRole::FeePayee,
+        },
+        tax_class,
+        pay_id: hex(&named.pay_id),
+    });
+    Some((origin, leg as u32, tax))
 }
 
 /// The `balance` request of the credit `s` alone: an account whose only unit is that slot, read by key `k`.
@@ -697,6 +769,27 @@ impl Walked {
         field(&self.rest.slot0, "pqzOpening") == 1
     }
 
+    /// The second auditor the payment of the slot `s` names, out of the public words alone.
+    fn second(&self, s: &Slot) -> Option<PqzSecondAuditorOf> {
+        let Of::Blob {
+            second: Some(b), ..
+        } = &s.of
+        else {
+            return None;
+        };
+        let p = &self.plan;
+        let on = (p.chain_id, p.chain_uid, p.token.into_array());
+        let n = b
+            .at(on, [self.rest.slot0, self.raw.psid], None)
+            .named()
+            .ok()?;
+        Some(PqzSecondAuditorOf {
+            ua: hex(&n.second_auditor),
+            state_copy: n.state_copy,
+            pay_id: hex(&n.pay_id),
+        })
+    }
+
     /// The taxed payments whose payee is the UA.
     pub(super) fn taxed(&self) -> Vec<TaxedCredit<'_>> {
         let slots = self.rest.slots.iter().filter_map(|s| {
@@ -714,7 +807,7 @@ impl Walked {
             };
             Some(TaxedCredit {
                 block: block(&s.word),
-                from: from_blob(&self.plan, s, self.opening())?,
+                from: from_blob(&self.plan, s, &self.rest, self.raw.psid)?,
                 main,
                 landing,
             })
@@ -807,13 +900,16 @@ async fn received(sdk: &Sdk, r: &PqzReceivedRequest) -> Result<PqzReceivedPage, 
                 };
                 (Some(n.to_string()), None, from)
             }
-            Of::Blob { ptr, .. } => match from_blob(&w.plan, s, w.opening()) {
+            Of::Blob { ptr, .. } => match from_blob(&w.plan, s, &w.rest, w.raw.psid) {
                 None => {
                     let blob = hex(ptr);
                     let from = PqzReceivedFrom::Unresolved { blob };
                     (None, Some(NotOpened), from)
                 }
-                Some(from) if !w.opens() => (None, Some(NoReader), from),
+                // on a token with the opening the holder's check of a payment with a second auditor is not asked here yet
+                Some(from) if !w.opens() || (w.opening() && w.second(s).is_some()) => {
+                    (None, Some(NoReader), from)
+                }
                 Some(from) => {
                     let n = w.amount(sdk, (&opens, &r.signer), s).await?;
                     let unread = n.is_none().then_some(NotOpened);
@@ -827,6 +923,10 @@ async fn received(sdk: &Sdk, r: &PqzReceivedRequest) -> Result<PqzReceivedPage, 
             block: block(&s.word),
             amount,
             unread,
+            second_auditor: match from {
+                PqzReceivedFrom::Unresolved { .. } => None,
+                _ => w.second(s),
+            },
             from,
         });
     }
@@ -869,6 +969,7 @@ mod tests {
             taxed: None,
             fee: None,
             check: None,
+            second: None,
         };
         let key = Key {
             version: 1,
