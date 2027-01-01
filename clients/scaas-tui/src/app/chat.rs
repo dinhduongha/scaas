@@ -320,8 +320,7 @@ impl App {
         let Some(waits) = self.chat_pane(session).map(|p| p.waits.clone()) else {
             return;
         };
-        let refused = Some(Note::NotConfirmed("StoreListChanged"));
-        let Some(r) = self.stores_reviewed(session).filter(|r| r.note == refused) else {
+        let Some(r) = self.stores_reviewed(session).filter(|r| r.waits_for_list()) else {
             return;
         };
         if waits.list.is_empty() {

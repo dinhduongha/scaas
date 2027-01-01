@@ -2307,8 +2307,10 @@ impl App {
 
     fn act_review(&mut self, a: Action) -> Vec<Cmd> {
         let view = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1));
-        // a second key while the submission runs does nothing (spec §6)
-        if self.review().is_none_or(|r| r.busy) {
+        // a second key while the submission runs does nothing (spec §6); Esc leaves a review that only waits for its new list:
+        // nothing was signed or sent, and a slow node must not hold the dialog
+        let held = |r: &Review| r.busy && !(a == Action::Back && r.waits_for_list());
+        if self.review().is_none_or(held) {
             return vec![];
         }
         match a {

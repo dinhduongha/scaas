@@ -17,6 +17,7 @@ S = "clients/scaas-tui/src/"
 T = "cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 --features admin,pqvault,pqchat,test-hooks --test "
 FLAT = T + "sessions a_store_a_later_epoch_adds_waits_for_the_user"
 PANE = T + "chat the_stores_that_wait_are_reviewed_on_the_pane"
+WORDS = T + "chat a_members_words_for_a_store_are_quoted_and_cut"
 READ = "        let kept = match self.pq.stores_waiting(s, me, tree).await {\n"
 
 MUTANTS = [
@@ -119,6 +120,44 @@ MUTANTS = [
         "C-12: the rows of an answer not capped",
         [(S + "vm/dex.rs", "    v.truncate(ROWS_MAX);\n", "")],
         T + "dex a_long_answer_is_capped_and_said",
+    ),
+    # the fixes of the S9 review (C-1, C-2)
+    (
+        "C-1: a review that waits for its list holding the dialog",
+        [(S + "app.rs", "r.busy && !(a == Action::Back && r.waits_for_list())", "r.busy")],
+        PANE,
+    ),
+    (
+        "C-1: Esc taken while the confirm runs",
+        [(S + "app.rs", "r.busy && !(a == Action::Back && r.waits_for_list())", "r.busy && a != Action::Back")],
+        PANE,
+    ),
+    (
+        "C-2: a host's length not bounded",
+        [(S + "ui/chat.rs", "t.chars().take(PLACE_MAX).collect()", "t.chars().collect()")],
+        WORDS,
+    ),
+    (
+        "C-2: a quote in a host ending its quotes",
+        [(S + "ui/chat.rs", "cut.replace('\"', \"'\")", "cut")],
+        WORDS,
+    ),
+    (
+        "C-2: a host not quoted",
+        [(S + "ui/chat.rs", 'format!("a Matrix room at {}", theirs(&s.place))', 'format!("a Matrix room at {}", s.place)')],
+        WORDS,
+    ),
+    (
+        "C-2: an unserved chain's id not quoted",
+        [(S + "ui/chat.rs", "            theirs(&s.place)\n", "            s.place\n")],
+        WORDS,
+    ),
+    (
+        "C-2: the flag after the member's words",
+        [
+            (S + "ui/chat.rs", "{}epoch {epoch} added a store that is not used until you confirm it: {what}", "epoch {epoch} added a store that is not used until you confirm it: {what}{}"),
+        ],
+        WORDS,
     ),
 ]
 
