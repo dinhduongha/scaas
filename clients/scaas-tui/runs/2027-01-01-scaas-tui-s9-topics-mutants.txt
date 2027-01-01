@@ -1,0 +1,4 @@
+# s9-topics mutants (name | outcome | commit | test | first failure line)
+a grant signed as a revocation | killed | cba701968 | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_topics -- --ignored | assertion `left == right` failed: B is a writer, C is none
+an entry drawn under its own id for its author | killed | cba701968 | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_topics -- --ignored | not under its author: tomatoes-by-A, /  by 0x06bc80c7fbcece1edb7d2f9f329189acfd5a9e0a5ea2805e348dbc19d20a6b2d       /
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure

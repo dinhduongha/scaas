@@ -19,4 +19,6 @@ tui-b3-user-profiles | 69e8388d2 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries
 tui-b3-vault | 796f25325 | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
 tui-e2e-vault | 796f25325 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-b3-zether | b4df386e6 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-tui-b3-relay | 9bec68395 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: the relayed writes: this scaas-node serves no GET /v1/gateway (NODE-GW-0005, SPECIFIED), which the SDK asks first
+tui-b3-relay | cba701968 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: the relayed writes: this scaas-node serves no GET /v1/gateway (NODE-GW-0005, SPECIFIED), which the SDK asks first
+tui-b3-topics | cba701968 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-dex | cba701968 | 0 | not run: b3_dex: an order is placed and cancelled through a gateway the SDK asks GET /v1/gateway first (NODE-GW-0005, SPECIFIED); the node serves none
