@@ -197,7 +197,11 @@ pub fn case(entry: &str) -> (Value, World) {
         RAGEQUIT => audited(PoolName::RagequitHid, &[("pk_D", &mine), ("pk_a", &aud)]),
         LINK => statement(PoolName::Link, NONE, &[("pk_a", &aud)]),
         PAY_TAX => audited(
-            PoolName::NoteOutTaxFee,
+            // the shape with the fee leg and the copies that this set has: one group of three, or the fee's own beside two
+            stmt::pool::tax_variants()
+                .find(|&(n, f)| f == AUDITED && n != PoolName::NoteOutTax)
+                .unwrap()
+                .0,
             &[
                 ("pk_payee", &his),
                 ("pk_tax", &tax),
