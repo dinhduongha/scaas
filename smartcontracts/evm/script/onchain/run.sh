@@ -17,6 +17,7 @@
 # Output: <runs>/<group>-<net>.log (git-ignored: forge's output, the records' and negatives' lines) and the records;
 # stdout one short line per event (start, a heartbeat every 30 s, ok / FAIL with the named error).
 set -eu
+python3 -I script/deploybook.py both-max-payees >/dev/null # SAU-0022: the PQZ releases' payee cap, refused before any send
 net=$1
 g=$2
 shift 2

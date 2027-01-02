@@ -821,10 +821,17 @@ function kindImplArgs(uint8 kind, address[] memory modules, bytes memory coreArg
 }
 
 /// @notice SAU-0022: the most payees with both auditors of the PQZ releases a run deploys, `SECOND_AUDITOR_BOTH_MAX_PAYEES` (default
-///         4); the implementation refuses any value but 1, 2, 4 and 8. Eight do not fit 2^24 regular gas at n2304-kmax4096.
+///         4), refused here as in the implementation unless 1, 2, 4 or 8. Eight do not fit 2^24 regular gas at n2304-kmax4096.
 function secondAuditorBothMaxPayees() view returns (uint256) {
-    return Vm(address(uint160(uint256(keccak256("hevm cheat code")))))
-        .envOr("SECOND_AUDITOR_BOTH_MAX_PAYEES", uint256(4));
+    return checkedBothMaxPayees(
+        Vm(address(uint160(uint256(keccak256("hevm cheat code"))))).envOr("SECOND_AUDITOR_BOTH_MAX_PAYEES", uint256(4))
+    );
+}
+
+/// @notice `n` when a release may take it (`script/deploybook.py` `both_max_payees` is the same rule for the other scripts).
+function checkedBothMaxPayees(uint256 n) pure returns (uint256) {
+    require(n == 1 || n == 2 || n == 4 || n == 8, "SECOND_AUDITOR_BOTH_MAX_PAYEES: 1, 2, 4 or 8 (SAU-0022)");
+    return n;
 }
 
 /// @notice The same with that value named (`bothMax`, read on the PQZ kinds alone).

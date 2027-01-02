@@ -417,7 +417,7 @@ MUTANTS = [
     ),
     (
         "simulated-without-the-jobs-gas",
-        [(V, ".gas_limit(crate::guard::settle_cap(self.chain.max_gas_per_tx, block));", ";\n        _ = block;")],
+        [(V, "\n            .gas_limit(self.settle_cap().await?);", ";")],
         CMD,
         "failed_trades_too_heavy_together",
     ),

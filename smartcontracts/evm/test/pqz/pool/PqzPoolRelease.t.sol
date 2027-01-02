@@ -22,7 +22,9 @@ import {PublishGuard} from "../../../script/pqz/PublishGuard.sol";
 import {PqzChainWord, PqzWordsProbe} from "../../../script/pqz/PqzChainWords.sol";
 import {DeploySend} from "../../../script/DeploySend.s.sol";
 import {PoolSinkKey} from "../../../script/pqz/PoolSinkKey.sol";
-import {deployKindModules} from "../../../script/KindModules.sol";
+import {checkedBothMaxPayees, deployKindModules} from "../../../script/KindModules.sol";
+import {ReleaseCaps} from "../../../script/ReleaseCaps.s.sol";
+import {IPqzSecondAuditor} from "../../../src/pqz/IPqzSecondAuditor.sol";
 import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 import {Catalogue, envCopy, pinned, pqzEnv, regArgs, withModules} from "../../helpers/Catalogue.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
@@ -444,6 +446,64 @@ contract PqzPoolReleaseTest is PqzPoolFixture {
             )
         );
         h.continuePqz(g, ZUID);
+    }
+
+    function bothMax(uint256 n) external pure returns (uint256) {
+        return checkedBothMaxPayees(n);
+    }
+
+    /// SAU-0022: the deploy's payee cap. Only 1, 2, 4 and 8. A run with another value on a factory that holds the kind publishes
+    /// its next version on the same env and modules; the first version, its code and the admin's switch stay as they were; the
+    /// same run again publishes nothing; a value the catalogue holds already publishes nothing. `ReleaseCaps` asks a token of
+    /// the newest live release with the value of the run, an older one too; with none it is refused by name.
+    function test_anotherPayeeCap_isTheNextVersion() public {
+        for (uint256 i; i <= 16; ++i) {
+            if (i == 1 || i == 2 || i == 4 || i == 8) {
+                assertEq(this.bothMax(i), i);
+                continue;
+            }
+            vm.expectRevert(bytes("SECOND_AUDITOR_BOTH_MAX_PAYEES: 1, 2, 4 or 8 (SAU-0022)"));
+            this.bothMax(i);
+        }
+        vm.skip(!PqzSet.HAS_POOL);
+        pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
+        (DeployHarness h, OpenFactory g, address greg, address ska) = _deployment();
+        string memory json = h.pqzOn(g, ZUID, greg, ska);
+        assertEq(vm.parseJsonUint(json, ".second_auditor_both_max_payees"), 4, "the book names the value");
+        // one proven registration on the line: kind 5 too, whose hooks are asked before each release
+        vm.mockCall(greg, abi.encodeCall(IUARegistry.kindEnabled, (UAKinds.PQZ_MLWE)), abi.encode(true));
+        vm.mockCall(greg, abi.encodeCall(IUARegistry.uaCount, (UAKinds.PQZ_MLWE)), abi.encode(uint256(1)));
+        h.continuePqz(g, ZUID);
+        ReleaseCaps c = new ReleaseCaps();
+        c.check(g, 4);
+        IOpenFactory.TokenKind k = IOpenFactory.TokenKind.NORMAL_PQZ;
+        (address one, bytes32 uid) = (g.implementationOf(k, 1), g.chainUid());
+        vm.prank(address(h));
+        g.setTokenKindEnabled(k, false, uid);
+        h.setBothMaxPayees(8);
+        json = h.continuePqz(g, ZUID);
+        address two = g.implementationOf(k, 2);
+        assertEq(abi.encode(g.latestVersion(k), g.implementationOf(k, 1)), abi.encode(2, one), "the first stays");
+        assertEq(IPqzSecondAuditor(one).secondAuditorBothMaxPayees(), 4);
+        assertEq(IPqzSecondAuditor(two).secondAuditorBothMaxPayees(), 8);
+        assertEq(vm.parseJsonAddress(json, ".implementation_normal_pqz_v2"), two, "its own key");
+        assertEq(vm.parseJsonUint(h.releases(), ".NormalPqzToken_v2.secondAuditorBothMaxPayees"), 8, "its own row");
+        assertEq(vm.parseJsonUint(h.releases(), ".NormalPqzToken.secondAuditorBothMaxPayees"), 4, "the first's");
+        assertEq(abi.encode(g.latestTokenEnvVersion(k), g.releaseOf(k, 2).envVersion), abi.encode(1, 1), "one env");
+        assertFalse(g.tokenKindEnabled(k), "a switched-off kind stays off");
+        h.continuePqz(g, ZUID);
+        h.setBothMaxPayees(4);
+        h.continuePqz(g, ZUID);
+        assertEq(g.latestVersion(k), 2, "nothing published twice");
+        assertEq(g.latestVersion(IOpenFactory.TokenKind.WRAPPED_PQZ), 2, "kind 5 too");
+        c.check(g, 8);
+        c.check(g, 4); // 4, 8, then 4 again: version 1 still has it
+        vm.expectRevert(bytes("RELEASE_CAP: no live release of kind 4 answers 2; version 2 answers 8"));
+        c.check(g, 2);
+        vm.prank(address(h));
+        g.deprecateToken(k, 1, uid, "");
+        vm.expectRevert(bytes("RELEASE_CAP: no live release of kind 4 answers 4; version 2 answers 8"));
+        c.check(g, 4);
     }
 
     // ------------------------------------------------------------------ the deploy's EVM and its fit (reviews G-1 to G-3)

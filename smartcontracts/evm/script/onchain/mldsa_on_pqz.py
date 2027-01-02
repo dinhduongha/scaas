@@ -589,8 +589,17 @@ def kinds_ok(kinds=PQZ_KINDS):
 def continuation(sd):
     """The deployment's continuation run (PWR-0016, pqz-pool L2 Task 27): `Deploy.s.sol` `continuePqz()` by the factory's
     admin (test key 1) on the set's factory, which publishes kind 5 once a proven PQZ key is on the registry line. The key
-    reaches forge by the environment, never a command line."""
-    env = dict(os.environ, PRIVATE_KEY=hex(sd.key), TOKEN_FACTORY=M.DEP["token_factory"])
+    reaches forge by the environment, never a command line; the fee too, by fee.sh's rule, on a local chain as well: forge's own
+    is 1 wei at base fee 0, and its transactions are never included once the base fee rises."""
+    base = int(E.rpc("eth_getBlockByNumber", ["latest", False])["baseFeePerGas"], 16)
+    tip = int(os.environ.get("ONCHAIN_TIP") or 10**9)
+    env = dict(
+        os.environ,
+        PRIVATE_KEY=hex(sd.key),
+        TOKEN_FACTORY=M.DEP["token_factory"],
+        ETH_PRIORITY_GAS_PRICE=str(tip),
+        ETH_GAS_PRICE=os.environ.get("ONCHAIN_MAXFEE") or str(2 * base + tip),
+    )
     if "TX_GAS_CAP" not in env and M.DEP.get("tx_gas_cap"):
         env["TX_GAS_CAP"] = str(M.DEP["tx_gas_cap"])
     argv = ["script/release.sh", "forge", "script", "script/Deploy.s.sol", "--sig", "continuePqz()"]

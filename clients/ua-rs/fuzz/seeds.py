@@ -175,6 +175,12 @@ def zether_seeds():
         }
         out += [zc("openDisclosure", {**ent, "ua": x["to"][0], "kind": "receiver", "index": 0})]
     out += [zc("auditorRead", r["request"]) for k in ("auditorRead", "auditorReadRefused") for r in st[k]]
+    # SAU-0038: a payment with a second auditor, by each of its readers
+    with open(
+        os.path.join(HERE, "../../../smartcontracts/vectors/zether/state_second_auditor.json"), encoding="utf-8"
+    ) as f:
+        second = json.load(f)
+    out += [zc(r["cmd"], r["request"]) for k in ("reads", "refused") for r in second[k]]
     out += [bytes([BOX]) + js(r["box"]) for k in ("cacheBox", "cacheRefusals") for r in load("zether.json")[k]]
     return out
 

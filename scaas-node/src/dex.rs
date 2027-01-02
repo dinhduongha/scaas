@@ -66,6 +66,9 @@ pub async fn kind_by_factory(
 /// Whole-book cap of resting orders: a valid order is almost free for its signer (gasless).
 pub const MAX_RESTING: usize = 10_000;
 pub const MAX_OPEN_PER_MAKER: usize = 50;
+/// The makers of one intake match (NODE-DEX-0084): each is read several times under the book's lock when the match fails. 128 of the
+/// cheapest kind are about 9,700,000 gas (74,251 a further maker, CTR-DEX-0027), so what one job holds is seldom cut.
+pub const MAX_MAKERS: usize = 128;
 pub const MIN_TTL_SECS: u64 = 5;
 pub const MAX_TTL_SECS: u64 = 30 * 86_400;
 /// `TradeLib.MAX_FEE_PPM`: an order signs at most 1 % DEX fee.
@@ -448,6 +451,16 @@ pub struct PlannedSettlement {
 }
 
 impl PlannedSettlement {
+    /// The fewest of its makers, in the book's order, that reach the taker's minimum fill, or close it.
+    pub fn fewest_makers(&self) -> usize {
+        let mut taken = U256::ZERO;
+        let reached = self.makers.iter().position(|(_, _, y)| {
+            taken += *y;
+            taken >= min_fill(&self.taker.order)
+        });
+        reached.map_or(self.makers.len(), |i| i + 1)
+    }
+
     pub fn to_settlement(&self) -> Settlement {
         // the shape of how the order came in (CTR-DEX-0026): every word from the parsed order, the other shape's pair zero
         // (`SCaaSDex` reads the pair of the shape)
@@ -525,6 +538,10 @@ pub struct Placement {
     pub dropped: U256,
     /// Makers taken off the book as dust (NODE-DEX-0005): they cannot receive one unit for their remainder.
     pub dust: Vec<Resting>,
+    /// The match ended at its bound on makers: a further one would fill more.
+    pub cut: bool,
+    /// Nothing settles only because an earlier fill of the order is not mined: this match closes it, under its minimum.
+    pub waits: bool,
     /// Time priority given to this order, rested or not.
     pub seq: u64,
 }
@@ -809,7 +826,7 @@ impl Book {
         }
         let current = self.remove(r.hash).map(|x| x.remaining).unwrap_or_default();
         let remaining = (current + fill).min(r.order.amount);
-        self.matching(Resting { remaining, ..r })
+        self.matching(Resting { remaining, ..r }, usize::MAX)
     }
 
     /// Drop expired orders; returns their hashes.
@@ -966,8 +983,8 @@ impl Book {
             })
     }
 
-    /// Match `taker` (hash and on-chain `remaining` known) into the book. Changes the book: resting makers shrink or
-    /// leave, a GTC remainder rests. Call it on a COPY to try first.
+    /// Match `taker` (hash and on-chain `remaining` known) into the book, with at most [`MAX_MAKERS`]. Changes the book:
+    /// resting makers shrink or leave, a GTC remainder rests. Call it on a COPY to try first.
     pub fn place(
         &mut self,
         hash: B256,
@@ -976,19 +993,34 @@ impl Book {
         auth: Auth,
         remaining: U256,
     ) -> Placement {
+        self.place_up_to(MAX_MAKERS, hash, sell, order, auth, remaining)
+    }
+
+    /// [`Book::place`] with the first `most` makers of its match only, each with the fill the whole match gives it (NODE-DEX-0084): what is
+    /// left still crosses the next maker, so it does not rest.
+    pub fn place_up_to(
+        &mut self,
+        most: usize,
+        hash: B256,
+        sell: Address,
+        order: UATradeOrder,
+        auth: Auth,
+        remaining: U256,
+    ) -> Placement {
         let seq = self.next_seq;
         self.next_seq += 1;
-        self.matching(Resting {
+        let t = Resting {
             hash,
             sell,
             order,
             auth,
             remaining,
             seq,
-        })
+        };
+        self.matching(t, most)
     }
 
-    fn matching(&mut self, mut t: Resting) -> Placement {
+    fn matching(&mut self, mut t: Resting, most: usize) -> Placement {
         let mut out = Placement {
             seq: t.seq,
             ..Default::default()
@@ -1054,6 +1086,10 @@ impl Book {
                 ) {
                     break; // rounding at tiny amounts: never a leg the contract would refuse
                 }
+                if makers.len() == most {
+                    out.cut = true;
+                    break;
+                }
                 makers.push((r.clone(), x, y));
                 taken += y;
                 if x < r.remaining {
@@ -1068,6 +1104,7 @@ impl Book {
         }
         let settles = !makers.is_empty()
             && (taken >= min_fill(&t.order) || (taken == t.remaining && !unmined(t.hash)));
+        out.waits = !makers.is_empty() && !settles && taken == t.remaining;
         if settles {
             for (m, x, _) in &makers {
                 *self.pending.entry(m.hash).or_default() += *x;

@@ -332,6 +332,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [NODE-DEX-0081](decisions/NODE-DEX-0081.md) | Book accepts only own-relayer orders | superseded | no |
 | [NODE-DEX-0082](decisions/NODE-DEX-0082.md) | DEX chains run one lane only | superseded | no |
 | [NODE-DEX-0083](decisions/NODE-DEX-0083.md) | A DEX settlement job's gas limit is at most 2^24 + a state-gas allowance of 2^24 | current | yes |
+| [NODE-DEX-0084](decisions/NODE-DEX-0084.md) | A match that does not fit one job for gas settles its longest clean prefix; a maker rests only with room for an ordinary taker | current | no |
 
 ## 11. Node — Mesh
 

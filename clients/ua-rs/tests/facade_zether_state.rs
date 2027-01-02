@@ -10,10 +10,13 @@
 //! `vectors`) the key unused; consistent fabricated words are decrypted (the residual control: authenticity is the reading
 //! layer's duty, spec §4.12). UNAUDITED.
 use scaas_ua::facade::zether::{ZetherKey, COMMANDS};
-use scaas_ua::wallet::{Error, Wallet};
+use scaas_ua::facade::zether_second::SecondAmount;
+use scaas_ua::wallet::{Error, PoolAmount, PoolPages, PoolSpendRecord, RecoverInput, Wallet};
 use serde_json::{json, Value};
 use zether_prover::curve::{decode_point, encode_point, Bls12381, G};
 use zether_prover::schnorr::{verify_opening, Entry, OpeningKind};
+
+type Word = [u8; 32];
 
 fn unlock() {
     #[cfg(feature = "vectors")]
@@ -312,6 +315,116 @@ fn auditor_read_answers_or_refuses_its_rows() {
         assert_eq!(r["error"], "UAArgument");
         let what = r["name"].as_str().unwrap();
         refused(what, &by(r), "auditorRead", &r["request"]);
+    }
+}
+
+/// What the handle learns of the row `r` of `state_second_auditor.json`, in the row's own fields: C by its reader, the token's auditor
+/// by `auditorRead`, the payee of a pool payout by the recovery, over the spend word the token stored (`spends`).
+fn second_row(rows: &Value, w: &Wallet, r: &Value) -> Result<Value, Error> {
+    let (k, req) = (handle(w, r["key"].as_str().unwrap()), &r["request"]);
+    match r["cmd"].as_str().unwrap() {
+        "secondAuditorRead" => {
+            let o = k.read_second_auditor(req.to_string().as_bytes())?;
+            let legs = o.legs.iter().map(|(ua, a)| match a {
+                SecondAmount::Value(a) => json!({"toUA": hw(ua), "amount": a.to_string()}),
+                SecondAmount::AboveBound => panic!("under the bound"),
+            });
+            let payer = o
+                .payer
+                .map(|(ua, n)| json!({"ua": hw(&ua), "sendCounter": n}));
+            assert_eq!(o.location_as_given, payer.is_none(), "{}", r["name"]);
+            Ok(
+                json!({"entryRef": hw(&o.entry_ref), "landedBlock": o.landed_block, "payId": hw(&o.pay_id),
+                "payer": payer, "legs": legs.collect::<Vec<_>>()}),
+            )
+        }
+        "auditorRead" => call(&k, "auditorRead", req),
+        _ => {
+            let word = |v: &Value| -> Word { h(v).try_into().unwrap() };
+            let mut spends = rows["spends"].as_array().unwrap().iter();
+            let s = spends.find(|s| s["nf"] == req["nf"]).unwrap();
+            let spends = [PoolSpendRecord {
+                nf: word(&s["nf"]),
+                record: word(&s["nullifierWords"][0]["word"]),
+                w_memo: [0; 32],
+                second: None,
+            }];
+            let (uid, token) = (word(&rows["chainUid"]), h(&rows["token"]));
+            let own = w.zether_pool_spend(k.ua(), uid, token.try_into().unwrap());
+            let (y, leaves) = (k.y(), [[0u8; 32]; 2]);
+            let input = RecoverInput {
+                creator: false,
+                group: false,
+                pages: PoolPages {
+                    start: 0,
+                    leaves: &leaves,
+                    next_index: 2,
+                    deliveries: &[],
+                },
+                words: &[],
+                delivery_first: Some(0),
+                delivery_count: Some(0),
+                deposits: &[],
+                spends: &spends,
+                public_nonce_first: 0,
+                public_nonces: 0,
+                transfers: &[],
+                credits: std::slice::from_ref(req),
+                zether_y: Some(&y),
+                versions: &[],
+                entries: &[],
+            };
+            let o = own.unwrap().pool_recover(&input, Some(&k))?;
+            let (nf, amount) = match (o.credits.as_slice(), o.taxed.as_slice()) {
+                ([c], []) => (c.nf, c.w),
+                ([], [c]) => (c.nf, c.amount),
+                _ => panic!("one credit"),
+            };
+            let PoolAmount::Value(v) = amount else {
+                panic!("under the bound")
+            };
+            Ok(json!({"nf": hw(&nf), "amount": v.to_string()}))
+        }
+    }
+}
+
+/// SAU-0038, SAU-0039: a payment with a second auditor in the words the token stored, in every form, by each of its readers: C's
+/// read, the token's auditor's and the payee's, with one use of the key. A refused row leaves the key unused.
+#[test]
+fn second_auditor_reads_answer_or_refuse_their_rows() {
+    unlock();
+    let w = wallet();
+    let rows = read("../smartcontracts/vectors/zether/state_second_auditor.json");
+    let accepted = rows["reads"].as_array().unwrap();
+    for r in accepted {
+        let before = key_uses();
+        let got = second_row(&rows, &w, r).unwrap();
+        for (field, v) in got.as_object().unwrap() {
+            assert_eq!(v, &r["answer"][field], "{}: {field}", r["name"]);
+        }
+        if cfg!(feature = "vectors") {
+            assert_eq!(key_uses(), before + 1, "{}", r["name"]);
+        }
+    }
+    let of = |c: &str| accepted.iter().filter(|r| r["cmd"] == c).count();
+    let n = [
+        "secondAuditorRead",
+        "auditorRead",
+        "poolCredit",
+        "poolTaxed",
+    ]
+    .map(of);
+    assert_eq!(n, [8, 2, 2, 2]);
+    let refusals = rows["refused"].as_array().unwrap();
+    assert_eq!(refusals.len(), 22);
+    for r in refusals {
+        assert_eq!(r["error"], "UAArgument");
+        let twin = accepted.iter().find(|a| a["name"] == r["twin"]).unwrap();
+        assert_eq!(twin["cmd"], r["cmd"], "{}", r["name"]);
+        let before = key_uses();
+        let got = second_row(&rows, &w, r).err();
+        assert_eq!(got, Some(Error::Argument), "{}", r["name"]);
+        assert_eq!(key_uses(), before, "{}: the key unused", r["name"]);
     }
 }
 
