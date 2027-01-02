@@ -251,7 +251,7 @@ impl Service {
             self.records.finalise(&id, &result).await?;
         }
         self.records.expire(now, self.result_keep_secs).await?;
-        self.kept.forget(now, self.result_keep_secs).await
+        self.kept.forget(now).await
     }
 
     /// Ends when what the signer began to keep before (VS-0027) is kept or given up; no answer waits for it.
@@ -956,7 +956,7 @@ impl Service {
         }
         let (statement, proof) = self.proven(r, t.psid).await?;
         let held = match hash {
-            true => Some(self.hold(r).await?),
+            true => Some(self.hold(&r.call(), r.verdict_valid_until).await?),
             false => None,
         };
         let verdict = PqzVerdict {

@@ -135,7 +135,8 @@ block of a request is pinned by number (R-6); under `strict_majority` by hash.
 ## Interface
 
 - `POST /v1/pqz-verdict` `{token, chainId, op: {entry, args, binding, amount?, recipient?, unwrap?, auditorUA?,
-  auditorKeyVersion?, auditorCheck?}, statement, proof, pqzVerifierEpoch}` → `{pqzVerdict, pqzVerdictSig}`; `entry` one of the PQZ proof-carrying entries
+  auditorKeyVersion?, auditorCheck?}, statement, proof, pqzVerifierEpoch}` → `{pqzVerdict, pqzVerdictSig}`, and for a token whose transactions may carry the
+  proof's hash alone `kept` and `keptReason` as [below](#what-a-signer-keeps); `entry` one of the PQZ proof-carrying entries
   (`mtxConfidentialTransfer[Compact]`, `mtxConfidentialTransferSingle[Compact]`, `mtxUnshield`, `mtxUnshieldUnwrap`,
   `mtxConfidentialPayWithTax`;
   `binding` 0 for a direct call, the envelope's binding for a relayed one) or `verifyTransferAmount`. `args` is the entry's
@@ -272,7 +273,8 @@ their own in the `record_store` file, public data only:
   [VS-0081](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0081); BUILT, UNAUDITED): the chain may hold no copy of its
   proofs. The proof is in the store before the verdict over it is signed; a store that fails is `VERIFIER_FAULT`, and nothing is signed. The
   answer ends with `kept`, and with `keptReason` where it is false: `PROOF_STORE_FULL`, or `PROOFS_NOT_KEPT` with `keep_proofs` off and for a
-  disclosure. A full store signs as always.
+  disclosure. The same holds for `POST /v1/pqz-verdict`. A full store signs as always. `kept: true` says that the proof is stored now, not
+  for how long; `keepProofsSecs` 0 says that no time is stated.
   - `keep_proofs_secs` states the shortest time a landed proof is kept, answered by `GET /v1/pqz-keeping`
     (`{"keepProofs": true, "keepProofsSecs": "0"}`), unsigned, your own word; 0, the default, states none and holds nothing. Where a time is
     stated, a landed proof leaves only after it, and one that has not landed only once its verdict has ended and a final block after that
@@ -280,10 +282,15 @@ their own in the `record_store` file, public data only:
   - Within `keep_proofs_bytes` those not landed have a share, `keep_proofs_unlanded_share` (an eighth), and each token one,
     `keep_proofs_token_share` (a quarter). The proofs of other tokens, which the chain carries, go out first.
   - `POST /v1/pqz-kept-proof` takes a landed proof that is not kept again: the body is the request as it was sent, its authentication not
-    checked. Its hash must be the word of state at the final block, else `PROOF_NOT_LANDED`. Where this signer answered a request over the
-    proof, that request alone is taken, without another check, else `PROOF_ARGUMENTS`; where it did not, `?block=` names a block before the
-    landing, at which the arguments give the statement the proof is checked against (`STATEMENT_BLOCK` for one after the final block or one
-    the nodes do not hold); four failed checks an hour for one proof, then `HAND_OVER_LIMITED`.
+    checked. Its hash must be the word of state at the final block, else `PROOF_NOT_LANDED`. Where this signer holds the record
+    of that request and it ended in a verdict over the proof, it is taken without another check; else, the same operation under another
+    request id included, `?block=` names a block before the landing, at which the arguments give the statement the proof is checked against
+    (`STATEMENT_BLOCK` for none, one after the final block or one the nodes do not hold). Four proofs of one hash may fail in an hour, then
+    `HAND_OVER_LIMITED`; what ends before the check is none of them, and `rate_per_minute` bounds it.
+  - `finality` says which block is final for these reads: `{ mode = "tag" }`, the default, the `finalized` tag, or
+    `{ mode = "depth", depth = N }`, N blocks behind the head, at least 1, for a chain whose nodes serve no such tag (the SCaaS testnet:
+    depth 1). Neither stands in for the other: a tag that gives an error, no block or block 0 is a fault of that node whose text names the
+    setting, and until it is mended no landing is noted and no hand-over is taken.
   - Each hour the log says the bytes of all kept proofs, of those not landed and of the 16 fullest tokens against their shares, a warning
     from 80 %.
 - **Nothing is promised:** no backup, no warning, no guarantee. What is kept may be dropped or lost, which is the operator's own matter.

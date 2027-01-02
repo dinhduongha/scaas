@@ -20,7 +20,7 @@ use crate::abi::{IUARegistry, KemKey, PqzPoolLinkProofWire};
 use crate::chain::{Block, Chain};
 use crate::checks::node_fault;
 use crate::held::{held_schema, Hold, StateRecord};
-use crate::lean::Request;
+use crate::lean::{Call, Request};
 use crate::records::{int, Db};
 use crate::{
     agree_at, read_at, refuse, At, Config, Pass, Plan, Pool, Proven, Refusal, RpcPolicy, CACHE_MAX,
@@ -169,7 +169,7 @@ impl Kept {
     /// Keeps the call's arguments and the proof of `r`, answered valid. Never a disclosure's: its request holds a plain amount.
     pub fn proof(self: &Arc<Self>, r: &Request) {
         let Some(bound) = self.proofs else { return };
-        if let Some(p) = Item::of(r) {
+        if let Some(p) = Item::of(&r.call()) {
             self.keep(&PROOFS, p.id, p.item, bound);
         }
     }
@@ -362,7 +362,7 @@ pub(crate) struct Item {
 
 impl Item {
     /// None of a disclosure: its request holds a plain amount, and no record of state names its proof.
-    pub fn of(r: &Request) -> Option<Self> {
+    pub fn of(r: &Call<'_>) -> Option<Self> {
         let record = StateRecord::of(r)?;
         let (link, item) = match &r.op.plan {
             Plan::Pool(Pool::Link((l, link))) => {
@@ -378,7 +378,7 @@ impl Item {
             _ => (false, r.kept()),
         };
         Some(Self {
-            id: proof_id(&r.token, &record.key(), &keccak256(&r.proof), link),
+            id: proof_id(&r.token, &record.key(), &keccak256(r.proof), link),
             record,
             item,
         })

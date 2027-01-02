@@ -75,7 +75,8 @@ pub enum PqzOutcome {
     Refusal { code: String },
 }
 
-/// Whether the signer kept the proof behind its verdict (VS-0081). It is the signer's word, no promise, and checked by nobody.
+/// Whether the signer kept the proof behind its verdict (VS-0081). No promise, and no word of it is signed: an endpoint or a store that
+/// carries the result can change it. `GET /v1/pqz-kept-proof/…` answers the proof itself, or none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PqzKept {
     Kept,
@@ -92,11 +93,13 @@ pub struct PqzResult {
     pub kept: Option<PqzKept>,
 }
 
-/// The two fields that say it, as a result has them: a reason where the proof is not kept and nowhere else; `None`: neither form.
+/// The two fields that say it, as a result has them: a reason where the proof is not kept and nowhere else, a name of 1 to 64 characters
+/// of `A`-`Z`, `0`-`9` and `_`; `None`: neither form.
 fn kept_of(kept: bool, reason: String) -> Option<PqzKept> {
-    match (kept, reason.is_empty()) {
-        (true, true) => Some(PqzKept::Kept),
-        (false, false) => Some(PqzKept::NotKept(reason)),
+    let name = |b: u8| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_';
+    match (kept, reason.len()) {
+        (true, 0) => Some(PqzKept::Kept),
+        (false, 1..=64) if reason.bytes().all(name) => Some(PqzKept::NotKept(reason)),
         _ => None,
     }
 }

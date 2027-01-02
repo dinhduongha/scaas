@@ -140,7 +140,7 @@ const DISCLOSE_SECOND: &str = "verifyTransferAmountSecondAuditor";
 /// The disclosures, which name an amount: no store carries one (VS-0031).
 pub const DISCLOSURES: [&str; 2] = [DISCLOSE, DISCLOSE_SECOND];
 
-fn entry_of(name: &str) -> Result<&'static str, Refusal> {
+pub(crate) fn entry_of(name: &str) -> Result<&'static str, Refusal> {
     let known = ENTRIES.into_iter().find(|e| *e == name);
     known.ok_or_else(|| refuse("UNKNOWN_ENTRY", name.chars().take(64).collect::<String>()))
 }
@@ -798,7 +798,39 @@ impl Operation {
     }
 }
 
+/// What a signer checks a proof against, by either route, and keeps of it.
+pub(crate) struct Call<'a> {
+    pub chain_id: U256,
+    pub token: Address,
+    pub op: &'a Operation,
+    pub statement: &'a Bytes,
+    pub proof: &'a Bytes,
+}
+
+impl Call<'_> {
+    /// What a signer keeps of it once answered valid (VS-0027): `abi.encode(chainId, token, op, proof)`, `op` as the request has it. No
+    /// party, authentication, id or time beside what the operation itself spells.
+    pub fn kept(&self) -> Vec<u8> {
+        tuple(&[
+            wide(self.chain_id),
+            fixed(self.token.into_word()),
+            self.op.part(),
+            dynamic(self.proof),
+        ])
+    }
+}
+
 impl Request {
+    pub(crate) fn call(&self) -> Call<'_> {
+        Call {
+            chain_id: self.chain_id,
+            token: self.token,
+            op: &self.op,
+            statement: &self.statement,
+            proof: &self.proof,
+        }
+    }
+
     fn tuple(&self, auth: bool) -> Vec<u8> {
         let sig = |slot| {
             if auth && self.op.plan.auth() == slot {
@@ -828,17 +860,6 @@ impl Request {
     /// `abi.encode(PqzVerifyRequestWire)`.
     pub fn abi(&self) -> Vec<u8> {
         tuple(&[Part::Dynamic(self.tuple(true))])
-    }
-
-    /// What a signer keeps of it once answered valid (VS-0027): `abi.encode(chainId, token, op, proof)`, `op` as the request has it. No
-    /// party, authentication, id or time beside what the operation itself spells.
-    pub(crate) fn kept(&self) -> Vec<u8> {
-        tuple(&[
-            wide(self.chain_id),
-            fixed(self.token.into_word()),
-            self.op.part(),
-            dynamic(&self.proof),
-        ])
     }
 
     /// VS-0002's id: the hash of the same bytes, the authentication empty.
@@ -1185,7 +1206,7 @@ pub fn result_row(e: Encoding, id: B256, writer: B256, expires_at: u64, result: 
 /// ends in a record: `/v1/pqz-verify` answers it inside a `200` result, the old route alone as an error body. 404: an id the signer
 /// does not hold. The two of a second auditor are in no error body: the lean route ends them in a record, and the old one has no such
 /// entry.
-pub const CODES: [(&str, u16, &[&str]); 48] = [
+pub const CODES: [(&str, u16, &[&str]); 47] = [
     ("AUDITOR_KEY_MOVED", 422, OLD),
     ("AUDITOR_REFUSED", 422, OLD),
     ("BAD_REQUEST", 400, ALL),
@@ -1208,7 +1229,6 @@ pub const CODES: [(&str, u16, &[&str]); 48] = [
     ("POP_HASH", 422, OLD),
     ("POP_INVALID", 422, OLD),
     ("POP_NOT_STORED", 422, OLD),
-    ("PROOF_ARGUMENTS", 422, KEPT),
     ("PROOF_NOT_LANDED", 422, KEPT),
     ("PROOF_ON_CHAIN", 422, KEPT),
     ("PROOF_SYSTEM", 422, ALL),

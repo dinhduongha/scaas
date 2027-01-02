@@ -328,6 +328,7 @@ async fn text(r: axum::response::Response) -> (u16, String) {
 }
 
 /// The answers this service writes: forge's rows, by the native signer (`keyData` empty, no members).
+/// The last two of a token whose transactions may carry the proof's hash alone: kept, and not (VS-0081).
 fn answers() -> Vec<(String, &'static str, Signed)> {
     let v: Value = serde_json::from_str(VERDICTS).unwrap();
     let row = |route, i: usize| {
@@ -348,10 +349,30 @@ fn answers() -> Vec<(String, &'static str, Signed)> {
                 signature: t(&r["signature"]).parse().unwrap(),
                 members: vec![],
             },
+            kept: None,
+            kept_reason: None,
         };
         (format!("{route} {}", t(&r["form"])), route, s)
     };
-    vec![row(VERDICT, 0), row(VERDICT, 2), row(PROBE, 1)]
+    let held = |h: Option<&'static str>| {
+        let (_, route, s) = row(VERDICT, 0);
+        let (kept, kept_reason) = (Some(h.is_none()), h);
+        let name = format!("{route} {}", h.map_or("kept", |_| "not kept"));
+        let s = Signed {
+            kept,
+            kept_reason,
+            ..s
+        };
+        (name, route, s)
+    };
+    let Held::No(full) = Held::FULL else {
+        unreachable!()
+    };
+    let plain = [row(VERDICT, 0), row(VERDICT, 2), row(PROBE, 1)];
+    plain
+        .into_iter()
+        .chain([held(None), held(Some(full))])
+        .collect()
 }
 
 /// Every code a door answers, from the source: each `refuse("CODE"`; `VERIFIER_NOT_USABLE` stops the start and no door writes it. A
@@ -914,6 +935,12 @@ async fn generate() -> Value {
         m["keyData"] = g.key_data.named();
         m["signature"] = g.signature.named();
         m["members"] = g.members.clone().into();
+        if let Some(kept) = s.kept {
+            m["kept"] = kept.into();
+        }
+        if let Some(why) = s.kept_reason {
+            m["keptReason"] = why.into();
+        }
         let (status, body) = text(Json(s).into_response()).await;
         assert_eq!(status, 200);
         answers_.push(json!({"name": name, "route": route, "values": m, "text": body}));
@@ -1023,7 +1050,7 @@ fn section(f: &Value, s: &str, n: usize) -> Result<Vec<Value>, String> {
 const SECTIONS: [(&str, usize); 4] = [
     ("requests", 18),
     ("requestRefusals", 9),
-    ("answers", 3),
+    ("answers", 5),
     ("errorBodies", 36),
 ];
 
@@ -1032,7 +1059,7 @@ const LEAN_SECTIONS: [(&str, usize); 7] = [
     ("requests", 26),
     ("requestRefusals", 15),
     ("answers", 7),
-    ("errorBodies", 48),
+    ("errorBodies", 47),
     ("storeRequests", 4),
     ("storeResults", 2),
     ("stateKeys", 6),
@@ -1324,6 +1351,14 @@ async fn verdict_wire_file_reads_back() {
                 signature: t(&v["signature"]).parse().unwrap(),
                 members: v["members"].as_array().unwrap().clone(),
             },
+            kept: v.get("kept").map(|k| k.as_bool().unwrap()),
+            kept_reason: v.get("keptReason").map(|k| {
+                let Held::No(why) = Held::FULL else {
+                    unreachable!()
+                };
+                assert_eq!(k, why);
+                why
+            }),
         };
         assert_eq!(text(Json(s).into_response()).await, (200, t(&r["text"])));
     }

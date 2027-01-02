@@ -907,7 +907,8 @@ refuse_shield_when_unserved = false                # opt-in
     as numbers, wider ones decimal strings, bytes hex), `amount` / `recipient` for `mtxUnshield`, `unwrap` for
     `mtxUnshieldUnwrap`, `binding` the envelope binding the token gave; `statement` and `proof` hex as the node rebuilt them.
     `op.args` repeats the ciphertext parts the statement carries, so the body is up to about twice the statement plus the proof.
-  - **Answer**: a 2xx JSON `{pqzVerdict: {…}, pqzVerdictSig: {keyData, signature, members}}`; the node reads only
+  - **Answer**: a 2xx JSON `{pqzVerdict: {…}, pqzVerdictSig: {keyData, signature, members}}`, for a token whose transactions may carry
+    the proof's hash alone also `kept` and, where it is false, `keptReason`, last and unsigned (the node's jobs carry the proof); the node reads only
     `pqzVerdict.pqzVerifierEpoch`, `pqzVerdict.validUntil` and the signature, and rebuilds the rest. A non-2xx (a named refusal), a
     body above `max_response_bytes`, a timeout, a decode failure or a `UASig` past the bound is no answer.
   - **The verifier's own duties** (T48): release address → set; the statement's length one of the set's `STMT_*`, its word 32 the

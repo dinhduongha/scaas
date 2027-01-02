@@ -17,14 +17,16 @@ use sqlx::SqliteConnection;
 use crate::abi::{IPqzPool, IPqzSecondAuditor, IPqzToken, PqzPoolDigest};
 use crate::checks::{node_fault, proof_fits, store_fault};
 use crate::kept::{Item, Kept};
-use crate::lean::{not_served, Held, Request};
+use crate::lean::{not_served, Call, Held, Request};
 use crate::records::int;
-use crate::{agree_at, chain_refusal, read_at, refuse, At, Block, Config, Pass, Plan, Pool};
-use crate::{Refusal, Service};
+use crate::{
+    agree_at, chain_refusal, final_block, read_at, refuse, At, Block, Config, Pass, Plan, Pool,
+};
+use crate::{Finality, Refusal, Service};
 
 /// Beside the tables of `kept.rs`, in the same file. `held_proofs`: `until` when its verdict ends; `landed` when its hash was first
 /// seen in state; `gone`: its verdict ended and a final block after that does not name it; `asked` when state was last read for it.
-/// `held_answers`: which requests were answered over which proof. `held_tries`: the proofs handed over that did not verify.
+/// `held_tries`: the proofs handed over that did not verify.
 macro_rules! held_schema {
     () => {
         "
@@ -33,7 +35,6 @@ CREATE TABLE IF NOT EXISTS held_proofs (n INTEGER PRIMARY KEY, id BLOB NOT NULL 
     item BLOB NOT NULL) STRICT;
 CREATE INDEX IF NOT EXISTS held_sizes ON held_proofs (token, landed, gone, size);
 CREATE INDEX IF NOT EXISTS held_asked ON held_proofs (asked, n) WHERE landed IS NULL AND gone = 0;
-CREATE TABLE IF NOT EXISTS held_answers (id BLOB NOT NULL, request BLOB NOT NULL, ends INTEGER NOT NULL, PRIMARY KEY (id, request)) STRICT;
 CREATE TABLE IF NOT EXISTS held_tries (id BLOB PRIMARY KEY, since INTEGER NOT NULL, tries INTEGER NOT NULL) STRICT;
 "
     };
@@ -46,8 +47,6 @@ const AGAIN: i64 = 60;
 /// How many handed-over proofs of one landed hash may fail their check in an hour.
 const TRIES: i64 = 4;
 const HOUR: u64 = 3_600;
-/// How many requests over one proof are looked up.
-const ANSWERS: i64 = 16;
 /// How many tokens, the fullest first, one report names.
 const REPORTED: i64 = 16;
 
@@ -85,11 +84,11 @@ pub(crate) enum StateRecord {
 
 impl StateRecord {
     /// Of the operation `r` asks for, its sender and counter as its statement states them; none for a disclosure.
-    pub fn of(r: &Request) -> Option<Self> {
+    pub fn of(r: &Call<'_>) -> Option<Self> {
         Some(match &r.op.plan {
             Plan::Disclose(_) | Plan::DiscloseSecond(_) => return None,
             Plan::Pool(p) => match p {
-                Pool::Hidden(_) => Self::debit(&r.statement)?,
+                Pool::Hidden(_) => Self::debit(r.statement)?,
                 Pool::NoteIn((n,)) => Self::Deposit(n.depositNo),
                 Pool::Withdraw((w,)) => Self::Nullifier(w.nullifier.clone()),
                 Pool::StepA((w,)) => Self::Nullifier(w.nullifier.clone()),
@@ -104,7 +103,7 @@ impl StateRecord {
                 Pool::PayWithTaxSecond((b, _)) => Self::StepASecond(b.nullifier.clone()),
                 Pool::Link((l, _)) => Self::Link(l.nullifier.clone()),
             },
-            _ => Self::debit(&r.statement)?,
+            _ => Self::debit(r.statement)?,
         })
     }
 
@@ -209,13 +208,9 @@ struct Room {
 }
 
 /// Why an item is in the store.
-enum As<'a> {
-    /// this request was answered over it, until the later of its ends; its verdict ends then
-    Answered {
-        request: &'a B256,
-        until: u64,
-        ends: u64,
-    },
+enum As {
+    /// a verdict over it is about to be signed, which ends then
+    Answered(u64),
     /// its hash stands in state
     Landed,
 }
@@ -235,23 +230,13 @@ type Row = (i64, Vec<u8>, Vec<u8>, i64, Vec<u8>);
 impl Kept {
     /// Keeps `p` of `token`, `None` a store that keeps none. In one transaction that begins with a write: what is there already stays
     /// as it is; else the room for it is made, or nothing is dropped and it is not kept.
-    async fn hold(&self, p: &Item, token: &Address, why: As<'_>, now: u64) -> anyhow::Result<Held> {
+    async fn hold(&self, p: &Item, token: &Address, why: As, now: u64) -> anyhow::Result<Held> {
         let Some(bound) = self.proofs else {
             return Ok(Held::OFF);
         };
         let mut tx = self.db.get().await?.begin().await?;
         let (until, landed) = match why {
-            As::Answered {
-                request,
-                until,
-                ends,
-            } => {
-                let q = "INSERT INTO held_answers (id, request, ends) VALUES (?, ?, ?)
-                    ON CONFLICT DO UPDATE SET ends = max(ends, excluded.ends)";
-                let q = sqlx::query(q).bind(&p.id).bind(&request[..]);
-                q.bind(int(ends)).execute(&mut *tx).await?;
-                (int(until), None)
-            }
+            As::Answered(until) => (int(until), None),
             As::Landed => (0, Some(int(now))),
         };
         let q = "UPDATE held_proofs SET until = max(until, ?), gone = 0, landed = coalesce(landed, ?) WHERE id = ?";
@@ -395,18 +380,6 @@ impl Kept {
         Ok(done.rows_affected() > 0)
     }
 
-    /// The requests answered over the proof `id`, `first` before the others, then the latest.
-    async fn answered(&self, id: &[u8], first: &B256) -> anyhow::Result<Vec<B256>> {
-        let q = "SELECT request FROM held_answers WHERE id = ? ORDER BY request = ? DESC, ends DESC LIMIT ?";
-        let q = sqlx::query_scalar(q)
-            .bind(id)
-            .bind(&first[..])
-            .bind(ANSWERS);
-        let rows: Vec<Vec<u8>> = q.fetch_all(self.db.get().await?).await?;
-        let rows = rows.iter().map(|r| Ok(B256::try_from(&r[..])?));
-        rows.collect()
-    }
-
     /// Takes one of the hour's tries for the proof `id`, in one statement; `false`: none is left.
     async fn try_one(&self, id: &[u8], now: u64) -> anyhow::Result<bool> {
         let q = "INSERT INTO held_tries (id, since, tries) VALUES (?1, ?2, 1) ON CONFLICT DO UPDATE SET
@@ -426,15 +399,11 @@ impl Kept {
         Ok(())
     }
 
-    /// Deletes the answers whose records are past their retention `keep`, and the tries of the hours before.
-    pub async fn forget(&self, now: u64, keep: u64) -> anyhow::Result<()> {
-        let db = self.db.get().await?;
-        let q = sqlx::query("DELETE FROM held_answers WHERE ends <= ?");
-        let q = q.bind(int(now).saturating_sub(int(keep)));
-        q.execute(db).await?;
+    /// Deletes the tries of the hours before.
+    pub async fn forget(&self, now: u64) -> anyhow::Result<()> {
         let q = sqlx::query("DELETE FROM held_tries WHERE since <= ?");
         let q = q.bind(int(now).saturating_sub(int(HOUR)));
-        q.execute(db).await?;
+        q.execute(self.db.get().await?).await?;
         Ok(())
     }
 
@@ -541,19 +510,15 @@ impl Pass for Rebuilt<'_> {
 }
 
 impl Service {
-    /// Keeps the proof of `r`, which passed its check, before the verdict over it is signed. A store that fails is no verdict.
-    pub(crate) async fn hold(&self, r: &Request) -> Result<Held, Refusal> {
+    /// Keeps the proof of `r`, which passed its check, before the verdict over it, valid until `until`, is signed: by either route. A store
+    /// that fails is no verdict.
+    pub(crate) async fn hold(&self, r: &Call<'_>, until: u64) -> Result<Held, Refusal> {
         let Some(p) = Item::of(r) else {
             return Ok(Held::OFF);
         };
-        let why = As::Answered {
-            request: &r.id,
-            until: r.verdict_valid_until,
-            ends: r.verdict_valid_until.max(r.expires_at),
-        };
         let now = (self.clock)();
-        let held = self.kept.hold(&p, &r.token, why, now).await;
-        held.map_err(store_fault)
+        let held = self.kept.hold(&p, &r.token, As::Answered(until), now);
+        held.await.map_err(store_fault)
     }
 
     /// What the operator states it keeps (VS-0081 point 2): whether, and the shortest time of a landed proof in seconds, 0: none stated.
@@ -561,21 +526,27 @@ impl Service {
         (self.kept.proofs.is_some(), self.kept.hold.secs)
     }
 
-    /// `pass` at the block `choice` names and that block's number: of one node, the next where it does not answer, or agreed.
+    /// `pass` at the final block, by the setting `finality`, or at `named`; and that block's number: of one node, the next where it does
+    /// not answer, or agreed.
     async fn read_final<P: Pass>(
         &self,
         pass: &P,
-        choice: BlockChoice,
+        named: Option<u64>,
     ) -> Result<(P::Out, u64), Refusal> {
         if let Some(pool) = &self.strict {
+            let choice = match (named, self.finality) {
+                (Some(n), _) => BlockChoice::Number(n),
+                (None, Finality::Tag {}) => BlockChoice::Finalized,
+                (None, Finality::Depth { depth }) => BlockChoice::Depth(depth.get()),
+            };
             return agree_at(&*self.chain, pool, self.registry, pass, choice, None).await;
         }
         let mut last = refuse("RPC_UNAVAILABLE", "no RPC endpoint");
         for node in 0..self.chain.nodes() {
             let block = async {
-                let n = match choice {
-                    BlockChoice::Number(n) => n,
-                    _ => self.chain.finalized(node).await?,
+                let n = match named {
+                    Some(n) => n,
+                    None => final_block(&*self.chain, node, self.finality).await?,
                 };
                 Ok((n, self.chain.header(node, n).await?))
             };
@@ -611,7 +582,7 @@ impl Service {
             return Ok(());
         }
         let of: Vec<_> = due.iter().map(|d| (d.token, &d.record)).collect();
-        let read = self.read_final(&Landed(&of), BlockChoice::Finalized).await;
+        let read = self.read_final(&Landed(&of), None).await;
         let ((hashes, time), _) =
             read.map_err(|e| anyhow::anyhow!("no final block: {}: {}", e.error, e.detail))?;
         for (d, hash) in due.iter().zip(hashes) {
@@ -661,8 +632,8 @@ impl Service {
 
     /// The second hand-over (VS-0081): a proof that landed and is not kept, with the request it was sent in, whose authentication says
     /// nothing here; `block`: one before its landing, for a signer that holds no record of the request. Only a preimage of the hash in
-    /// state is taken, and only with the arguments it is a proof of: those this signer checked it against, or else those whose statement,
-    /// rebuilt at `block`, it verifies.
+    /// state is taken, and only with the arguments it is a proof of: those of a request this signer answered over it, or else those whose
+    /// statement, rebuilt at `block`, it verifies.
     pub async fn hand_over(&self, r: &Request, block: Option<u64>) -> Result<Held, Refusal> {
         if self.kept.proofs.is_none() {
             return Ok(Held::OFF);
@@ -673,10 +644,10 @@ impl Service {
         }
         self.shaped(r)?;
         proof_fits(r, B256::from_slice(&r.statement[32..64]))?;
-        let p = Item::of(r).ok_or_else(|| not_served(r.op.entry))?;
+        let p = Item::of(&r.call()).ok_or_else(|| not_served(r.op.entry))?;
         let hash = keccak256(&r.proof);
         let named = Named(r.token, &p.record);
-        let (landed, _) = self.read_final(&named, BlockChoice::Finalized).await?;
+        let (landed, _) = self.read_final(&named, None).await?;
         if landed != hash {
             let what = "the record of state at the final block does not hold this proof's hash";
             return Err(refuse("PROOF_NOT_LANDED", what));
@@ -689,24 +660,8 @@ impl Service {
         if !room.map_err(store_fault)? {
             return Ok(Held::FULL);
         }
-        let of = self
-            .kept
-            .answered(&p.id, &r.id)
-            .await
-            .map_err(store_fault)?;
-        let (mut own, mut other) = (false, false);
-        for id in of {
-            if self.answered_valid(&id, &hash).await? {
-                own = id == r.id;
-                other = !own;
-                break;
-            }
-        }
-        if other {
-            let what = "this proof was checked against other arguments here";
-            return Err(refuse("PROOF_ARGUMENTS", what));
-        }
-        if !own {
+        // the id is of these arguments
+        if !self.answered_valid(&r.id, &hash).await? {
             self.proven_at(r, block, &p.id, now).await?;
         }
         let held = self.kept.hold(&p, &r.token, As::Landed, now).await;
@@ -728,8 +683,9 @@ impl Service {
         }))
     }
 
-    /// Verifies the landed proof `id` of `r` against the statement its arguments had at `block`. A failed one is a try of the hour's; a
-    /// block no node answers for is none.
+    /// Verifies the landed proof `id` of `r` against the statement its arguments had at `block`. Only a proof that was checked and failed is
+    /// a try of the hour's: what ends before, another statement or a block no node answers for, costs reads alone, and the rate of its
+    /// address bounds it.
     async fn proven_at(
         &self,
         r: &Request,
@@ -738,7 +694,7 @@ impl Service {
         now: u64,
     ) -> Result<(), Refusal> {
         let ours = Ours(self, r.token);
-        let ((), head) = self.read_final(&ours, BlockChoice::Finalized).await?;
+        let ((), head) = self.read_final(&ours, None).await?;
         let no_block = |what: String| refuse("STATEMENT_BLOCK", what);
         let Some(block) = block else {
             let what = "no record of this request here: name a block before its landing";
@@ -747,23 +703,18 @@ impl Service {
         if block > head {
             return Err(no_block(format!("{block}: over the final block {head}")));
         }
+        let of = Rebuilt(self, r);
+        let rebuilt = self.read_final(&of, Some(block));
+        let (psid, _) = rebuilt.await.map_err(|e| match e.error {
+            "RPC_UNAVAILABLE" | "RPC_NO_MAJORITY" => no_block(e.detail),
+            _ => e,
+        })?;
         if !self.kept.try_one(id, now).await.map_err(store_fault)? {
             let what = format!("{TRIES} proofs of this hash failed within the hour");
             return Err(refuse("HAND_OVER_LIMITED", what));
         }
-        let checked = async {
-            let of = Rebuilt(self, r);
-            let rebuilt = self.read_final(&of, BlockChoice::Number(block));
-            let (psid, _) = rebuilt.await.map_err(|e| match e.error {
-                "RPC_UNAVAILABLE" | "RPC_NO_MAJORITY" => no_block(e.detail),
-                _ => e,
-            })?;
-            self.proven(r, psid).await
-        };
-        let end = checked.await.map(|_| ());
-        let failed =
-            |e: &Refusal| !["STATEMENT_BLOCK", "VERIFIER_FAULT", "BUSY"].contains(&e.error);
-        if !end.as_ref().is_err_and(failed) {
+        let end = self.proven(r, psid).await.map(|_| ());
+        if !end.as_ref().is_err_and(|e| e.error == "VERDICT_ZERO") {
             self.kept.untry(id).await.map_err(store_fault)?;
         }
         end

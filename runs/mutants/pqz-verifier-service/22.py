@@ -29,10 +29,10 @@ TASKS["22"] = [
         "refused_request_and_the_switch_off_leave_none",
     ),
     _m(
-        "item-holds-the-subject",
+        "item-holds-the-statement",
         "lean.rs",
-        "            self.op.part(),\n            dynamic(&self.proof),\n        ])",
-        "            self.op.part(),\n            dynamic(&self.proof),\n            fixed(self.subject),\n        ])",
+        "            self.op.part(),\n            dynamic(self.proof),\n        ])",
+        "            self.op.part(),\n            dynamic(self.proof),\n            dynamic(self.statement),\n        ])",
         "every_checked_proof_but_a_disclosures_leaves_one_item",
     ),
     _m(

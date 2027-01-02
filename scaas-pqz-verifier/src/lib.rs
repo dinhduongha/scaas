@@ -34,6 +34,7 @@ use anyhow::Context;
 use pqz_ffi::stmt::{self, Form};
 use scaas_rpc::pool::BlockChoice;
 use scaas_rpc::verify_store::{Dir, StoreLimits};
+use scaas_rpc::RpcError;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
@@ -245,6 +246,9 @@ pub struct Config {
     pub mailbox: BTreeMap<String, MailboxConfig>,
     /// release (implementation) address → parameter set
     pub releases: BTreeMap<Address, String>,
+    /// which block is final where state is read for the kept proofs: the node's own two modes and words
+    #[serde(default)]
+    pub finality: Finality,
     /// CLI-RPC-0012: `failover` (the default: one node answers a whole request, every `rpc_urls` endpoint a node the operator
     /// trusts) or `strict_majority` (two endpoints or more: every chain read of a request agreed by ⌊n/2⌋ + 1 of them at one
     /// block, by hash, before the proof is checked)
@@ -258,6 +262,22 @@ pub struct Config {
 pub enum MailboxConfig {
     /// rows as files in a directory local processes share: its permissions are its only credentials
     Dir { path: PathBuf },
+}
+
+/// The block that is final: `{ mode = "tag" }`, the `finalized` tag, the default; or `{ mode = "depth", depth = N }`, N blocks behind the
+/// head, at least 1, for a chain whose nodes serve no such tag. One never stands in for the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Finality {
+    // a struct, so that a `depth` beside it is refused
+    Tag {},
+    Depth { depth: std::num::NonZeroU64 },
+}
+
+impl Default for Finality {
+    fn default() -> Self {
+        Self::Tag {}
+    }
 }
 
 /// The chain reads' policy (CLI-RPC-0012).
@@ -801,7 +821,7 @@ struct At<'a> {
 
 /// What one request is: a verdict or a probe.
 enum Req<'r> {
-    Verdict(&'r VerdictRequest, &'r Plan, B256),
+    Verdict(&'r VerdictRequest, &'r lean::Operation),
     Probe(Address, bool),
 }
 
@@ -976,6 +996,29 @@ impl Replay {
     }
 }
 
+/// The final block of `node` by `finality`. A tag that gives none, block 0 among them, is that node's failure, named by the setting; the
+/// depth is never taken instead.
+async fn final_block(
+    chain: &dyn Chain,
+    node: usize,
+    finality: Finality,
+) -> Result<u64, ChainError> {
+    let why = match finality {
+        Finality::Depth { depth } => {
+            return Ok(chain.head(node).await?.saturating_sub(depth.get()));
+        }
+        Finality::Tag {} => match chain.finalized(node).await {
+            Ok(0) => "block 0".into(),
+            Ok(n) => return Ok(n),
+            Err(ChainError::Rpc(e)) => e,
+            Err(e) => format!("{e:?}"),
+        },
+    };
+    Err(ChainError::Rpc(format!(
+        "no block by the setting finality (mode tag; see mode depth): {why}"
+    )))
+}
+
 /// The verifier's nodes as the crate's pool reads them: identity checked at start (`Rpc::connect_pinned`: `eth_chainId`, and the
 /// word block 0 derives against the pinned `chain_uid`, NET-ALL-0022, T13 S11).
 struct Nodes<'a>(&'a dyn Chain);
@@ -1012,7 +1055,7 @@ impl scaas_rpc::pool::Probe for Nodes<'_> {
             C::Latest => self.0.head(i).await,
             // a node that does not serve it fails at its header read
             C::Number(n) => Ok(n),
-            C::Finalized => self.0.finalized(i).await,
+            C::Finalized => final_block(self.0, i, Finality::Tag {}).await,
         };
         n.map_err(|e| node_failure(i, e))
     }
@@ -1043,6 +1086,11 @@ pub struct ProbeRequest {
 pub struct Signed {
     pub pqz_verdict: PqzVerdict,
     pub pqz_verdict_sig: WireSig,
+    /// whether the proof is kept, and why not (VS-0081): of a token whose transactions may carry the hash alone, else neither
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kept: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kept_reason: Option<&'static str>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1602,6 +1650,7 @@ pub struct Service {
     request_max_secs: u64,
     valid_max_secs: u64,
     clock: Clock,
+    finality: Finality,
     records: Arc<dyn records::RecordStore>,
     key_claims_max: u64,
     result_keep_secs: u64,
@@ -1747,10 +1796,16 @@ async fn agree_at<P: Pass>(
             });
             Ok((out.await?, a.number))
         }
-        Err(e) => Err(refuse(
-            "RPC_NO_MAJORITY",
-            format!("the nodes do not agree: {e}"),
-        )),
+        Err(e) => {
+            // one node's own fault, its text bounded and without a URL
+            let why = match &e {
+                RpcError::EndpointNoMajority { failures, .. } => failures.first(),
+                _ => None,
+            };
+            let why = why.map_or(String::new(), |f| format!("; {}", f.text()));
+            let what = format!("the nodes do not agree: {e}{why}");
+            Err(refuse("RPC_NO_MAJORITY", what))
+        }
     }
 }
 
@@ -1919,6 +1974,7 @@ impl Service {
             request_max_secs: cfg.request_max_secs,
             valid_max_secs: cfg.valid_max_secs,
             clock: Arc::new(system_clock),
+            finality: cfg.finality,
             records: Arc::new(records::Sqlite::open(&cfg.record_store)),
             key_claims_max: cfg.key_claims_max,
             result_keep_secs: cfg.result_keep_secs,
@@ -2113,7 +2169,14 @@ impl Service {
                 format!("{} B, over {}", req.proof.len(), stmt::MAX_PROOF_PQZL),
             ));
         }
-        self.request(&Req::Verdict(&req, &plan, binding)).await
+        let op = lean::Operation {
+            entry: lean::entry_of(&req.op.entry)?,
+            plan,
+            binding,
+            subject_role: 0,
+            sender_counter: 0,
+        };
+        self.request(&Req::Verdict(&req, &op)).await
     }
 
     /// One request by the configured policy: `failover` (today's path, [`on_nodes`]) or `strict_majority` (the request's
@@ -2127,7 +2190,7 @@ impl Service {
 
     async fn request_at(&self, at: At<'_>, req: &Req<'_>) -> Result<Signed, Refusal> {
         match req {
-            Req::Verdict(r, plan, binding) => self.verdict_at(at, r, plan, *binding).await,
+            Req::Verdict(r, op) => self.verdict_at(at, r, op).await,
             Req::Probe(token, proposal) => self.probe_at(at, *token, *proposal).await,
         }
     }
@@ -2136,9 +2199,9 @@ impl Service {
         &self,
         at: At<'_>,
         req: &VerdictRequest,
-        plan: &Plan,
-        binding: B256,
+        op: &lean::Operation,
     ) -> Result<Signed, Refusal> {
+        let (plan, binding) = (&op.plan, op.binding);
         let st = &req.statement[..];
         let t = self.token(at, req.token).await?;
         let cfg = self.served(at, &t).await?;
@@ -2223,15 +2286,32 @@ impl Service {
             self.check_key(at, ua, scope, version, &st[off..off + PK], false)
                 .await?;
         }
-        self.sign_at(
-            at,
-            &t,
-            psid,
-            keccak256(st),
-            keccak256(&req.proof),
-            cfg.pqzVerifierEpoch,
-        )
-        .await
+        let hash = self.carries_hash(at, &t).await?;
+        let until = (self.clock)() + self.valid_secs;
+        // as the lean route: the proof is held before the verdict over it is signed (VS-0081)
+        let held = match hash && !at.reads_only {
+            true => {
+                let call = lean::Call {
+                    chain_id: U256::from(req.chain_id),
+                    token: req.token,
+                    op,
+                    statement: &req.statement,
+                    proof: &req.proof,
+                };
+                Some(self.hold(&call, until).await?)
+            }
+            false => None,
+        };
+        let hashes = [keccak256(st), keccak256(&req.proof)];
+        let mut signed = self
+            .sign_at(at, &t, psid, hashes, cfg.pqzVerifierEpoch, until)
+            .await?;
+        signed.kept = held.map(|h| h == lean::Held::Yes);
+        signed.kept_reason = match held {
+            Some(lean::Held::No(why)) => Some(why),
+            _ => None,
+        };
+        Ok(signed)
     }
 
     /// Spec §4.2's probe: a verdict over [`PROBE_STATEMENT`] and an empty proof at the token's current epoch, for an
@@ -2270,9 +2350,9 @@ impl Service {
             at,
             &t,
             psid,
-            keccak256(PROBE_STATEMENT),
-            keccak256(b""),
+            [keccak256(PROBE_STATEMENT), keccak256(b"")],
             cfg.pqzVerifierEpoch,
+            (self.clock)() + self.valid_secs,
         )
         .await
     }
@@ -2833,20 +2913,20 @@ impl Service {
         .await
     }
 
-    /// [`Service::sign`]; a reads-only pass ends here, unsigned.
+    /// [`Service::sign`]; a reads-only pass ends here, unsigned. `hashes`: the statement's and the proof's.
     async fn sign_at(
         &self,
         at: At<'_>,
         t: &Token,
         psid: B256,
-        statement_hash: B256,
-        proof_hash: B256,
+        hashes: [B256; 2],
         epoch: u32,
+        valid_until: u64,
     ) -> Result<Signed, Refusal> {
         if at.reads_only {
             return Err(refuse(READS_DONE, ""));
         }
-        self.sign(t, psid, statement_hash, proof_hash, epoch).await
+        self.sign(t, psid, hashes, epoch, valid_until).await
     }
 
     /// The verdict and its `UASig` by the signing seam ([`VerdictSigner`]): a native key over the `UAAuth` digest built
@@ -2857,9 +2937,9 @@ impl Service {
         &self,
         t: &Token,
         psid: B256,
-        statement_hash: B256,
-        proof_hash: B256,
+        [statement_hash, proof_hash]: [B256; 2],
         epoch: u32,
+        valid_until: u64,
     ) -> Result<Signed, Refusal> {
         let v = PqzVerdict {
             token: t.at,
@@ -2868,11 +2948,13 @@ impl Service {
             statementHash: statement_hash,
             proofHash: proof_hash,
             pqzVerifierEpoch: epoch,
-            validUntil: (self.clock)() + self.valid_secs,
+            validUntil: valid_until,
         };
         Ok(Signed {
             pqz_verdict_sig: self.sign_verdict(&v)?,
             pqz_verdict: v,
+            kept: None,
+            kept_reason: None,
         })
     }
 

@@ -293,6 +293,8 @@ pub struct World {
     pub twins: HashSet<Address>,
     /// the timestamp of every block
     pub time: u64,
+    /// what the `finalized` tag gives (`None`: ten blocks behind the head); `Err`: no block
+    pub tag: Option<Result<u64, &'static str>>,
     /// the first block the nodes still hold
     pub oldest: u64,
     /// node 0 leaves its fork after so many reads: its block `n` is then another one under the same number
@@ -518,9 +520,13 @@ impl Chain for Fake {
         Ok(B256::from(U256::from(number)))
     }
 
-    /// Ten blocks behind the head.
+    /// Ten blocks behind the head, or what the test says.
     async fn finalized(&self, node: usize) -> Result<u64, ChainError> {
-        self.head(node).await.map(|h| h - 10)
+        let tag = self.0.lock().unwrap().tag;
+        match tag {
+            Some(n) => n.map_err(|e| ChainError::Rpc(e.into())),
+            None => self.head(node).await.map(|h| h - 10),
+        }
     }
 
     async fn time(&self, node: usize, block: Block) -> Result<u64, ChainError> {

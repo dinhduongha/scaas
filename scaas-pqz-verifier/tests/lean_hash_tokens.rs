@@ -121,6 +121,20 @@ impl Door {
         assert_eq!(ctype, JSON);
         said(&serde_json::from_slice(&body).unwrap())
     }
+    /// The older route's answer to `q`'s operation, statement and proof.
+    async fn old(&self, q: &Value) -> (u16, String) {
+        {
+            let mut w = self.l.world();
+            w.statement = bytes(&q["statement"]);
+            // it names its block by the number under `failover`
+            w.by_hash = false;
+        }
+        let mut body = request(unshield(A, 0), &bytes(&q["statement"]), &bytes(&q["proof"]));
+        body["token"] = q["token"].clone();
+        let to = Request::post("/v1/pqz-verdict").header("content-type", JSON);
+        let (status, _, body) = self.send(to, body.to_string().into()).await;
+        (status, String::from_utf8(body).unwrap())
+    }
     /// The debit `q` landed: its record names the hash of `q`'s proof.
     fn land(&self, q: &Value) {
         let st = bytes(&q["statement"]);
@@ -149,6 +163,11 @@ impl Door {
 
 /// How a proof that does not verify ends.
 const BAD: [u8; 8] = [0xbd; 8];
+
+/// The older route's error, which has one name of it.
+fn error(body: &str) -> Value {
+    serde_json::from_str::<Value>(body).unwrap()["error"].take()
+}
 
 fn code(body: &[u8]) -> String {
     let v: Value = serde_json::from_slice(body).unwrap();
@@ -180,6 +199,15 @@ fn debit(token: Address, n: u64, secs: u64) -> Value {
     q["verdictValidUntil"] = json!((NOW + secs + 600).to_string());
     let proof = (token, n, secs).abi_encode();
     proven(&q, &proof)
+}
+
+/// The same operation and proof under another request id.
+fn renamed(q: &Value) -> Value {
+    let mut other = q.clone();
+    other["expiresAt"] = json!((NOW + 360).to_string());
+    sign(&mut other);
+    assert_ne!(decoded(&other).unwrap().id, decoded(q).unwrap().id);
+    other
 }
 
 /// The size of a [`debit`]'s item.
@@ -300,6 +328,68 @@ async fn no_verdict_is_signed_over_a_proof_the_store_did_not_take() {
     d.l.world().carry = 0;
     assert!(d.ask(&debit(TOKEN, 2, 0)).await.is_ok());
     assert_eq!(d.signed.load(SeqCst), signed + 1);
+}
+
+/// The older route holds the proof by the same rule, before its verdict is signed, until that verdict ends, and its answer's last fields
+/// say so; of a token whose proofs the chain carries the answer is the two fields it always was. Under both policies.
+#[tokio::test]
+async fn the_older_route_holds_the_proof_too() {
+    for config in [with(""), strict_config()] {
+        let door = |more: &str| {
+            let w = World {
+                nodes: 3,
+                ..burns()
+            };
+            let config = config.replace("[releases]", &format!("{more}\n[releases]"));
+            Door::at(w, &config)
+        };
+        let d = door(&room(1, ALL_ROOM));
+        let q = debit(TOKEN, 0, 0);
+        let (status, text) = d.old(&q).await;
+        assert_eq!(status, 200, "{text}");
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert!(text.ends_with(r#"},"kept":true}"#), "{text}");
+        assert_eq!(said(&v), Ok(()));
+        assert_eq!(d.item(&q).await, Some(item_of(&q)));
+        let until = "SELECT CAST(until AS BLOB), x'' FROM held_proofs";
+        let until = kept(&d.l.dir, until).await.remove(0).0;
+        let valid = v["pqzVerdict"]["validUntil"].to_string();
+        assert_eq!(until, valid.as_bytes());
+        // no room: signed, and said
+        let next = debit(TOKEN, 1, 0);
+        let (status, text) = d.old(&next).await;
+        let end = r#"},"kept":false,"keptReason":"PROOF_STORE_FULL"}"#;
+        assert!(status == 200 && text.ends_with(end), "{text}");
+        assert_eq!((d.item(&next).await, d.signed.load(SeqCst)), (None, 2));
+        // the chain carries them
+        d.l.world().carry = 0;
+        let (status, text) = d.old(&next).await;
+        let v: Value = serde_json::from_str(&text).unwrap();
+        let keys: Vec<&str> = v.as_object().unwrap().keys().map(|k| &k[..]).collect();
+        assert_eq!((status, keys), (200, vec!["pqzVerdict", "pqzVerdictSig"]));
+        assert_eq!(d.held().await.len(), 1);
+
+        // a proof that is not accepted is not kept
+        let d = door(ALL_ROOM);
+        let (status, text) = d.old(&proven(&q, &BAD)).await;
+        assert_eq!((status, error(&text)), (422, json!("VERDICT_ZERO")));
+        assert_eq!(d.held().await, []);
+
+        let d = door("keep_proofs = false");
+        let (status, text) = d.old(&q).await;
+        let end = r#"},"kept":false,"keptReason":"PROOFS_NOT_KEPT"}"#;
+        assert!(status == 200 && text.ends_with(end), "{text}");
+
+        // a store that fails is no verdict
+        let d = door("");
+        assert_eq!(d.old(&q).await.0, 200);
+        let broken = "DROP TABLE held_proofs; CREATE TABLE held_proofs (x)";
+        let mut file = store(&d.l.dir).await;
+        sqlx::raw_sql(broken).execute(&mut file).await.unwrap();
+        let (status, text) = d.old(&next).await;
+        assert_eq!((status, error(&text)), (503, json!("VERIFIER_FAULT")));
+        assert_eq!(d.signed.load(SeqCst), 1);
+    }
 }
 
 /// What a node answers for `pqzProofCarry` beside 0 and 1 is no answer.
@@ -543,6 +633,82 @@ async fn a_failed_read_of_state_ends_no_item() {
     assert_eq!(kept(&d.l.dir, gone).await[0].0, b"0");
 }
 
+/// The final block is the tag's, or so many behind the head, by the operator's setting, for every read of it and under both policies. A
+/// tag that gives none is a fault that names the setting: the depth does not stand in for it, nor the tag for the depth.
+#[tokio::test]
+async fn the_final_block_is_by_the_setting() {
+    const DEPTH_1: &str = "finality = { mode = \"depth\", depth = 1 }";
+    const DEPTH_7: &str = "finality = { mode = \"depth\", depth = 7 }";
+    const TAG: &str = "finality = { mode = \"tag\" }";
+    let none = Some(Err("no block finalized"));
+    // the heads are 100, 101 and 102: one node's first, a majority's second highest
+    for (config, head, fault) in [
+        (with(""), 100, "RPC_UNAVAILABLE"),
+        (strict_config(), 101, "RPC_NO_MAJORITY"),
+    ] {
+        for (setting, tag, behind) in [
+            ("", None, Some(10)),
+            (TAG, None, Some(10)),
+            ("", none, None),
+            (TAG, none, None),
+            (TAG, Some(Ok(0)), None),
+            (DEPTH_1, none, Some(1)),
+            (DEPTH_7, Some(Ok(95)), Some(7)),
+        ] {
+            let w = World {
+                nodes: 3,
+                tag,
+                ..burns()
+            };
+            let more = format!("{ALL_ROOM}\n{setting}\n[releases]");
+            let d = Door::at(w, &config.replace("[releases]", &more));
+            let q = debit(TOKEN, 0, 0);
+            d.kept(&q).await.unwrap();
+            d.land(&q);
+            d.l.world().seen.clear();
+            let landings = d.l.svc.landings().await;
+            let handed = d.l.svc.hand_over(&decoded(&q).unwrap(), None).await;
+            let Some(behind) = behind else {
+                let e = format!("{:#}", landings.unwrap_err());
+                assert!(e.contains(fault) && e.contains("finality"), "{e}");
+                let e = handed.unwrap_err();
+                assert_eq!(e.error, fault);
+                assert!(e.detail.contains("finality"), "{}", e.detail);
+                assert_eq!(d.l.world().seen, [], "{setting}");
+                continue;
+            };
+            landings.unwrap();
+            handed.unwrap();
+            let landed = "SELECT CAST(landed AS BLOB), x'' FROM held_proofs";
+            let landed = kept(&d.l.dir, landed).await;
+            assert_eq!(landed[0].0, NOW.to_string().as_bytes());
+            let blocks: HashSet<u64> = d.l.world().seen.iter().map(|s| s.1).collect();
+            assert_eq!(blocks, HashSet::from([head - behind]), "{setting}");
+            // the block a client names is held against the same one
+            d.drop_held().await;
+            let other = renamed(&q);
+            let over = format!("?block={}", head - behind + 1);
+            let refused = Err("422 STATEMENT_BLOCK".into());
+            assert_eq!(d.hand(&other, &over).await, refused, "{setting}");
+            let at = format!("?block={}", head - behind);
+            assert_eq!(d.hand(&other, &at).await, Ok(()), "{setting}");
+        }
+    }
+    for bad in [
+        "{ mode = \"depth\" }",
+        "{ mode = \"depth\", depth = 0 }",
+        "{ mode = \"depth\", depth = -1 }",
+        "{ mode = \"tag\", depth = 1 }",
+        "{ mode = \"head\" }",
+        "{ depth = 1 }",
+        "\"tag\"",
+    ] {
+        let e = Config::parse(&with(&format!("finality = {bad}")));
+        let e = format!("{:#}", e.unwrap_err());
+        assert!(e.contains("finality"), "{bad}: {e}");
+    }
+}
+
 /// Each hour the log says how full the shares are, and warns from 80 %.
 #[tokio::test]
 async fn the_log_says_each_hour_how_full_the_shares_are() {
@@ -599,7 +765,7 @@ async fn the_log_says_each_hour_how_full_the_shares_are() {
 // ------------------------------------------------------------------ the second hand-over
 
 /// With the record of the request it costs one hash, one read and no check: taken once its hash stands in state, in either encoding,
-/// whoever signed it; the same proof with other arguments never, and that closes nothing.
+/// whoever signed it; the same proof with other arguments never, since their statement is another, and that closes nothing.
 #[tokio::test]
 async fn a_proof_checked_here_is_taken_after_its_landing_with_its_own_arguments() {
     let d = Door::new(burns(), ALL_ROOM);
@@ -614,9 +780,12 @@ async fn a_proof_checked_here_is_taken_after_its_landing_with_its_own_arguments(
     d.land(&q);
     let mut wrong = q.clone();
     wrong["op"]["amount"] = json!("6");
-    for _ in 0..10 {
-        let got = d.hand(&wrong, "?block=80").await;
-        assert_eq!(got, Err("422 PROOF_ARGUMENTS".into()));
+    d.l.world().statement = bytes(&debit(TOKEN, 9, 0)["statement"]);
+    for (block, want) in [("", "STATEMENT_BLOCK"), ("?block=80", "STATEMENT_MISMATCH")] {
+        for _ in 0..10 {
+            let got = d.hand(&wrong, block).await;
+            assert_eq!(got, Err(format!("422 {want}")));
+        }
     }
     assert_eq!(d.held().await, []);
     let mut unsigned = q.clone();
@@ -634,6 +803,21 @@ async fn a_proof_checked_here_is_taken_after_its_landing_with_its_own_arguments(
     assert_eq!(d.item(&q).await, Some(item_of(&q)));
 }
 
+/// The same operation under another request id is another request: this signer holds no record of it, and takes it by a block.
+#[tokio::test]
+async fn the_same_arguments_under_another_id_are_taken_at_a_block() {
+    let d = Door::new(burns(), ALL_ROOM);
+    let q = debit(TOKEN, 0, 0);
+    d.kept(&q).await.unwrap();
+    d.drop_held().await;
+    d.land(&q);
+    let other = renamed(&q);
+    let none = Err("422 STATEMENT_BLOCK".into());
+    assert_eq!(d.hand(&other, "").await, none);
+    assert_eq!(d.hand(&other, "?block=80").await, Ok(()));
+    assert_eq!(d.item(&q).await, Some(item_of(&q)));
+}
+
 /// A kept item handed over is known to have landed from then on.
 #[tokio::test]
 async fn a_hand_over_notes_the_landing() {
@@ -647,7 +831,8 @@ async fn a_hand_over_notes_the_landing() {
 }
 
 /// Without a record the proof is checked against the statement its arguments had at the block named; the block is one the nodes hold, not
-/// after the final one; four proofs of an hour may fail, and a block not taken is none of them.
+/// after the final one; four proofs of an hour may fail. Only a proof that was checked is one of them: a block not taken and another
+/// statement cost reads alone, and what bounds them is the rate of their address, `rate_per_minute`, as on every route.
 #[tokio::test]
 async fn a_proof_unknown_here_is_checked_at_the_block_named() {
     let q = debit(TOKEN, 0, 0);
@@ -693,23 +878,27 @@ async fn a_proof_unknown_here_is_checked_at_the_block_named() {
         &mut d.l.world().statement,
         bytes(&debit(TOKEN, 9, 0)["statement"]),
     );
-    for _ in 0..4 {
+    for _ in 0..10 {
         let got = d.hand(&q, "?block=80").await;
         assert_eq!(got, refused("422 STATEMENT_MISMATCH"));
     }
-    d.l.world().statement = mine;
-    assert_eq!(
-        d.hand(&q, "?block=80").await,
-        refused("429 HAND_OVER_LIMITED")
-    );
     assert_eq!(d.checked(), 0);
-    d.after(3_599);
-    assert_eq!(
-        d.hand(&q, "?block=80").await,
-        refused("429 HAND_OVER_LIMITED")
-    );
-    d.after(3_600);
-    assert_eq!(d.hand(&q, "?block=80").await, Ok(()));
+    d.l.world().statement = mine;
+    // nor is a proof that verifies one of them
+    for _ in 0..5 {
+        assert_eq!(d.hand(&q, "?block=80").await, Ok(()));
+        d.drop_held().await;
+    }
+    let slow = with(ALL_ROOM).replace("rate_per_minute = 1000", "rate_per_minute = 6");
+    let d = Door::at(burns(), &slow);
+    d.land(&q);
+    d.l.world().statement = bytes(&debit(TOKEN, 9, 0)["statement"]);
+    for _ in 0..6 {
+        let got = d.hand(&q, "?block=80").await;
+        assert_eq!(got, refused("422 STATEMENT_MISMATCH"));
+    }
+    let got = d.hand(&q, "?block=80").await;
+    assert_eq!(got, refused("429 RATE_LIMITED"));
 
     // the proof is none of this statement
     let d = fresh(burns());
@@ -718,10 +907,15 @@ async fn a_proof_unknown_here_is_checked_at_the_block_named() {
     for _ in 0..4 {
         assert_eq!(d.hand(&bad, "?block=80").await, refused("422 VERDICT_ZERO"));
     }
-    assert_eq!(
-        d.hand(&bad, "?block=80").await,
-        refused("429 HAND_OVER_LIMITED")
-    );
+    for (secs, want) in [
+        (0, "429 HAND_OVER_LIMITED"),
+        (3_599, "429 HAND_OVER_LIMITED"),
+        (3_600, "422 VERDICT_ZERO"),
+    ] {
+        d.after(secs);
+        let got = d.hand(&bad, "?block=80").await;
+        assert_eq!(got, refused(want), "{secs}");
+    }
     assert_eq!(d.held().await, []);
 }
 
@@ -822,11 +1016,11 @@ async fn under_majority_a_landing_is_what_most_nodes_say() {
         "the second highest final block: {blocks:?}"
     );
     d.drop_held().await;
-    let gone = sqlx::raw_sql("DELETE FROM held_answers");
-    gone.execute(&mut store(&d.l.dir).await).await.unwrap();
+    // without a record of the request
+    let other = renamed(&q);
     assert_eq!(
-        d.hand(&q, "?block=92").await,
+        d.hand(&other, "?block=92").await,
         Err("422 STATEMENT_BLOCK".into())
     );
-    assert_eq!(d.hand(&q, "?block=80").await, Ok(()));
+    assert_eq!(d.hand(&other, "?block=80").await, Ok(()));
 }

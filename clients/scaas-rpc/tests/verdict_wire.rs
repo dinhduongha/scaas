@@ -44,7 +44,7 @@ fn section_counts_asserted() {
     for (s, n) in [
         ("requests", 18),
         ("requestRefusals", 9),
-        ("answers", 3),
+        ("answers", 5),
         ("errorBodies", 36),
     ] {
         assert_eq!(rows(s).len(), n, "{s}");
