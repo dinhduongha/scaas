@@ -1610,6 +1610,15 @@ pub fn ordinary_taker(cap: u64) -> (u64, u64) {
     (taker, free.saturating_sub(taker))
 }
 
+/// NODE-DEX-0084 point 6: the least regular gas of a job, above `cap`, whose room holds a maker's check of `gas`; `None`: none up to 2^24.
+pub fn cap_with_room(gas: u64, cap: u64) -> Option<u64> {
+    let takers = SINGLE_KEY_KINDS.iter().filter_map(|(_, k)| verify_cap(*k));
+    takers
+        .map(|taker| SETTLEMENT_BASE_GAS + taker + gas)
+        .filter(|c| (cap + 1..=MAX_TX_GAS).contains(c) && ordinary_taker(*c).1 >= gas)
+        .min()
+}
+
 /// NODE-DEX-0084 point 8: what a DEX lane with jobs of `cap` regular gas cannot match, in one line; `None`: every single-key kind rests.
 pub fn kinds_left_out(cap: u64) -> Option<String> {
     let (_, room) = ordinary_taker(cap);
@@ -6695,6 +6704,13 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             line.ends_with("no order at all of mldsa65, mldsa44, fndsa512"),
             "{line}"
         );
+        for gas in [1_600_001, 2_500_000, 5_950_000, 9_827_216] {
+            let cap = cap_with_room(gas, 3_000_000).unwrap();
+            assert!(cap > 3_000_000 && ordinary_taker(cap).1 >= gas, "{cap}");
+            let less = (3_000_001..cap).step_by(997).chain([cap - 1]);
+            assert!(less.into_iter().all(|c| ordinary_taker(c).1 < gas), "{cap}");
+        }
+        assert_eq!(cap_with_room(9_827_217, 3_000_000), None);
         // one gas below what two of a kind need, the next kind is the ordinary one
         let caps = SINGLE_KEY_KINDS.map(|(_, k)| verify_cap(k).unwrap());
         for w in caps.windows(2) {

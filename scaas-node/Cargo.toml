@@ -35,6 +35,7 @@ coins-bip32 = "0.17.2"
 # the lock (deny.toml); ends with a schnorrkel release on curve25519-dalek 5; review by 2027-02-28
 ed25519-dalek = "2"
 eth-keystore = "0.5"
+futures = "0.3"
 hmac = "0.13"
 # held at 0.8 (0.10.4 out): keys.rs hands a rand 0.8 rng to eth-keystore 0.5.0 (its newest, rand ^0.8) and alloy-signer-local
 # takes rand ^0.8 too; ends with an eth-keystore release on rand_core >= 0.9; review by 2027-02-28
