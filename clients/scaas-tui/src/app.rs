@@ -1098,6 +1098,11 @@ pub const FOLLOW: Duration = Duration::from_secs(15);
 /// More key events than this in one batch are a paste (CLI-TUI-0008 (4)): no Enter submits and no `Ctrl-Y` confirms in it.
 pub const BURST: usize = 8;
 
+/// A page key moves the view only: what the last action came to stays said.
+fn pages(a: Action) -> bool {
+    matches!(a, Action::PageUp | Action::PageDown)
+}
+
 /// Why a field took nothing.
 fn refusal(x: &crate::input::secret::Field) -> &'static str {
     if x.kept.is_some() {
@@ -1681,7 +1686,9 @@ impl App {
         // ponytail: a page is the lines the last frame showed, counted as rows; rows of several lines page a little further
         let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         let sel = self.seeds.selected.clone();
-        self.seeds.note = None;
+        if !pages(a) {
+            self.seeds.note = None;
+        }
         let open = |d: fn(&str) -> Form| sel.as_deref().map(|s| Dialog::Form(d(s)));
         match a {
             Action::Up => self.seeds.step(-1),
@@ -2059,6 +2066,9 @@ impl App {
         let View::Dex(d) = &mut self.accounts.view else {
             return None;
         };
+        if !pages(a) {
+            d.note = None;
+        }
         Some(match a {
             Action::Up | Action::Down => {
                 d.step(if a == Action::Up { -1 } else { 1 });
@@ -2212,7 +2222,12 @@ impl App {
                 // plan T9: a DEX form takes what the view holds (the selected market, the selected order)
                 #[cfg(feature = "dex")]
                 {
-                    let gone = self.target.gone(&self.accounts.view);
+                    let gone = match (&self.target, op) {
+                        (Target::Dex(None), Some(ops::Op::DexCancel)) => {
+                            Some(crate::vm::target::ORDER_UNNAMED)
+                        }
+                        _ => self.target.gone(&self.accounts.view),
+                    };
                     if let (View::Dex(d), Some(op), Some(f)) =
                         (&mut self.accounts.view, op, form.as_mut())
                     {
@@ -3078,6 +3093,17 @@ impl App {
                 match r {
                     Ok(mut shown) => match self.dialog.take() {
                         Some(Dialog::Form(mut f)) => {
+                            // the terms are the venue's word: a cancel that closes another order than the one listed is not reviewed
+                            #[cfg(feature = "dex")]
+                            if let (Target::Dex(Some(k)), Kind::Op(ops::Op::DexCancel)) =
+                                (&self.target, f.kind)
+                            {
+                                if !crate::vm::dex::closes(k, &shown) {
+                                    f.again(Some(crate::vm::target::ORDER_OTHER));
+                                    self.dialog = Some(Dialog::Form(f));
+                                    return vec![];
+                                }
+                            }
                             f.busy = false;
                             f.note = None;
                             // CLI-TUI-0009: a second operation on a lane or `payNo` in flight is refused before its review
@@ -3560,38 +3586,30 @@ impl App {
 
     /// The frame `d` completed at `at`: what it drew is what was seen.
     pub fn frame_done(&mut self, d: Drawn, at: Instant) {
-        if !d.too_small && d.screen == Screen::Seeds && self.dialog.is_none() {
-            self.seeds.top = d.lines.start;
-        }
-        if !d.too_small && d.screen == Screen::Accounts {
-            match &mut self.accounts.view {
-                View::Balances(b) => b.top = d.lines.start,
-                View::List => self.accounts.top = d.lines.start,
-                // under a dialog the frame is the dialog's
-                #[cfg(any(feature = "zether", feature = "pqz"))]
-                View::Confidential { .. } if self.dialog.is_none() => {
-                    self.accounts.top = d.lines.start;
-                }
-                View::Receive { .. } => {}
-                #[cfg(any(feature = "zether", feature = "pqz"))]
-                View::Confidential { .. } => {}
-                #[cfg(feature = "dex")]
-                View::Dex(x) => x.top = d.lines.start,
-                #[cfg(feature = "pqvault")]
-                View::Vault(v) => v.top = d.lines.start,
-                #[cfg(feature = "pqchat")]
-                View::Topics(t) => t.set_top(d.lines.start),
-                #[cfg(feature = "pqchat")]
-                View::Chat(c) if self.dialog.is_none() => c.top = d.lines.start,
-                #[cfg(feature = "pqchat")]
-                View::Chat(_) => {}
+        // under a dialog the lines are the dialog's: every view stays where it was
+        if !d.too_small && self.dialog.is_none() {
+            let top = d.lines.start;
+            match d.screen {
+                Screen::Seeds => self.seeds.top = top,
+                Screen::Activity => self.activity.top = top,
+                Screen::Endpoints => self.endpoints.top = top,
+                Screen::Accounts => match &mut self.accounts.view {
+                    View::Balances(b) => b.top = top,
+                    View::List => self.accounts.top = top,
+                    #[cfg(any(feature = "zether", feature = "pqz"))]
+                    View::Confidential { .. } => self.accounts.top = top,
+                    View::Receive { .. } => {}
+                    #[cfg(feature = "dex")]
+                    View::Dex(x) => x.top = top,
+                    #[cfg(feature = "pqvault")]
+                    View::Vault(v) => v.top = top,
+                    #[cfg(feature = "pqchat")]
+                    View::Topics(t) => t.set_top(top),
+                    #[cfg(feature = "pqchat")]
+                    View::Chat(c) => c.top = top,
+                },
+                _ => {}
             }
-        }
-        if !d.too_small && d.screen == Screen::Activity && self.dialog.is_none() {
-            self.activity.top = d.lines.start;
-        }
-        if !d.too_small && d.screen == Screen::Endpoints {
-            self.endpoints.top = d.lines.start;
         }
         if let Some(r) = self.review_mut() {
             r.frame(&d, at);

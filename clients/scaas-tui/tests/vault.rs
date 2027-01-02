@@ -2504,6 +2504,15 @@ async fn an_edit_is_of_the_item_its_form_named_() {
     let out = d.submit(&[("username", "eve")]).await;
     assert!(out.is_empty(), "{out:?}");
     assert_eq!(d.note(), Some(scaas_tui::vm::target::ITEM_GONE));
+    // the view's own note: a page key moves the text only
+    d.app.dialog = None;
+    let View::Vault(v) = &mut d.app.accounts.view else {
+        panic!()
+    };
+    v.note = Some(scaas_tui::vm::target::ITEM_GONE);
+    d.frame(80, 24);
+    d.key(KeyCode::PageDown).await;
+    assert_eq!(d.view().note, Some(scaas_tui::vm::target::ITEM_GONE));
 }
 
 #[test]
@@ -2671,4 +2680,21 @@ async fn a_second_review_gives_the_form_back_() {
 #[test]
 fn a_second_review_gives_the_form_back() {
     run(a_second_review_gives_the_form_back_())
+}
+
+/// What became of an operation is on the frame whatever is selected below it, under the UNAUDITED label.
+#[test]
+fn a_vault_note_is_on_the_frame() {
+    let mut v = scaas_tui::vm::vault::Vault::new("a1", "s1", ua_key("s1"), CHAIN);
+    v.set_rows(Ok((1..=12).map(nth_vault).collect()));
+    v.note = Some(scaas_tui::vm::target::ITEM_GONE);
+    v.step(100);
+    let s = view_frame(&mut v);
+    let flat = s.replace(['\n', ' ', '│'], "");
+    assert!(
+        flat.contains(&hex(&[12; 32])),
+        "the control: the selection\n{s}"
+    );
+    assert!(s.contains(scaas_tui::vm::target::ITEM_GONE), "{s}");
+    assert!(s.contains(scaas_tui::vm::vault::UNAUDITED), "{s}");
 }

@@ -280,6 +280,12 @@ no screen for the parts below. Per spec §16 Q-T3 (b) this list is handed to sca
 and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract takes or declines them. Names are the TUI's
 (provisional); each action is the SDK call it runs, by the CLI's name.
 
+What a view's last action came to (its `note`) stays above the text that scrolls, whatever row is selected (controller call
+2027-01-02, the owner may override; BUILT, UNAUDITED: `a_long_note_leaves_the_text_its_half` and the tests `..._note_is_on_the_frame`).
+The view's label and the note take half the view at most; a longer note is cut, says so, and opens the scrolled text in
+full. A page key does not clear a note. A selected row longer than the view shows its start, and the view stays where it was
+under a dialog.
+
 - **Signing safety** (`vm/review.rs`; CLI-TUI-0002, CLI-TUI-0008, CLI-TUI-0009). Model `Review`: the prepared value as shown (`Shown`: id,
   chain, entry, every `ReviewField` with its source, signer, expiry, an opaque flag), the path, the quote, a `serial` moved by each
   new quote or path, the seen set (document lines drawn in completed frames, keyed to the serial and the width), `since` (first
@@ -308,7 +314,15 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   orders as `path: value` lines (filtered), the pairs, the listed tokens (`None`: every pair token `unlisted`), the selection, the
   last placement's note. Actions: `dex markets|ticker|depth|trades|orders` reads, trade order (`dex prepare-trade-order`, a review
   with no quote, then `dex place`), cancel order, wrap order, cancel wrap (operations). Flow: reading, ready, a refused read by code;
-  a placement's hash or code ("a gateway may hold it").
+  a placement's hash or code ("a gateway may hold it"). An open order is known by the venue's `order_hash`: the selection stays on it
+  after a partial fill, and a cancel's form takes every term of it, the sell token (`sell_token`) among them. An order
+  without a hash of its own (none, one that is not 32 bytes, one given to two orders) is drawn and not picked for a cancel. The venue
+  lists trade orders only, so a wrap order's cancel takes the signer alone. **The terms and the hash are the venue's word.** The contract
+  closes the order whose hash the signed terms make and refuses no unknown one, so the SDK computes that hash from the terms, and a
+  cancel of a listed order whose hash differs from the row's `order_hash` is refused before its review, nothing signed. The review
+  shows the hash (`cancels.order`), and so does the activity row. A venue that lies about the terms and the hash alike passes this check: only the
+  person who compares `cancels.order` with the hash shown when the order was placed (`placed: order ...`) sees it. The view's note stays until the
+  next key that is no page key.
 - **Admin** (`vm/admin.rs`; feature `admin`). One table of the GovernanceRouter's 75 entries (struct, entry point, row, CLI name,
   fields with their type class, an optional field left empty not given); one generic form per entry; a creation's review waits for its CREATE3 preview (salt word, proxy,
   instance). Actions: each entry's prepare, then the ordinary review.

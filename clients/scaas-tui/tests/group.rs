@@ -619,7 +619,11 @@ fn create_token(
          ({conf},{z32},false,0,0,0,false,false,0,(0,0,0,0,0,{z32},false,[],0),({pool},[],0,false,0,{z32},0)),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
     );
     let init = chain::cast(&["abi-encode", ty, &v]);
-    let salt = format!("0x{}", "5a".repeat(32));
+    // one salt a name: a test's second token is another contract
+    let salt = format!(
+        "0x{:0>64}",
+        chain::cast(&["from-utf8", name]).trim_start_matches("0x")
+    );
     let sig = "createToken(uint8,uint64,bytes,bytes32)";
     let f = w.chain.factory.as_str();
     let rpc = w.chain.rpc.as_str();
@@ -655,6 +659,55 @@ fn create_token(
         "no token at {token}"
     );
     token
+}
+
+/// The chain's last block.
+fn head(w: &World) -> u64 {
+    chain::cast(&["block-number", "--rpc-url", &w.chain.rpc])
+        .parse()
+        .unwrap()
+}
+
+/// The senders of the transactions to `to` after the block `from`.
+fn senders(w: &World, to: &str, from: u64) -> Vec<String> {
+    let mut v = vec![];
+    for b in from + 1..=head(w) {
+        let b = format!("{b:#x}");
+        let get = "eth_getBlockByNumber";
+        let b = chain::cast(&["rpc", "--rpc-url", &w.chain.rpc, get, &b, "true"]);
+        let b: serde_json::Value = serde_json::from_str(&b).unwrap();
+        let all = b["transactions"].as_array().unwrap();
+        let ours = all
+            .iter()
+            .filter(|t| t["to"].as_str().is_some_and(|x| x.eq_ignore_ascii_case(to)));
+        v.extend(ours.map(|t| t["from"].as_str().unwrap().to_ascii_lowercase()));
+    }
+    v
+}
+
+/// Half an hour after the chain's last block.
+fn deadline(w: &World) -> u64 {
+    let at = [
+        "block",
+        "latest",
+        "--field",
+        "timestamp",
+        "--rpc-url",
+        &w.chain.rpc,
+    ];
+    chain::cast(&at).parse::<u64>().unwrap() + 1800
+}
+
+/// `of` once it is not empty, within a minute (a relayed write lands by the node, after the view said it is queued).
+fn landed<T>(what: &str, of: impl Fn() -> Vec<T>) -> Vec<T> {
+    for _ in 0..120 {
+        let v = of();
+        if !v.is_empty() {
+            return v;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    panic!("{what}: never landed");
 }
 
 /// An app call's review and confirm (a second one when its fresh quote is above the reviewed), then landed.
@@ -1701,10 +1754,10 @@ async fn vault_of_two(leaves: bool) {
     println!("[vault] B reads the first item only");
 }
 
-/// Plan S9's `b3_relay` (owner 2026-11-28, 5) over the real `scaas-node` beside the TUI. Relayed, a pay's transaction is the
-/// node's lane's; this half waits for the node's `GET /v1/gateway` and says so. Not relayed (a node without that route, then a
-/// stopped one): a pay by the gateway gets no quote and a public topic's record is signed and not sent, each refusal named,
-/// nothing on the chain; `p` reaches the payer's path, and the same pay and topic land by the payer. The stream scanned.
+/// Plan S9's `b3_relay` (owner 2026-11-28, 5) over the real `scaas-node` beside the TUI. Relayed, a pay's and a public topic's
+/// transaction is the node's lane's. The node stopped: a pay by the gateway, or by `auto`, gets no quote and a topic's record is
+/// signed and not sent, each refusal named, nothing on the chain; `p` reaches the payer's path, and the same pays and topic land
+/// by the payer. The stream scanned.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib and the scaas-node binary (gate tui-b3-relay)"]
 async fn b3_relay() {
@@ -1724,126 +1777,105 @@ async fn b3_relay() {
         .instance_extra(0, &chain_profiles, &[(1, 0, "holder")])
         .await;
     a.unlock();
-    let head = || {
-        chain::cast(&["block-number", "--rpc-url", &rpc])
-            .parse::<u64>()
-            .unwrap()
-    };
-    // the senders of the transactions to `to` after the block `from`
-    let senders = |to: &str, from: u64| -> Vec<String> {
-        let mut v = vec![];
-        for b in from + 1..=head() {
-            let b = format!("{b:#x}");
-            let get = "eth_getBlockByNumber";
-            let b = chain::cast(&["rpc", "--rpc-url", &rpc, get, &b, "true"]);
-            let b: serde_json::Value = serde_json::from_str(&b).unwrap();
-            let all = b["transactions"].as_array().unwrap();
-            let ours = all
-                .iter()
-                .filter(|t| t["to"].as_str().is_some_and(|x| x.eq_ignore_ascii_case(to)));
-            v.extend(ours.map(|t| t["from"].as_str().unwrap().to_ascii_lowercase()));
-        }
-        v
-    };
     let (lane, payer_low) = (node.lane.to_ascii_lowercase(), payer.to_ascii_lowercase());
-    let deadline = || -> u64 {
-        let at = ["block", "latest", "--field", "timestamp", "--rpc-url", &rpc];
-        chain::cast(&at).parse::<u64>().unwrap() + 1800
-    };
-    // the relayed half: runs once the node serves the route the SDK asks a gateway first (NODE-GW-0005, SPECIFIED)
-    let served = node.get("/v1/gateway").await;
-    if served == 200 {
-        let from = head();
-        let no = "01890a5d-ac96-774b-bcce-b302099a8060";
-        pay(
-            &mut a,
-            &payer,
-            [&token, &to, "100", no],
-            deadline(),
-            "gateway",
-        );
-        a.sent("mtxPay", "landed");
-        assert_eq!(
-            senders(&token, from),
-            std::slice::from_ref(&lane),
-            "relayed\n{}",
-            node.log()
-        );
-        println!("[relay] a pay by the gateway: landed, sent by the lane");
-    } else {
-        assert_eq!(served, 404, "{}", node.log());
-        println!("\nNOT RUN the relayed writes: this scaas-node serves no GET /v1/gateway (NODE-GW-0005, SPECIFIED), which the SDK asks first");
-    }
-    for (i, stopped) in [false, true].into_iter().enumerate() {
-        if stopped {
-            node.stop();
-        } else if served == 200 {
-            continue;
-        }
-        let state = if stopped {
-            "stopped"
-        } else {
-            "without the route"
-        };
+    // relayed: each transaction is the lane's, no payer picked
+    let v = node.get("/v1/gateway").await;
+    assert_eq!(v["chains"][0]["chain_uid"], w.chain.uid.as_str(), "{v}");
+    let from = head(&w);
+    let no = "01890a5d-ac96-774b-bcce-b302099a8060";
+    let what = [token.as_str(), &to, "100", no];
+    pay(&mut a, &payer, what, deadline(&w), "gateway");
+    a.sent("mtxPay", "landed");
+    let by = std::slice::from_ref(&lane);
+    assert_eq!(senders(&w, &token, from), by, "relayed\n{}", node.log());
+    assert_eq!(bal(&to), "100");
+    println!("[relay] a pay by the gateway: landed, sent by the lane");
+    let from = head(&w);
+    new_topic(&mut a, "relayed");
+    a.confirm_at(
+        "Ctrl-Y: sign this record and relay it",
+        &["relayed: the chain's"],
+    );
+    a.wait(QUEUED);
+    let got = landed("the relayed topic", || senders(&w, &w.chain.home, from));
+    assert_eq!(got, by, "relayed\n{}", node.log());
+    println!("[relay] a topic by the gateway: landed, sent by the lane");
+    a.screen("Accounts");
+    a.key(b"\x1b");
+    node.stop();
+    for (i, path) in ["gateway", "auto"].into_iter().enumerate() {
         // a pay by the gateway, or by `auto` (the gateway first): no quote, named; the payer picked on the form is one `p`
         // on, or two, and lands it
-        let (from, before) = (head(), bal(&to).parse::<u64>().unwrap());
+        let (from, before) = (head(&w), bal(&to).parse::<u64>().unwrap());
         let no = format!("01890a5d-ac96-774b-bcce-b302099a807{i}");
         let what = [token.as_str(), &to, "100", &no];
-        let path = if stopped { "gateway" } else { "auto" };
-        pay(&mut a, &payer, what, deadline(), path);
+        pay(&mut a, &payer, what, deadline(&w), path);
         read_to(&mut a, "no quote: ");
-        if !stopped {
-            a.wait("the node refused: it gave no code (HTTP 404)");
-        }
-        println!("[relay] the node {state}: {}", said(&a, "no quote: "));
-        assert_eq!(senders(&token, from), [] as [String; 0], "nothing sent");
-        a.key(b"p");
-        if !stopped {
+        println!("[relay] stopped, by {path}: {}", said(&a, "no quote: "));
+        assert_eq!(senders(&w, &token, from), [] as [String; 0], "nothing sent");
+        for _ in 0..=i {
             a.key(b"p");
         }
         for _ in 0..20 {
             a.key(b"\x1b[5~");
         }
         a.sent("mtxPay", "landed");
-        assert_eq!(senders(&token, from), std::slice::from_ref(&payer_low));
+        assert_eq!(senders(&w, &token, from), std::slice::from_ref(&payer_low));
         assert_eq!(bal(&to), (before + 100).to_string());
-        // a public topic's record: signed, not sent, named; then the payer's own transaction
-        let from = head();
-        a.row("ua0");
-        a.op("Public topics (pqchat-core, UNAUDITED)");
-        a.wait("Public topics (pqchat-core): public");
-        a.op("A new topic (replies open to any registered UA)");
-        a.wait("about");
-        a.submit(&[&format!("relay{i}"), "b3", ""]);
-        a.confirm_at(
-            "Ctrl-Y: sign this record and relay it",
-            &["relayed: the chain's"],
-        );
-        // at the document's end already; a key would clear the line
-        a.wait(scaas_tui::ui::review::NOTHING_SENT);
-        println!(
-            "[relay] the node {state}: {}",
-            said(&a, scaas_tui::ui::review::NOTHING_SENT)
-        );
-        assert_eq!(
-            senders(&w.chain.home, from),
-            [] as [String; 0],
-            "nothing sent"
-        );
-        a.p.write(b"p");
-        called(&mut a, "createTopic");
-        assert_eq!(
-            senders(&w.chain.home, from),
-            std::slice::from_ref(&payer_low)
-        );
-        println!("[relay] the node {state}: a pay and a topic landed by the payer");
-        // the topics view closed: the next pay starts at the accounts
-        a.screen("Accounts");
-        a.key(b"\x1b");
     }
+    // a public topic's record: signed, not sent, named; then the payer's own transaction
+    let from = head(&w);
+    new_topic(&mut a, "stopped");
+    a.confirm_at(
+        "Ctrl-Y: sign this record and relay it",
+        &["relayed: the chain's"],
+    );
+    // at the document's end already; a key would clear the line
+    a.wait(scaas_tui::ui::review::NOTHING_SENT);
+    println!(
+        "[relay] stopped: {}",
+        said(&a, scaas_tui::ui::review::NOTHING_SENT)
+    );
+    assert_eq!(
+        senders(&w, &w.chain.home, from),
+        [] as [String; 0],
+        "nothing sent"
+    );
+    a.p.write(b"p");
+    called(&mut a, "createTopic");
+    assert_eq!(
+        senders(&w, &w.chain.home, from),
+        std::slice::from_ref(&payer_low)
+    );
+    println!("[relay] stopped: two pays and a topic landed by the payer");
     assert!(a.quit().success());
     scanned(&a);
+}
+
+/// What the topics view says of a record a gateway queued, and of one none did (the first words: the line is wrapped).
+const QUEUED: &str = "relayed: a gateway queued";
+
+const UNQUEUED: &str = "relayed: no gateway queued";
+
+/// A topic write of the open topics view (`op`, its form `values`, known by its `field`) signed and relayed.
+fn relay(i: &mut Instance, op: &str, field: &str, values: &[&str]) {
+    i.op(op);
+    i.wait(field);
+    i.submit(values);
+    i.confirm_at(
+        "Ctrl-Y: sign this record and relay it",
+        &["relayed: the chain's"],
+    );
+}
+
+/// The topics view of `ua0` and the review of a new topic `name` in it.
+fn new_topic(a: &mut Instance, name: &str) {
+    a.row("ua0");
+    a.op("Public topics (pqchat-core, UNAUDITED)");
+    a.wait("Public topics (pqchat-core): public");
+    a.op("A new topic (replies open to any registered UA)");
+    a.wait("about");
+    a.submit(&[name, "b3", ""]);
 }
 
 /// A topic write of the open topics view (`op`, its form `values`, known by its `field`) by the payer's own transaction (`p` on
@@ -1875,19 +1907,23 @@ fn topic(i: &mut Instance, name: &str) {
 
 /// Plan S9's `b3_topics` (owner 2026-11-28, 10) on three instances: A's public topic, B made a writer by A, C a reader. A's and
 /// B's posts are read by C, each under its author's UA. C's own post is refused before anything is sent: the topic's posts,
-/// C's entries and C's entry nonces on the chain are as before. Posts go by the payer's transaction; the relayed ones wait for
-/// the node's `GET /v1/gateway` (`b3_relay`). The streams scanned.
+/// C's entries and C's entry nonces on the chain are as before. A's post goes by the gateway, its transaction the node's lane's,
+/// B's by the payer; C's is refused on both paths. The streams scanned.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-topics)"]
+#[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib and the scaas-node binary (gate tui-b3-topics)"]
 async fn b3_topics() {
     const POST: &str = "A new post";
     let w = World::chain(3).await;
     group::clock_to_now(&w);
     let home = w.chain.home.clone();
     let uas: Vec<String> = w.mes.iter().map(|m| m.ua.to_ascii_lowercase()).collect();
-    let mut a = w.instance(0).await;
-    let mut b = w.instance(1).await;
-    let mut c = w.instance(2).await;
+    let node = node::Node::start(&w.chain, &[]).await;
+    let mut row = w.chain_profile(chain::CHAIN, &[&w.chain.rpc], "failover");
+    row["gateways"] = json!([{"url": node.url}]);
+    let chain_profiles = json!({ "chain_profiles": [row] }).to_string();
+    let mut a = w.instance_with(0, &chain_profiles).await;
+    let mut b = w.instance_with(1, &chain_profiles).await;
+    let mut c = w.instance_with(2, &chain_profiles).await;
     for i in [&mut a, &mut b, &mut c] {
         i.unlock();
     }
@@ -1944,13 +1980,18 @@ async fn b3_topics() {
     println!("[topics] {id}: A's, B a writer, C none");
     // a post of each, read by C under its author
     topic(&mut a, "garden");
-    by_payer(
+    let from = head(&w);
+    relay(
         &mut a,
         POST,
         "ref instance",
         &["tomatoes-by-A", "", "", "", "", ""],
-        "postEntry",
     );
+    a.wait(QUEUED);
+    let got = landed("A's post", || senders(&w, &home, from));
+    let lane = node.lane.to_ascii_lowercase();
+    assert_eq!(got, [lane], "relayed\n{}", node.log());
+    println!("[topics] A's post by the gateway: landed, sent by the lane");
     topic(&mut b, "garden");
     by_payer(
         &mut b,
@@ -1987,13 +2028,21 @@ async fn b3_topics() {
         let v = chain::cast(&["call", "--rpc-url", &w.chain.rpc, &home, &sig, of, "0", "9"]);
         v.lines().nth(1).unwrap().to_owned()
     };
-    let head = || chain::cast(&["block-number", "--rpc-url", &w.chain.rpc]);
     assert_eq!(
         [list("posts", &id), list("byAuthor", &uas[1])],
         ["2", "1"],
         "the control"
     );
-    let at = head();
+    let at = head(&w);
+    relay(
+        &mut c,
+        POST,
+        "ref instance",
+        &["weeds-by-C", "", "", "", "", ""],
+    );
+    c.wait(UNQUEUED);
+    println!("[topics] C by the gateway: {}", said(&c, UNQUEUED));
+    assert_eq!(head(&w), at, "no transaction\n{}", node.log());
     c.op(POST);
     c.wait("ref instance");
     c.submit(&["weeds-by-C", "", "", "", "", ""]);
@@ -2008,11 +2057,285 @@ async fn b3_topics() {
     let why = said(&c, scaas_tui::ui::review::NOTHING_SENT);
     println!("[topics] C: {why}");
     assert!(why.contains("the contract reverted"), "{}", c.text());
-    assert_eq!(head(), at, "no transaction");
+    assert_eq!(head(&w), at, "no transaction");
     assert_eq!([list("posts", &id), list("byAuthor", &uas[2])], ["2", "0"]);
     println!("[topics] C's post refused, nothing on the chain");
     for i in [&mut a, &mut b, &mut c] {
         assert!(i.quit().success());
         scanned(i);
     }
+}
+
+/// A DEX of release 1 on the world's chain, its admin the UA id `admin`, every client market served, no relayer's share.
+#[cfg(feature = "dex")]
+fn create_dex(w: &World, admin: &str) -> String {
+    let (f, rpc) = (w.chain.factory.as_str(), w.chain.rpc.as_str());
+    let z20 = format!("0x{}", "0".repeat(40));
+    let conf = format!("({admin},0,{},false,0,{z20},0,0)", payer_address());
+    let ty = "f((bytes32,uint32,address,bool,uint64,address,uint256,uint256))";
+    let init = chain::cast(&["abi-encode", ty, &conf]);
+    let salt = format!("0x{}", "0".repeat(64));
+    let sig = "createDex(uint64,bytes,bytes32)";
+    let call = format!("{sig}(address)");
+    let from = ["call", "--rpc-url", rpc, "--from", chain::DEPLOYER_ADDRESS];
+    let dex = chain::cast(&[&from[..], &[f, &call, "1", &init, &salt]].concat());
+    let send = ["send", "--rpc-url", rpc, "--private-key", chain::DEPLOYER];
+    chain::cast(&[&send[..], &[f, sig, "1", &init, &salt]].concat());
+    assert_ne!(
+        chain::cast(&["code", "--rpc-url", rpc, &dex]),
+        "0x",
+        "no DEX at {dex}"
+    );
+    dex
+}
+
+/// The names of `sample`, a made-up answer of the TUI's tests, are the ones of the node's `real`: each object's, an array's by
+/// its first element, each value of the kind (an object, a text, a number) the node gives. `seen` takes what was compared: an
+/// empty array and a null of the node's compare nothing.
+#[cfg(feature = "dex")]
+fn same_names(
+    at: &str,
+    sample: &serde_json::Value,
+    real: &serde_json::Value,
+    seen: &mut std::collections::BTreeSet<String>,
+) {
+    use serde_json::Value;
+    match (sample, real) {
+        (_, Value::Null) => return,
+        (Value::Object(x), Value::Object(y)) => {
+            let names = |m: &serde_json::Map<String, Value>| -> std::collections::BTreeSet<String> {
+                m.keys().cloned().collect()
+            };
+            assert_eq!(names(x), names(y), "{at}");
+            for (k, v) in x {
+                same_names(&format!("{at}.{k}"), v, &y[k], seen);
+            }
+        }
+        (Value::Array(x), Value::Array(y)) => match (x.first(), y.first()) {
+            (Some(a), Some(b)) => same_names(&format!("{at}[0]"), a, b, seen),
+            _ => return,
+        },
+        (a, b) => assert_eq!(
+            std::mem::discriminant(a),
+            std::mem::discriminant(b),
+            "{at}: {a} against {b}"
+        ),
+    }
+    seen.insert(at.into());
+}
+
+/// Every name of `v` under `at`, as [`same_names`] writes them.
+#[cfg(feature = "dex")]
+fn names_of(at: &str, v: &serde_json::Value, out: &mut std::collections::BTreeSet<String>) {
+    use serde_json::Value;
+    out.insert(at.into());
+    match v {
+        Value::Object(x) => x
+            .iter()
+            .for_each(|(k, v)| names_of(&format!("{at}.{k}"), v, out)),
+        Value::Array(x) => x
+            .iter()
+            .take(1)
+            .for_each(|v| names_of(&format!("{at}[0]"), v, out)),
+        _ => {}
+    }
+}
+
+/// The screen without its breaks: a line longer than the view is one text again.
+#[cfg(feature = "dex")]
+fn flat(a: &Instance) -> String {
+    let t = a.text();
+    t.chars()
+        .filter(|c| !c.is_whitespace() && *c != '|')
+        .collect()
+}
+
+/// Plan S9's `b3_dex` (owner 2026-11-28, 9) over the real `scaas-node` with a venue of one market: a trade order of the holder's
+/// (the seed's native key 1) is reviewed, signed and placed, and sends no transaction; the view lists it by the venue's hash. A
+/// chain without a gateway answers no read and shows no order; back, the order is there. The order selected, its cancel takes
+/// every term from the venue's answer and lands by the node's lane, its row names the order it closed, and the venue drops the
+/// order. Then a trade with a second account (the seed's native key 2): every name of the answers the TUI's own tests are made of
+/// (`tests/data/dex_answers.json`) is one of the node's, those of a trade, of both sides of the depth and of its `min_fill`
+/// among them. The stream scanned.
+#[cfg(feature = "dex")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib and the scaas-node binary (gate tui-b3-dex)"]
+async fn b3_dex() {
+    const VIEW: &str = "DEX: markets, depth, trades and your orders";
+    const TRADE: &str = "DEX: a trade order (UATradeOrder or DexOrder)";
+    const CANCEL: &str = "DEX: cancel one order (CancelUAOrder or CancelDexOrder)";
+    let w = World::chain(1).await;
+    group::clock_to_now(&w);
+    let holder = native_address(1);
+    let n = native_id(&holder);
+    let taker = native_address(2);
+    let sell = create_normal(&w, "TUIS", 7, &n, ("1000", &holder));
+    let buy = create_normal(&w, "TUIB", 7, &n, ("1000", &taker));
+    let dex = create_dex(&w, &n);
+    let node = node::Node::venue(&w.chain, [&sell, &buy], &dex).await;
+    println!("[dex] {dex}: {sell} for {buy}");
+    let mut row = w.chain_profile(chain::CHAIN, &[&w.chain.rpc], "failover");
+    row["gateways"] = json!([{"url": node.url}]);
+    row["dexes"] = json!([{"address": dex, "liquidity": false, "position_readers": []}]);
+    let (_other, rpc) = group::other_chain().await;
+    let mut other = w.chain_profile("anvil-other", &[&rpc], "failover");
+    other["chain_uid"] = json!(format!("0x{}", "0d".repeat(32)));
+    let chain_profiles = json!({ "chain_profiles": [row, other] }).to_string();
+    let extra = [(1, 0, "holder"), (2, 0, "taker")];
+    let mut a = w.instance_extra(0, &chain_profiles, &extra).await;
+    a.unlock();
+    let mut sample: serde_json::Value =
+        serde_json::from_str(include_str!("data/dex_answers.json")).unwrap();
+    // the sample's `min_fill` is empty: its levels are the depth's own
+    for side in ["bids", "asks"] {
+        sample["depth"]["min_fill"][side] = sample["depth"][side].clone();
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let orders = format!("/v1/dex/orders?chain=31337&maker={holder}");
+    let open = async || {
+        node.get(&orders).await["orders"]
+            .as_array()
+            .unwrap()
+            .clone()
+    };
+    // placed: the review, one signature, no transaction
+    let at = head(&w);
+    a.row("holder");
+    a.op(VIEW);
+    a.select("market 1", b"\x1b[B", 1);
+    a.op(TRADE);
+    a.wait("receive amount");
+    let (until, lane) = (deadline(&w).to_string(), node.lane.clone());
+    // the sell token, the DEX and the receive token are the selected market's
+    a.submit(&[
+        "", "", "", "100", "200", "10", "3000", &lane, "", "0", "7", "", &until,
+    ]);
+    a.confirm_at("Ctrl-Y: sign this order and place it", &["place it"]);
+    a.wait("placed: order 0x");
+    let drawn = flat(&a);
+    let placed = open().await;
+    assert_eq!(placed.len(), 1, "{placed:?}\n{}", node.log());
+    let hash = placed[0]["order_hash"].as_str().unwrap().to_owned();
+    assert!(
+        drawn.contains(&format!("placed:order{hash}")),
+        "the SDK's hash is the venue's\n{drawn}"
+    );
+    let o = &placed[0];
+    assert_eq!(
+        [&o["sell_token"], &o["order"]["from"], &o["state"]],
+        [&json!(sell.to_ascii_lowercase()), &json!(n), &json!("open")],
+        "{o}"
+    );
+    assert_eq!(head(&w), at, "an order is no transaction");
+    println!("[dex] placed {hash}");
+    let reads = [
+        ("markets", "/v1/dex/markets?chain=31337"),
+        ("ticker", "/v1/dex/ticker?chain=31337&market=1"),
+        ("depth", "/v1/dex/depth?chain=31337&market=1"),
+        ("trades", "/v1/dex/trades?chain=31337&market=1"),
+        ("orders", orders.as_str()),
+    ];
+    for (read, path) in reads {
+        same_names(read, &sample[read], &node.get(path).await, &mut seen);
+    }
+    a.select("order 1", b"\x1b[B", 1);
+    a.key(b"\x1b[6~"); // a page down: the order is longer than the view
+    a.wait(&format!("order_hash: {}", &hash[..18]));
+    // another chain, without a gateway: no read, no order; back, the order again
+    a.key(b"\x1b");
+    a.key(b"c");
+    a.wait("chain: anvil-other");
+    a.row("holder");
+    a.op(VIEW);
+    a.wait("not read: ");
+    println!("[dex] anvil-other: {}", said(&a, "not read: "));
+    assert!(!a.text().contains("order 1"), "{}", a.text());
+    a.key(b"\x1b");
+    a.key(b"c");
+    a.row("holder");
+    a.op(VIEW);
+    // the markets and the orders are two reads: whichever comes first has the selection
+    a.select("order 1", b"\x1b[B", 50);
+    a.key(b"\x1b[6~"); // a page down: the order is longer than the view
+    a.wait(&format!("order_hash: {}", &hash[..18]));
+    // the cancel: every term the venue's, nothing typed
+    let at = head(&w);
+    a.op(CANCEL);
+    a.wait("order lane");
+    a.submit(&[""; 14]);
+    a.sent("mtxCancelOrder", "landed");
+    assert!(
+        flat(&a).contains(&format!("cancelsorder{hash}")),
+        "the order closed\n{}",
+        a.text()
+    );
+    let by = senders(&w, &sell, at);
+    assert_eq!(by, [lane.to_ascii_lowercase()], "{}", node.log());
+    for _ in 0..120 {
+        if open().await.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    let left = open().await;
+    assert!(left.is_empty(), "the venue keeps {left:?}\n{}", node.log());
+    a.screen("Accounts");
+    a.key(b"\r");
+    a.wait("Markets: the answer");
+    // the orders are the last of the view
+    for _ in 0..8 {
+        assert!(!a.text().contains("order 1"), "{}", a.text());
+        if a.text().contains("Orders: the answer") {
+            break;
+        }
+        a.key(b"\x1b[6~");
+    }
+    a.key(b"\x1b[6~");
+    a.wait("Orders: the answer");
+    assert!(flat(&a).contains("Orders:theanswernone"), "{}", a.text());
+    println!("[dex] cancelled by the lane's transaction, dropped by the venue");
+    // a trade: an ask whose minimum is over the market's, half of it taken, then two bids below it
+    // that rest, the second with a minimum over the market's
+    let wiped = "\x7f".repeat(42); // the market's token out of its field
+    let [other_sell, other_buy] = [&buy, &sell].map(|t| format!("{wiped}{t}"));
+    let ask = ["", "", "", "100", "200", "20"];
+    let cross = [&other_sell, "", &other_buy, "100", "50", "100"];
+    let small = [&other_sell, "", &other_buy, "10", "10", "10"];
+    let large = [&other_sell, "", &other_buy, "20", "20", "20"];
+    let orders = [
+        ("holder", ask),
+        ("taker", cross),
+        ("taker", small),
+        ("taker", large),
+    ];
+    for (who, terms) in orders {
+        a.key(b"\x1b");
+        a.row(who);
+        a.op(VIEW);
+        // the markets and the orders are two reads: whichever comes first has the selection
+        a.select("market 1", b"\x1b[A", 50);
+        a.op(TRADE);
+        a.wait("receive amount");
+        let signed = ["3000", lane.as_str(), "", "0", "7", "", until.as_str()];
+        a.submit(&[&terms[..], &signed[..]].concat());
+        a.confirm_at("Ctrl-Y: sign this order and place it", &["place it"]);
+        a.wait("placed: order 0x");
+        println!("[dex] {who}: {}", said(&a, "placed: order 0x"));
+    }
+    for (read, path) in reads {
+        same_names(read, &sample[read], &node.get(path).await, &mut seen);
+    }
+    let mut all = std::collections::BTreeSet::new();
+    for (read, _) in reads {
+        names_of(read, &sample[read], &mut all);
+    }
+    let unread: Vec<&String> = all.difference(&seen).collect();
+    assert!(
+        unread.is_empty(),
+        "never compared: {unread:?}\n{}",
+        node.log()
+    );
+    println!("[dex] {} names of the venue's answers compared", all.len());
+    assert!(a.quit().success());
+    scanned(&a);
 }

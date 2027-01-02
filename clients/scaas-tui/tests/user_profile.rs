@@ -1204,3 +1204,35 @@ fn one_frame_of_many_settings() {
         println!("review: {:?}", at.elapsed());
     });
 }
+
+/// What an open came to is on the frame whatever user profile is selected.
+#[test]
+fn a_picker_note_is_on_the_frame() {
+    let mut app = picker(Want::Pick);
+    listed(
+        &mut app,
+        (0..40)
+            .map(|n| info(&format!("p{n}"), &format!("name {n}"), true))
+            .collect(),
+    );
+    app.user_profile.note = Some("PassphraseWrong");
+    let s = text(&mut app);
+    assert!(
+        s.contains("name 0 ") && s.contains("PassphraseWrong"),
+        "{s}"
+    );
+    // a page key moves the selection and keeps the note
+    for (k, at) in [
+        (KeyCode::PageDown, "> passphrase     name 39"),
+        (KeyCode::PageUp, "> passphrase     name 0 "),
+    ] {
+        for _ in 0..4 {
+            app.input(&[key(k)], Instant::now());
+            text(&mut app);
+        }
+        let s = text(&mut app);
+        assert!(s.contains("PassphraseWrong"), "{k:?}\n{s}");
+        assert_eq!(s.contains("name 0 "), k == KeyCode::PageUp, "{k:?}\n{s}");
+        assert!(s.contains(at), "{k:?}\n{s}");
+    }
+}

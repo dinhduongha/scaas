@@ -4,7 +4,7 @@
 //! an end's fact; the view scrolls to keep the selected row on screen. The busy-lane refusal (CLI-TUI-0009), the resend's wait
 //! for its new quote, and the quit's wait for the signed rows (said on screen). UNAUDITED.
 
-use super::layout::{scroll, wrapped};
+use super::layout::{pinned, wrapped};
 use super::messages::said;
 use super::text::inert_value;
 use super::Look;
@@ -70,6 +70,9 @@ fn row_lines(r: &Row, sel: bool, look: Look, width: usize) -> Vec<Line<'static>>
         .map(|l| l.style(style))
         .collect();
     let mut more = vec![format!("op {}", v(&r.op))];
+    // the order a cancel closes, as its review said
+    let closed = r.field(scaas_sdk::op::CANCELS_ORDER);
+    more.extend(closed.map(|h| format!("cancels order {}", v(h))));
     more.extend(r.state.as_ref().and_then(fact).map(|f| v(&f)));
     for m in more {
         lines.extend(wrapped(
@@ -85,15 +88,15 @@ fn row_lines(r: &Row, sel: bool, look: Look, width: usize) -> Vec<Line<'static>>
 pub fn draw(f: &mut Frame, area: Rect, a: &Activity, look: Look) -> Range<usize> {
     let width = usize::from(area.width);
     let warn = look.style(Style::new().fg(Color::Yellow));
-    let mut lines = vec![];
+    let (mut note, mut lines) = (vec![], vec![]);
     if let Some(code) = a.failed {
-        lines.push(Line::styled(
+        note.push(Line::styled(
             format!("the operations were not read: {}", said(code)),
             warn,
         ));
     }
     if let Some(n) = a.note {
-        lines.extend(
+        note.extend(
             wrapped(vec![], 0, n, width)
                 .into_iter()
                 .map(|l| l.style(warn)),
@@ -111,14 +114,7 @@ pub fn draw(f: &mut Frame, area: Rect, a: &Activity, look: Look) -> Range<usize>
         }
         lines.extend(rl);
     }
-    let shown = scroll(lines.len(), usize::from(area.height), a.top, keep);
-    let view: Vec<Line> = lines
-        .into_iter()
-        .skip(shown.start)
-        .take(shown.len())
-        .collect();
-    f.render_widget(Paragraph::new(view), area);
-    shown
+    pinned(f, area, vec![], note, lines, a.top, keep).0
 }
 
 /// The busy-lane refusal and the resend's wait (drawn on any screen).

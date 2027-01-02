@@ -7,7 +7,7 @@
 //! is sent on the confirm only within the reviewed quote, else after a second review. A vote key opens its form and builds it
 //! at once (the review still gates it). No read, tick or event emits a write. UNAUDITED.
 
-use super::{App, Cmd, Msg};
+use super::{pages, App, Cmd, Msg};
 use crate::input::secret::Field as Input;
 use crate::input::Action;
 use crate::topics::TopicReq;
@@ -17,8 +17,8 @@ use crate::vm::seeds::{Dialog, Form, Kind};
 use crate::vm::send;
 use crate::vm::target::{Target, TopicsAt as Ctx};
 use crate::vm::topics::{
-    Answer, Level, Read, TopicOp, Topics, BODY, NOT_QUEUED, NOT_READ, REF, REF_NOTE, RELAYED,
-    UA_NOTE, YES_NO,
+    Answer, Level, Read, TopicOp, Topics, BODY, MAYBE_QUEUED, NOT_QUEUED, NOT_READ, REF, REF_NOTE,
+    RELAYED, UA_NOTE, YES_NO,
 };
 use pqchat_core::confirm::Path;
 use pqchat_core::topics::{At, List, Vote};
@@ -85,7 +85,9 @@ impl App {
     pub(super) fn act_topics(&mut self, a: Action) -> Option<Vec<Cmd>> {
         let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         let t = self.topics_mut()?;
-        t.note = None;
+        if !pages(a) {
+            t.note = None;
+        }
         let reads = match a {
             Action::Up => {
                 t.move_by(-1);
@@ -381,7 +383,11 @@ impl App {
                     self.writes = self.writes.saturating_sub(1);
                     self.close_review();
                     if let Some(t) = self.topics_mut() {
-                        t.note = Some(if r.queued { RELAYED } else { NOT_QUEUED });
+                        t.note = Some(match r.unreachable {
+                            _ if r.queued => RELAYED,
+                            0 => NOT_QUEUED,
+                            _ => MAYBE_QUEUED,
+                        });
                     }
                 }
                 return Ok(vec![]);

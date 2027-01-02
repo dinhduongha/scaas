@@ -1176,3 +1176,39 @@ fn a_lock_wipes_every_open_form() {
         }
     }
 }
+
+/// What the last action came to is on the frame whatever is selected, after a page key too, and with no seed listed.
+#[test]
+fn a_seed_note_is_on_the_frame() {
+    use scaas_tui::vm::seeds::Note;
+    const SAID: &str = "the words were not written down";
+    let info = |n: usize| scaas_sdk::vault::SeedInfo {
+        id: format!("s{n}"),
+        label: format!("seed {n}"),
+        words: 24,
+        origin: "generated".into(),
+        class: "pq-rooted".into(),
+        unlocked: false,
+        verified: false,
+        backup: "verified".into(),
+        warnings: vec![],
+    };
+    let mut app = App::new(vec![], LOOK, Keymap::Basic);
+    app.msg(Msg::Seeds(Ok((0..40).map(info).collect())));
+    app.seeds.note = Some(Note::Said(SAID));
+    let s = text(&mut app);
+    assert!(s.contains("> ") && s.contains("seed 0"), "{s}");
+    assert!(s.contains(SAID), "the first selected\n{s}");
+    for _ in 0..4 {
+        app.input(&[key(KeyCode::PageDown)], Instant::now());
+        text(&mut app);
+    }
+    let s = text(&mut app);
+    assert!(s.contains("seed 39"), "the control: {s}");
+    assert!(s.contains(SAID), "the last selected\n{s}");
+    app.msg(Msg::Seeds(Ok(vec![])));
+    app.seeds.note = Some(Note::Said(SAID));
+    let s = text(&mut app);
+    assert!(s.contains("No seed in this data directory."), "{s}");
+    assert!(s.contains(SAID), "no seed\n{s}");
+}

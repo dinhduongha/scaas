@@ -6,7 +6,7 @@ use super::Look;
 use crate::config::Keymap;
 use crate::input::{ascii_label, table, Action, Mode};
 use crate::vm::Screen;
-use ratatui::layout::Rect;
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph};
@@ -201,7 +201,8 @@ pub fn palette(
 }
 
 /// The document lines `top..end` a view of `h` lines shows of a document of `len` lines, starting near `top` and moved so the
-/// lines `keep` (the selection) are on it; an empty `keep` (no selection, or a page key moved the view) moves nothing.
+/// lines `keep` (the selection) are on it, from its start when it is longer than the view; an empty `keep` (no selection, or a
+/// page key moved the view) moves nothing.
 pub fn scroll(
     len: usize,
     h: usize,
@@ -213,9 +214,57 @@ pub fn scroll(
     } else if keep.start < top {
         top = keep.start;
     } else if keep.end > top + h {
-        top = keep.end - h;
+        top = (keep.end - h).min(keep.start);
     }
     top..(top + h).min(len)
+}
+
+/// Said under a note cut to its half of the view.
+pub const CUT: &str = "... in full above the text: page up";
+
+/// A view: its label (`head`) and what its last action came to (`note`) stay above the text `doc`, which scrolls under them as
+/// [`scroll`] says. They take half the view at most: a longer note is cut, and opens the text in full. The text's lines drawn
+/// and its length.
+pub fn pinned<'a>(
+    f: &mut Frame,
+    area: Rect,
+    mut head: Vec<Line<'a>>,
+    note: Vec<Line<'a>>,
+    mut doc: Vec<Line<'a>>,
+    top: usize,
+    mut keep: std::ops::Range<usize>,
+) -> (std::ops::Range<usize>, usize) {
+    let half = usize::from(area.height) / 2;
+    if head.len() + note.len() > half {
+        head.extend(note.iter().cloned());
+        head.truncate(half.saturating_sub(1));
+        head.push(Line::from(CUT));
+        if !keep.is_empty() {
+            // the first row's frame opens with the note: a view that only follows its selection pages up to that row
+            // ponytail: a note of more lines than the text's half shows its end over the next row
+            let start = if keep.start == 0 {
+                0
+            } else {
+                keep.start + note.len()
+            };
+            keep = start..keep.end + note.len();
+        }
+        doc.splice(0..0, note);
+    } else {
+        head.extend(note);
+    }
+    let [above, area] =
+        Layout::vertical([Constraint::Length(head.len() as u16), Constraint::Fill(1)]).areas(area);
+    f.render_widget(Paragraph::new(head), above);
+    let len = doc.len();
+    let shown = scroll(len, usize::from(area.height), top, keep);
+    let lines: Vec<Line> = doc
+        .into_iter()
+        .skip(shown.start)
+        .take(shown.len())
+        .collect();
+    f.render_widget(Paragraph::new(lines), area);
+    (shown, len)
 }
 
 /// `text` wrapped at `room` columns, each piece after `lead` (first line) or `indent` spaces (the rest), as owned lines.

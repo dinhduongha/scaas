@@ -1373,3 +1373,23 @@ fn resend_by_gateway_keeps_the_payer() {
         }
     }
 }
+
+/// A refused resend or cancel is said on the frame whatever row is selected.
+#[test]
+fn an_activity_note_is_on_the_frame() {
+    let mut t = one_in_flight();
+    let row = t.app.activity.rows[0].clone();
+    t.app.activity.rows = (0..20)
+        .map(|n| scaas_tui::vm::activity::Row {
+            op: format!("op-{n}"),
+            ..row.clone()
+        })
+        .collect();
+    t.app.activity.selected = Some("op-19".into());
+    t.app.activity.note = Some(NO_RESEND);
+    t.app.screen = Screen::Activity;
+    let s = t.draw();
+    assert!(s.contains("op op-19"), "the control: {s}");
+    let flat = |s: &str| s.replace([' ', '\n', '│'], "");
+    assert!(flat(&s).contains(&flat(NO_RESEND)), "{s}");
+}

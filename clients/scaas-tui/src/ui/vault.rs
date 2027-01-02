@@ -5,7 +5,7 @@
 //! first on each (CLI-PQV-0008), then the instance and where it came from (owner 2026-11-27). Every string is `Inert`.
 //! UNAUDITED.
 
-use super::layout::{scroll, wrapped};
+use super::layout::{pinned, wrapped};
 use super::messages::said;
 use super::Look;
 use crate::ui::text::inert_value;
@@ -13,13 +13,12 @@ use crate::vm::vault::{offers, At, Item, Offer, Open, Row, Vault, NOT_HOME, UNAU
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use std::ops::Range;
 
 fn head(look: Look, title: &'static str, at: Option<&At>, w: usize) -> Vec<Line<'static>> {
     let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
-    let mut doc = vec![Line::styled(UNAUDITED, bold)];
+    let mut doc = vec![];
     if let Some(a) = at {
         doc.push(Line::from(format!("instance {}", a.source())));
         let text = format!("{} on {}", a.contract, a.chain);
@@ -43,23 +42,20 @@ fn offer_word(o: Offer) -> &'static str {
     }
 }
 
-/// The document from `top` (moved so the lines `keep`, the selection, are on it): the lines drawn and the document's length.
+/// The UNAUDITED label and the note above the document from `top` (moved so the lines `keep`, the selection, are on it): the
+/// lines drawn and the document's length.
 fn show(
     f: &mut Frame,
     area: Rect,
+    look: Look,
+    note: Vec<Line<'static>>,
     doc: Vec<Line<'static>>,
     top: usize,
     keep: Range<usize>,
 ) -> (Range<usize>, usize) {
-    let len = doc.len();
-    let shown = scroll(len, usize::from(area.height), top, keep);
-    let lines: Vec<Line> = doc
-        .into_iter()
-        .skip(shown.start)
-        .take(shown.len())
-        .collect();
-    f.render_widget(Paragraph::new(lines), area);
-    (shown, len)
+    let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
+    let label = vec![Line::styled(UNAUDITED, bold)];
+    pinned(f, area, label, note, doc, top, keep)
 }
 
 /// The view's note, a refusal at a copy with the vault's home.
@@ -85,11 +81,8 @@ fn home_line(h: &crate::ui::text::Inert, look: Look, w: usize) -> Vec<Line<'stat
 pub fn draw(f: &mut Frame, area: Rect, v: &Vault, look: Look) -> (Range<usize>, usize) {
     let w = usize::from(area.width).saturating_sub(2);
     let at = v.at.as_ref().and_then(|a| a.as_ref().ok());
-    let lead = |title| {
-        let mut d = head(look, title, at, w);
-        d.extend(note(v, look, w));
-        d
-    };
+    let lead = |title| head(look, title, at, w);
+    let note = note(v, look, w);
     let failed = match (&v.at, &v.rows) {
         (Some(Err(c)), _) | (_, Some(Err(c))) => Some(*c),
         _ => None,
@@ -103,10 +96,10 @@ pub fn draw(f: &mut Frame, area: Rect, v: &Vault, look: Look) -> (Range<usize>, 
             w.saturating_sub(34),
         ));
         d.push(Line::from("  Enter reads them again"));
-        return show(f, area, d, 0, 0..0);
+        return show(f, area, look, note, d, 0, 0..0);
     }
     let follow = |k: Range<usize>| if v.follow { k } else { 0..0 };
-    let (mut doc, mut keep) = match (&v.open, v.item()) {
+    let (doc, keep) = match (&v.open, v.item()) {
         (Some(o), Some(it)) => item_doc(it, Some(o.field), at, look, w),
         (Some(o), None) => items_doc(o, v.open_row(), at, look, w),
         (None, _) if v.rows.is_none() => {
@@ -120,14 +113,7 @@ pub fn draw(f: &mut Frame, area: Rect, v: &Vault, look: Look) -> (Range<usize>, 
             (d, keep)
         }
     };
-    // an open vault's note under the head, as on the list
-    if v.open.is_some() {
-        let n = note(v, look, w);
-        let top = head(look, "", at, w).len();
-        keep = keep.start + n.len()..keep.end + n.len();
-        doc.splice(top..top, n);
-    }
-    show(f, area, doc, v.top, follow(keep))
+    show(f, area, look, note, doc, v.top, follow(keep))
 }
 
 type Kinds = std::collections::BTreeMap<String, Result<u16, &'static str>>;
@@ -209,7 +195,7 @@ pub fn list(
     let w = usize::from(area.width).saturating_sub(2);
     let mut doc = head(look, "Vaults", at, w);
     let keep = list_lines(&mut doc, rows, sel, &Kinds::new(), look, w);
-    show(f, area, doc, 0, keep).0
+    show(f, area, look, vec![], doc, 0, keep).0
 }
 
 /// An unlocked vault's items by type and title.
@@ -223,7 +209,7 @@ pub fn items(
 ) -> Range<usize> {
     let w = usize::from(area.width).saturating_sub(2);
     let (doc, keep) = items_doc(o, row, at, look, w);
-    show(f, area, doc, 0, keep).0
+    show(f, area, look, vec![], doc, 0, keep).0
 }
 
 fn items_doc(
@@ -280,7 +266,7 @@ pub fn item(
 ) -> Range<usize> {
     let w = usize::from(area.width).saturating_sub(2);
     let (doc, keep) = item_doc(it, sel, at, look, w);
-    show(f, area, doc, 0, keep).0
+    show(f, area, look, vec![], doc, 0, keep).0
 }
 
 fn item_doc(
