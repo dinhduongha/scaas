@@ -6,7 +6,7 @@
 //! text drawn inert (CLI-TUI-0005): a Markdown body is shown as its text, line by line, never rendered. Scrolled from the
 //! level's top, following the selection unless a page key moved the view. UNAUDITED.
 
-use super::layout::{scroll, wrapped};
+use super::layout::{pinned, wrapped};
 use super::messages::said;
 use super::Look;
 use crate::ui::text::inert_value;
@@ -15,7 +15,6 @@ use pqchat_core::topics::{Entry, List};
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use std::ops::Range;
 
@@ -196,14 +195,15 @@ fn list_title(p: &Paged) -> (&'static str, Option<&str>) {
     }
 }
 
-/// The view: the label, the instance, a note, then the level shown; the lines drawn and the document's length.
+/// The view: the label and a note above the instance and the level shown; the lines drawn and the document's length.
 pub fn draw(f: &mut Frame, area: Rect, t: &Topics, look: Look) -> (Range<usize>, usize) {
     let w = usize::from(area.width).saturating_sub(2);
     let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
-    let mut doc: Doc = vec![Line::styled(PUBLIC, bold)];
+    let head: Doc = vec![Line::styled(PUBLIC, bold)];
+    let (mut note, mut doc): (Doc, Doc) = (vec![], vec![]);
     let mut keep = 0..0;
     if let Some(n) = t.note {
-        put(&mut doc, "  ".into(), &said(n), look, w);
+        put(&mut note, "  ".into(), &said(n), look, w);
     }
     match &t.at {
         None => doc.push(Line::from("  reading the chain's PqChat instance...")),
@@ -280,17 +280,9 @@ pub fn draw(f: &mut Frame, area: Rect, t: &Topics, look: Look) -> (Range<usize>,
             }
         }
     }
-    let len = doc.len();
     let st = t.step();
     let keep = if st.follow { keep } else { 0..0 };
-    let shown = scroll(len, usize::from(area.height), st.top, keep);
-    let lines: Vec<Line> = doc
-        .into_iter()
-        .skip(shown.start)
-        .take(shown.len())
-        .collect();
-    f.render_widget(Paragraph::new(lines), area);
-    (shown, len)
+    pinned(f, area, head, note, doc, st.top, keep)
 }
 
 fn replies_line(doc: &mut Doc, n: &Node) {

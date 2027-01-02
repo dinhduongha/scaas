@@ -3,7 +3,7 @@
 //! address whole and its mark (`listed` / `unlisted`), the selected market's ticker, depth and recent trades, the row's open
 //! orders, each answer as `path: value` lines already filtered (`vm::dex::lines`); a failed read by its code. UNAUDITED.
 
-use super::layout::{scroll, wrapped};
+use super::layout::{pinned, wrapped};
 use super::messages::said;
 use super::text::{inert_value, Inert};
 use super::Look;
@@ -11,7 +11,6 @@ use crate::vm::dex::{Dex, Lines, Read, LINES_MAX, NOTE};
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use std::ops::Range;
 
@@ -77,13 +76,13 @@ pub fn draw(f: &mut Frame, area: Rect, d: &Dex, look: Look) -> (Range<usize>, us
     let w = usize::from(area.width);
     let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
     let v = |s: &str| inert_value(s);
-    let mut doc = vec![Line::styled("DEX", bold)];
+    let head = vec![Line::styled("DEX", bold)];
+    let note = d.note.as_ref();
+    let note = note.map_or(vec![], |n| wrapped(vec![], 0, n.text(look.ascii), w));
+    let mut doc = vec![];
     pair(&mut doc, 0, &v("chain"), &v(&d.chain), look, w);
     pair(&mut doc, 0, &v("account"), &v(&d.maker), look, w);
     doc.extend(wrapped(vec![], 0, NOTE, w));
-    if let Some(n) = &d.note {
-        doc.extend(wrapped(vec![], 0, n.text(look.ascii), w));
-    }
     doc.push(Line::from(""));
     let mut keep = 0..0;
     doc.push(Line::styled("Markets", bold));
@@ -133,14 +132,6 @@ pub fn draw(f: &mut Frame, area: Rect, d: &Dex, look: Look) -> (Range<usize>, us
     if d.open.is_empty() {
         answer(&mut doc, "Orders: the answer", &d.orders, look, w);
     }
-    let len = doc.len();
     let keep = if d.follow { keep } else { 0..0 };
-    let shown = scroll(len, usize::from(area.height), d.top, keep);
-    let lines: Vec<Line> = doc
-        .into_iter()
-        .skip(shown.start)
-        .take(shown.len())
-        .collect();
-    f.render_widget(Paragraph::new(lines), area);
-    (shown, len)
+    pinned(f, area, head, note, doc, d.top, keep)
 }

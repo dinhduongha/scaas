@@ -2,7 +2,7 @@
 //! The seed list: each row's marks first, as words at a fixed column, then the label wrapped whole (never cut); `>` marks
 //! the selected row. The view scrolls to keep the selection on screen. UNAUDITED.
 
-use super::layout::{wrap, wrapped};
+use super::layout::{pinned, wrap, wrapped};
 use super::messages::said;
 use super::text::inert_label;
 use super::Look;
@@ -10,7 +10,6 @@ use crate::vm::seeds::{Flow, Mark, Note, Seeds};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 use std::ops::Range;
 
@@ -44,18 +43,31 @@ fn in_slot(marks: &[Mark], k: usize) -> (Vec<Mark>, usize) {
 
 /// The list into `area`; the range of document lines drawn.
 pub fn list(f: &mut Frame, area: Rect, vm: &Seeds, look: Look) -> Range<usize> {
-    let note = match vm.flow {
-        Flow::Reading => Some(Line::from("reading the seeds")),
-        Flow::Failed(code) => Some(Line::from(vec![
-            Span::raw("the seeds could not be read: "),
-            Span::raw(said(code)),
-        ])),
-        Flow::Ready if vm.rows.is_empty() => Some(Line::from("No seed in this data directory.")),
+    let w = usize::from(area.width);
+    let note = match vm.note {
+        Some(Note::Abandoned(n)) => wrapped(
+            vec![],
+            0,
+            &format!("A hidden set was locked: its operations are not followed after lock ({n})."),
+            w,
+        ),
+        Some(Note::Code(code)) => wrapped(
+            vec![Span::raw("The SDK refused: ")],
+            2,
+            &said(code),
+            w.saturating_sub(17),
+        ),
+        Some(Note::Said(text)) => wrapped(vec![], 0, text, w),
+        None => vec![],
+    };
+    let none = match vm.flow {
+        Flow::Reading => Some("reading the seeds".to_string()),
+        Flow::Failed(code) => Some(format!("the seeds could not be read: {}", said(code))),
+        Flow::Ready if vm.rows.is_empty() => Some("No seed in this data directory.".into()),
         Flow::Ready => None,
     };
-    if let Some(l) = note {
-        f.render_widget(Paragraph::new(l).wrap(Wrap { trim: false }), area);
-        return 0..1;
+    if let Some(t) = none {
+        return pinned(f, area, vec![], note, wrapped(vec![], 0, &t, w), 0, 0..0).0;
     }
     // each slot as wide as its widest word in the list (0 when no row has one), two spaces after it
     let mut slots = [0usize; 3];
@@ -127,37 +139,5 @@ pub fn list(f: &mut Frame, area: Rect, vm: &Seeds, look: Look) -> Range<usize> {
             sel_lines = first..doc.len();
         }
     }
-    match vm.note {
-        Some(Note::Abandoned(n)) => {
-            doc.push(Line::from(""));
-            doc.push(Line::from(format!(
-                "A hidden set was locked: its operations are not followed after lock ({n})."
-            )));
-        }
-        Some(Note::Code(code)) => {
-            doc.push(Line::from(""));
-            doc.extend(wrapped(
-                vec![Span::raw("The SDK refused: ")],
-                2,
-                &said(code),
-                usize::from(area.width).saturating_sub(17),
-            ));
-        }
-        Some(Note::Said(text)) => {
-            doc.push(Line::from(""));
-            doc.extend(wrapped(vec![], 0, text, usize::from(area.width)));
-        }
-        None => {}
-    }
-    let h = usize::from(area.height);
-    let mut top = vm.top.min(doc.len().saturating_sub(h));
-    if sel_lines.start < top {
-        top = sel_lines.start;
-    } else if sel_lines.end > top + h {
-        top = sel_lines.end - h;
-    }
-    let end = (top + h).min(doc.len());
-    let shown: Vec<Line> = doc.get(top..end).unwrap_or_default().to_vec();
-    f.render_widget(Paragraph::new(shown), area);
-    top..end
+    pinned(f, area, vec![], note, doc, vm.top, sel_lines).0
 }

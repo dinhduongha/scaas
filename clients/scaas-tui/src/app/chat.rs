@@ -7,7 +7,7 @@
 //! (a paste never sends). The device verification (SAS) and the recovery key (a secret field, never drawn) are the crate's.
 //! The client is closed at the seed's lock, at the lock of every seed (not the idle lock, Q-UP6) and at exit. UNAUDITED.
 
-use super::{App, Cmd, Msg};
+use super::{pages, App, Cmd, Msg};
 use crate::input::secret::Field as Input;
 use crate::input::Action;
 use crate::topics::Exit;
@@ -81,7 +81,9 @@ impl App {
             .as_ref()
             .map_or((0..1, 1), |(d, _)| (d.lines.clone(), d.len));
         let c = self.chat_mut()?;
-        c.note = None;
+        if !pages(a) {
+            c.note = None;
+        }
         let page = at.len().max(1) as isize;
         let out = match a {
             Action::Up | Action::Down | Action::PageUp | Action::PageDown => {

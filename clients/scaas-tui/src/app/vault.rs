@@ -5,7 +5,7 @@
 //! hidden at the 30 s tick, at any other key of the view, at a screen change and at a lock, its cells overwritten
 //! (`Cmd::Overwrite`, CLI-TUI-0016). No copy of an item's field (CLI-TUI-0014): the copy key takes the vault id only. UNAUDITED.
 
-use super::{App, Cmd, Msg};
+use super::{pages, App, Cmd, Msg};
 use crate::input::secret::{Field as Input, Sec, WORD};
 use crate::input::Action;
 use crate::vault::VaultReq;
@@ -116,7 +116,9 @@ impl App {
             (v.seed.clone(), v.account.clone(), v.chain.clone())
         };
         let v = self.vault_mut()?;
-        v.note = None;
+        if !pages(a) {
+            v.note = None;
+        }
         match a {
             Action::Up => v.step(-1),
             Action::Down => v.step(1),

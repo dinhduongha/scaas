@@ -61,7 +61,7 @@ MUTANTS = [
     ),
     (
         "an open vault's note not drawn",
-        [(S + "ui/vault.rs", "        doc.splice(top..top, n);\n", "")],
+        [(S + "ui/vault.rs", "pinned(f, area, label, note, doc, top, keep)", "pinned(f, area, label, vec![], doc, top, keep)")],
         COPY,
         "Vault(NewLogin)",
     ),

@@ -1089,3 +1089,78 @@ fn a_wrap_cancel_takes_no_trade_terms() {
         .collect();
     assert_eq!(held, ["from"]);
 }
+
+/// The orders answer in the 80 x 24 view, the last of its orders selected.
+fn last_order(orders: &Value) -> T {
+    let mut t = T::new();
+    (t.w, t.h) = (80, 24);
+    t.view();
+    t.app.msg(Msg::DexRead {
+        chain: CHAIN.into(),
+        read: Read::Orders,
+        market: None,
+        maker: Some(UA.into()),
+        r: Ok(orders.to_string()),
+    });
+    for _ in 1..orders["orders"].as_array().unwrap().len() {
+        t.press(KeyCode::Down);
+    }
+    t
+}
+
+/// A selected order longer than the view starts on the frame, and the page keys reach its end.
+#[test]
+fn a_long_order_starts_on_the_frame() {
+    let mut t = last_order(&orders_of(&[("0xa5", "5"), ("0xa6", "6")]));
+    let text = t.text();
+    assert!(text.contains("> order 2"), "{text}");
+    assert!(
+        !text.contains("state: open"),
+        "the control: a tall row\n{text}"
+    );
+    for _ in 0..4 {
+        t.press(KeyCode::PageDown);
+        t.draw();
+    }
+    let text = t.text();
+    assert!(text.contains("state: open"), "{text}");
+}
+
+/// What the last operation came to is on the frame whatever is selected below it, and after a page key.
+#[test]
+fn a_dex_note_is_on_the_frame() {
+    let mut orders = orders_of(&[("0xa5", "5"), ("0xa6", "6")]);
+    orders["orders"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("order_hash");
+    let mut t = last_order(&orders);
+    let View::Dex(d) = &mut t.app.accounts.view else {
+        panic!()
+    };
+    d.note = Some(scaas_tui::ui::text::inert_value("placed: order 0xbeef"));
+    let text = t.text();
+    assert!(text.contains("> order 2"), "the control: {text}");
+    assert!(text.contains("placed: order 0xbeef"), "{text}");
+    t.press(KeyCode::PageDown);
+    let text = t.text();
+    assert!(!text.contains("> order 2"), "the control: {text}");
+    assert!(text.contains("placed: order 0xbeef"), "{text}");
+}
+
+/// A dialog over the view draws its own lines: closed, the view is where it was.
+#[test]
+fn a_dialog_leaves_the_view_on_the_frame() {
+    let mut t = last_order(&orders_of(&[("0xa5", "5")]));
+    t.draw();
+    t.press(KeyCode::PageDown);
+    let before = t.text();
+    assert!(
+        !before.contains("chain: anvil"),
+        "the control: scrolled\n{before}"
+    );
+    t.press(KeyCode::Char('o'));
+    assert_ne!(t.text(), before, "the control: the list is drawn");
+    t.press(KeyCode::Esc);
+    assert_eq!(t.text(), before);
+}

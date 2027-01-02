@@ -7,7 +7,7 @@
 //! is sent on the confirm only within the reviewed quote, else after a second review. A vote key opens its form and builds it
 //! at once (the review still gates it). No read, tick or event emits a write. UNAUDITED.
 
-use super::{App, Cmd, Msg};
+use super::{pages, App, Cmd, Msg};
 use crate::input::secret::Field as Input;
 use crate::input::Action;
 use crate::topics::TopicReq;
@@ -85,7 +85,9 @@ impl App {
     pub(super) fn act_topics(&mut self, a: Action) -> Option<Vec<Cmd>> {
         let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         let t = self.topics_mut()?;
-        t.note = None;
+        if !pages(a) {
+            t.note = None;
+        }
         let reads = match a {
             Action::Up => {
                 t.move_by(-1);

@@ -6,7 +6,7 @@
 //! controls and links are drawn escaped. No secret is ever drawn here: the password and the recovery key live in secret
 //! fields only. UNAUDITED.
 
-use super::layout::{scroll, wrapped};
+use super::layout::{pinned, wrapped};
 use super::messages::said;
 use super::topics::utc;
 use super::Look;
@@ -15,10 +15,9 @@ use crate::vm::chat::{
     Chat, Client, Held, Pane, Preview, Room, Row, Sas, StoreAdded, StoresReview, Tree, Waiting,
     Warn, ASKS_SPEND, HEAD, NOT_SIGNED_IN,
 };
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use scaas_matrix::{ItemKind, Step, TimelineItem, Trust};
 use std::ops::Range;
@@ -479,7 +478,8 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, u
     let w = usize::from(area.width).saturating_sub(2);
     let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
     // the head stays above the text that scrolls: what the last key did, and that a timeline is not whole
-    let mut head: Doc = vec![Line::styled(HEAD, bold)];
+    let head: Doc = vec![Line::styled(HEAD, bold)];
+    let mut note: Doc = vec![];
     let mut doc: Doc = vec![];
     let mut keep = 0..0;
     let (room_note, pane_note) = (
@@ -487,20 +487,19 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, u
         c.pane.as_ref().and_then(|p| p.note),
     );
     for n in [c.note, room_note, pane_note].into_iter().flatten() {
-        put(&mut head, "  ".into(), &said(n), look, w);
+        put(&mut note, "  ".into(), &said(n), look, w);
     }
     if let Some(p) = &c.pane {
         for u in p.unread.iter().take(UNREAD_MAX) {
-            say(&mut head, &format!("  NOT ALL MESSAGES: {u}"), w);
+            say(&mut note, &format!("  NOT ALL MESSAGES: {u}"), w);
         }
         if let Some(n) = p.unread.len().checked_sub(UNREAD_MAX + 1) {
-            head.push(Line::from(format!(
+            note.push(Line::from(format!(
                 "  NOT ALL MESSAGES: {} more stores",
                 n + 1
             )));
         }
     }
-    head.truncate(usize::from(area.height) / 2);
     match &c.client {
         Client::Opening => doc.push(Line::from("  Matrix: opening the stored session...")),
         Client::SignedOut(code) => {
@@ -600,21 +599,10 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, u
             }
         }
     }
-    let [above, area] =
-        Layout::vertical([Constraint::Length(head.len() as u16), Constraint::Fill(1)]).areas(area);
-    f.render_widget(Paragraph::new(head), above);
-    let len = doc.len();
     let (top, keep) = match (c.scrolls(), c.at_end()) {
         (true, true) => (usize::MAX, 0..0),
         (true, false) => (c.top, 0..0),
         (false, _) => (c.top, keep),
     };
-    let shown = scroll(len, usize::from(area.height), top, keep);
-    let lines: Vec<Line> = doc
-        .into_iter()
-        .skip(shown.start)
-        .take(shown.len())
-        .collect();
-    f.render_widget(Paragraph::new(lines), area);
-    (shown, len)
+    pinned(f, area, head, note, doc, top, keep)
 }

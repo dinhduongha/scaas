@@ -280,6 +280,12 @@ no screen for the parts below. Per spec §16 Q-T3 (b) this list is handed to sca
 and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract takes or declines them. Names are the TUI's
 (provisional); each action is the SDK call it runs, by the CLI's name.
 
+What a view's last action came to (its `note`) stays above the text that scrolls, whatever row is selected (controller call
+2027-01-02, the owner may override; BUILT, UNAUDITED: `a_long_note_leaves_the_text_its_half` and the tests `..._note_is_on_the_frame`).
+The view's label and the note take half the view at most; a longer note is cut, says so, and opens the scrolled text in
+full. A page key does not clear a note. A selected row longer than the view shows its start, and the view stays where it was
+under a dialog.
+
 - **Signing safety** (`vm/review.rs`; CLI-TUI-0002, CLI-TUI-0008, CLI-TUI-0009). Model `Review`: the prepared value as shown (`Shown`: id,
   chain, entry, every `ReviewField` with its source, signer, expiry, an opaque flag), the path, the quote, a `serial` moved by each
   new quote or path, the seen set (document lines drawn in completed frames, keyed to the serial and the width), `since` (first

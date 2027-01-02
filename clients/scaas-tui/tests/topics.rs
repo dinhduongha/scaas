@@ -1791,6 +1791,13 @@ async fn topic_writes_confirmed_() {
     post_hello(&mut d).await;
     d.confirm().await;
     assert_eq!(d.view().note, Some(scaas_tui::vm::topics::NOT_QUEUED));
+    d.frame(80, 24);
+    d.key(KeyCode::PageDown).await;
+    assert_eq!(
+        d.view().note,
+        Some(scaas_tui::vm::topics::NOT_QUEUED),
+        "a page key moves the text only"
+    );
     d.st().not_queued = false;
     // the payer's path, chosen by `p`: built again, its quote asked, the path drawn; within the review: sent on the confirm
     post_hello(&mut d).await;
@@ -2163,4 +2170,17 @@ fn page_down_moves_the_view() {
         Some(tids[0].as_str()),
         "the selection kept"
     );
+}
+
+/// What became of a write is on the frame whatever is selected below it, under the view's label.
+#[test]
+fn a_topics_note_is_on_the_frame() {
+    let tids: Vec<String> = (1..=20).map(|n| id(0x70, n)).collect();
+    let mut t = listed(&tids);
+    t.note = Some(scaas_tui::vm::topics::NOT_QUEUED);
+    t.move_by(100);
+    let s = draw_view(&mut t, 80, 20);
+    assert!(s.contains("name 19"), "the control: the selection\n{s}");
+    assert!(s.contains("relayed: no gateway queued"), "{s}");
+    assert!(s.contains(scaas_tui::vm::topics::PUBLIC), "{s}");
 }

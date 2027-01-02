@@ -1802,3 +1802,21 @@ fn a_close_ends_the_open_that_runs() {
         assert!(!m.is_open(), "open after the lock");
     });
 }
+
+/// A page key moves the text only: what the last action came to stays; a move of the selection takes it away.
+#[test]
+fn a_page_key_keeps_a_chat_note() {
+    let mut a = A::new();
+    a.rooms(vec![], vec![room("!r:hs.example", "garden", false)]);
+    a.key(KeyCode::Enter);
+    let View::Chat(c) = &mut a.app.accounts.view else {
+        panic!()
+    };
+    c.note = Some("MemberRemoved");
+    assert!(c.scrolls(), "the control: a page key acts here");
+    a.key(KeyCode::PageDown);
+    a.key(KeyCode::PageUp);
+    assert_eq!(a.chat().note, Some("MemberRemoved"));
+    a.key(KeyCode::Down);
+    assert_eq!(a.chat().note, None, "the control");
+}

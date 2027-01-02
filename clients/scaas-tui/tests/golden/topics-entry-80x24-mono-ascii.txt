@@ -1,6 +1,6 @@
 scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 + Accounts --------------------------------------------------------------------+
-|                                                                              |
+|Public topics (pqchat-core): public, untrusted text (UNAUDITED)               |
 |Entry                                                                         |
 |  id      0xe000000000000000000000000000000000000000000000000000000000000001  |
 |  topic   0x7000000000000000000000000000000000000000000000000000000000000001  |

@@ -639,3 +639,51 @@ fn seed_search_filters_inert_text() {
     assert_eq!(e.mode(), scaas_tui::input::Mode::Keys);
     assert!(errs.is_empty(), "{}", errs.join("\n\n"));
 }
+
+fn pinned(h: u16, note: usize, top: usize, keep: std::ops::Range<usize>) -> (String, usize) {
+    use ratatui::text::Line;
+    let lines = |w: &str, n: usize| (0..n).map(|i| Line::from(format!("{w} {i}."))).collect();
+    let mut t = Terminal::new(TestBackend::new(40, h)).unwrap();
+    let mut len = 0;
+    t.draw(|f| {
+        let (head, doc) = (vec![Line::from("LABEL")], lines("row", 30));
+        len =
+            scaas_tui::ui::layout::pinned(f, f.area(), head, lines("note", note), doc, top, keep).1;
+    })
+    .unwrap();
+    let b = t.backend().buffer();
+    let s = (0..h)
+        .map(|y| (0..40).map(|x| b[(x, y)].symbol()).collect::<String>() + "\n")
+        .collect();
+    (s, len)
+}
+
+/// A note stays above the text that scrolls and takes half the view at most; what is cut of a longer one opens the text,
+/// where a page key reaches it, and the selection is on the frame either way.
+#[test]
+fn a_long_note_leaves_the_text_its_half() {
+    let (s, len) = pinned(14, 3, 0, 29..30);
+    assert!(s.starts_with("LABEL") && s.contains("note 2."), "{s}");
+    assert!(s.contains("row 29."), "{s}");
+    assert_eq!(len, 30);
+    let (s, len) = pinned(14, 40, 0, 29..30);
+    assert!(s.starts_with("LABEL") && s.contains("note 0."), "{s}");
+    assert!(s.contains(scaas_tui::ui::layout::CUT), "{s}");
+    assert!(s.contains("row 29."), "the selection\n{s}");
+    assert!(s.contains("row 23."), "half the view is the text's\n{s}");
+    assert_eq!(len, 70);
+    let all: String = (0..10).map(|k| pinned(14, 40, 7 * k, 0..0).0).collect();
+    for i in 0..40 {
+        assert!(all.contains(&format!("note {i}.")), "note {i}");
+    }
+}
+
+/// A selection longer than the view shows its start; with no selection to follow the view goes anywhere.
+#[test]
+fn a_tall_row_starts_on_the_frame() {
+    use scaas_tui::ui::layout::scroll;
+    assert_eq!(scroll(100, 10, 0, 20..60), 20..30);
+    assert_eq!(scroll(100, 10, 55, 20..60), 20..30);
+    assert_eq!(scroll(100, 10, 50, 0..0), 50..60);
+    assert_eq!(scroll(100, 10, 0, 20..25), 15..25, "a short one: its end");
+}

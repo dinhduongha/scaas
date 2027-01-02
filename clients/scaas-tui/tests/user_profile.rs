@@ -1204,3 +1204,21 @@ fn one_frame_of_many_settings() {
         println!("review: {:?}", at.elapsed());
     });
 }
+
+/// What an open came to is on the frame whatever user profile is selected.
+#[test]
+fn a_picker_note_is_on_the_frame() {
+    let mut app = picker(Want::Pick);
+    listed(
+        &mut app,
+        (0..40)
+            .map(|n| info(&format!("p{n}"), &format!("name {n}"), true))
+            .collect(),
+    );
+    app.user_profile.note = Some("PassphraseWrong");
+    let s = text(&mut app);
+    assert!(
+        s.contains("name 0 ") && s.contains("PassphraseWrong"),
+        "{s}"
+    );
+}

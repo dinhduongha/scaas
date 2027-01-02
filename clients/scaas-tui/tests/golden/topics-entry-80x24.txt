@@ -1,6 +1,6 @@
 scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 ┌ Accounts ────────────────────────────────────────────────────────────────────┐
-│                                                                              │
+│Public topics (pqchat-core): public, untrusted text (UNAUDITED)               │
 │Entry                                                                         │
 │  id      0xe000000000000000000000000000000000000000000000000000000000000001  │
 │  topic   0x7000000000000000000000000000000000000000000000000000000000000001  │
@@ -25,6 +25,7 @@ S-Tab/← previous screen  ? help  L lock all  q quit
 -- styles
  0   0..10  Reset Reset BOLD
  0  17..27  Cyan Reset BOLD
+ 2   1..64  Reset Reset BOLD
  3   1..6   Reset Reset BOLD
 16   1..62  Reset Reset BOLD
 21   8..9   Cyan Reset NONE

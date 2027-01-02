@@ -54,7 +54,7 @@ MUTANTS = [
        "            .nth(sel.and_then(|s| s.parse::<usize>().ok()).unwrap_or(0))\n")],
      T + "thread_depth"),
     ("draw the vault list from its first line",
-     [(VAULT_UI, "    show(f, area, doc, v.top, follow(keep))\n", "    show(f, area, doc, 0, 0..0)\n")],
+     [(VAULT_UI, "    show(f, area, look, note, doc, v.top, follow(keep))\n", "    show(f, area, look, note, doc, 0, 0..0)\n")],
      V + "vault_list_scrolls"),
 ]
 
