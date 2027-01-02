@@ -23,6 +23,7 @@ TESTS = " ".join(
         "dex::venue::tests::an_intake_simulates",
         "dex::venue::tests::heavy_orders",
         "dex::venue::tests::a_check_over",
+        "dex::venue::tests::a_revert_of_the_whole",
         "guard::tests::a_dex_lanes",
     ]
 )
@@ -82,7 +83,7 @@ MUTANTS = [
         CMD,
         PREFIX,
     ),
-    ("no-reason", [(V, '(true, _) => Some("MATCH_SPLIT_FOR_GAS")', "(true, _) => None")], CMD, PREFIX),
+    ("no-reason", [(V, '(true, _) => Some("MATCH_SPLIT")', "(true, _) => None")], CMD, PREFIX),
     ("no-remainder-told", [(V, "reason.map(|_| placed.dropped.to_string())", "None")], CMD, PREFIX),
     (
         "a-prefix-under-the-minimum",
@@ -244,6 +245,18 @@ MUTANTS = [
         [(V, "gas.await.map_err(|e| classify_sim(&e))", "gas.await.map_err(|e| classify(&e))")],
         CMD,
         "a_check_over",
+    ),
+    (
+        "any-revert-of-the-call-is-the-takers",
+        [
+            (
+                V,
+                "Err(if named { bad(text) } else { down(text) })",
+                "Err(if true || named { bad(text) } else { down(text) })",
+            )
+        ],
+        CMD,
+        "a_revert_of_the_whole",
     ),
     ("an-unmined-fill-unsaid", [(V, '(_, true) => Some("EARLIER_FILL_NOT_MINED"),', "(_, true) => None,")], CMD, MIN),
     ("heavy-at-rest-off-by-one", [(V, ".filter(|g| *g > room)", ".filter(|g| *g + 1 > room)")], CMD, "heavy_orders"),

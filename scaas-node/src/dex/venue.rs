@@ -118,7 +118,7 @@ pub struct PlaceReply {
     pub status: &'static str,
     pub fills: Vec<Value>,
     pub remaining: String,
-    /// `MATCH_SPLIT_FOR_GAS` (NODE-DEX-0084): the match did not fit one job; `handed_back` neither filled nor rests, send the order again.
+    /// `MATCH_SPLIT` (NODE-DEX-0084): the match did not fit one job or had too many makers; `handed_back` neither filled nor rests, send the order again.
     /// `EARLIER_FILL_NOT_MINED`: what is left is under the order's minimum and closes it only once its earlier fill is mined; then again.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<&'static str>,
@@ -1304,7 +1304,12 @@ impl Venue {
             Ok(_) => Ok(Sim::Failed),
             Err(SimError::Revert(r)) if r.starts_with("UAVerifyGas") => Ok(Sim::Gas),
             Err(SimError::Transport(r)) if crate::chain::halted(&r) => Ok(Sim::Gas),
-            Err(SimError::Revert(r)) => Err(bad(format!("settlement simulation: {r}"))),
+            // the whole call reverted: the taker's own fault only if it names the taker's order (NODE-DEX-0002)
+            Err(SimError::Revert(r)) => {
+                let named = r.contains(&format!("{:x}", s.taker.hash));
+                let text = format!("settlement simulation: {r}");
+                Err(if named { bad(text) } else { down(text) })
+            }
             Err(SimError::Transport(r)) => Err(down(format!("rpc: {r}"))),
         }
     }
@@ -1973,7 +1978,7 @@ impl Venue {
             (false, _, false) => "cancelled",
         };
         let reason = match (placed.cut, placed.waits) {
-            (true, _) => Some("MATCH_SPLIT_FOR_GAS"),
+            (true, _) => Some("MATCH_SPLIT"),
             (_, true) => Some("EARLIER_FILL_NOT_MINED"),
             _ => None,
         };
@@ -3961,6 +3966,8 @@ mod tests {
         check_over: bool,
         /// A settlement that does not fit runs out inside `mtxSettle` (`NothingSettled`); `settleOne` alone then reverts with no data.
         fits_inside: bool,
+        /// The whole `mtxSettle` call of a settlement with at most so many makers reverts with this.
+        whole_reverts: Option<(usize, Vec<u8>)>,
         /// The chain is past Amsterdam.
         amsterdam: bool,
         /// Requests asked, open now, and the most open at once.
@@ -4226,6 +4233,7 @@ mod tests {
                         }
                     } else if sel == ISCaaSDex::mtxSettleCall::SELECTOR {
                         let c = ISCaaSDex::mtxSettleCall::abi_decode(&input).unwrap();
+                        let whole_reverts = w.whole_reverts.clone();
                         let gas = gas_of();
                         assert!(w.weighs || gas == 1 << 24, "the most its job may have");
                         if c.s
@@ -4255,6 +4263,12 @@ mod tests {
                         let fits = fits(w, &c.s[0], gas);
                         let makers = legs(&c.s[0]).iter().skip(1).map(|(_, o)| oh(o)).collect();
                         w.sims.push((makers, fits && !whole && ok[0]));
+                        if let Some((_, e)) =
+                            whole_reverts.filter(|(n, _)| c.s[0].makers.len() <= *n)
+                        {
+                            let Err(e) = revert(e) else { unreachable!() };
+                            return Json(json!({"jsonrpc": "2.0", "id": r["id"], "error": e}));
+                        }
                         if !fits && w.fits_burns {
                             return Json(
                                 json!({"jsonrpc": "2.0", "id": r["id"], "error": {"code": -32000, "message": "out of gas"}}),
@@ -5384,7 +5398,7 @@ mod tests {
             assert_eq!(sims[3].0, first[..2], "the book's order");
             let (all, sold) = (3000u64, 201u64 + 202);
             assert_eq!((r.status, r.fills.len()), ("cancelled", 2));
-            assert_eq!(r.reason, Some("MATCH_SPLIT_FOR_GAS"));
+            assert_eq!(r.reason, Some("MATCH_SPLIT"));
             assert_eq!(r.handed_back, Some((all - sold).to_string()));
             let rows = v.rows().await;
             assert_eq!(rows.len(), 8, "no maker dropped, no taker resting");
@@ -5591,7 +5605,7 @@ mod tests {
         assert!(lengths(&world).is_empty());
         let r = cross(&v, &t, 13_000, at(13_000, all(128))).await.unwrap();
         assert_eq!((r.status, r.fills.len()), ("cancelled", 128));
-        assert_eq!(r.reason, Some("MATCH_SPLIT_FOR_GAS"));
+        assert_eq!(r.reason, Some("MATCH_SPLIT"));
         assert_eq!(r.handed_back, Some((65_000 - all(128)).to_string()));
         assert_eq!((lengths(&world), v.rows().await.len()), (vec![128], 2));
 
@@ -5731,6 +5745,47 @@ mod tests {
             world.lock().unwrap().check_gas = room;
             let r = v.place(QUOTE, &wire, None, Some(&auth)).await.unwrap();
             assert_eq!(r.status, "resting");
+        }
+    }
+
+    /// A revert of the whole `mtxSettle` call is the taker's 400 only when it names the taker's order; any other points at nobody, in a
+    /// prefix too: 503 with its text, the makers as they were.
+    #[tokio::test]
+    async fn a_revert_of_the_whole_call_blames_the_order_it_names() {
+        let t = PrivateKeySigner::random();
+        let until = U256::from(now() + 300);
+        let same = |o: &mut UATradeOrder| o.validUntil = until;
+        let mut bid = order(t.address(), BASE, 900, 300, 1);
+        same(&mut bid);
+        let named = |h: B256| IToken::BelowMinFill { orderHash: h }.abi_encode();
+        // (`ReentrancyGuardReentrantCall()`, the one guard of the call; an empty revert; a maker's hash)
+        let guard = vec![0x3e, 0xe5, 0xae, 0xb5];
+        for most in [usize::MAX, 2] {
+            let w = || {
+                if most == 2 {
+                    fits(&[])
+                } else {
+                    World::default()
+                }
+            };
+            for (e, own, text) in [
+                (Some(guard.clone()), false, "0x3ee5aeb5"),
+                (Some(vec![]), false, ""),
+                (None, false, "BelowMinFill"),
+                (Some(named(oh(&bid))), true, "BelowMinFill"),
+            ] {
+                let (v, world, asks) = ladder(w(), 3).await;
+                let e = e.unwrap_or_else(|| named(oh(&asks[0])));
+                world.lock().unwrap().whole_reverts = Some((most, e));
+                let e = cross(&v, &t, 300, same).await.unwrap_err();
+                let got = e.to_string();
+                assert!(
+                    got.contains("settlement simulation: ") && got.contains(text),
+                    "{got}"
+                );
+                assert_eq!(matches!(e, VenueError::Bad(_)), own, "{most}: {got}");
+                assert_eq!(v.rows().await.len(), 3);
+            }
         }
     }
 

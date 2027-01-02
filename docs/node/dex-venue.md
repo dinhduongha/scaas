@@ -300,7 +300,9 @@ balance or allowance to the puller, signature) and a maker that can no longer se
 both, each SCaaS leg's own `mtxTrade` called as the DEX calls it (outside legs name themselves); no evidence ⇒ a
 prefix of the makers, else `503` ([NODE-DEX-0084](#NODE-DEX-0084)).
 Built (P5). A `SigCheckGasStarved` revert of one settlement is its own failure, never retried with more gas (CTR-DEX-0008); of several, they are [added one by one](#rematch). Only a reason that points at the new order
-answers `400`; one that points at the maker ⇒ the maker is dropped (`invalid`) and matching retries (≤ 3 rounds). Not
+answers `400`, and the three refusals of [NODE-DEX-0084](#NODE-DEX-0084) that need no such reason
+(`MIN_FILL_NOT_REACHED_FOR_GAS`, `TAKER_CHECK_TOO_HEAVY`, `MIN_FILL_OVER_MAKER_LIMIT`); a revert of the whole `mtxSettle` call
+that does not name the new order is the `503` with its text; one that points at the maker ⇒ the maker is dropped (`invalid`) and matching retries (≤ 3 rounds). Not
 built: removing a maker that fails in 2 pairs with 2 different takers; the settlement round (`sync_once`) leaves out every leg of a re-matched
 settlement that does not simulate (planned: only the side at fault).
 
@@ -317,19 +319,22 @@ and so does a large taker over many small makers.
    dropped and none is marked `invalid`. Evidence against an order is handled as before, first. The search runs on any
    such failure, but a refusal for good (`400`, points 5 and 6) needs gas as the shown cause of the last simulation: the
    call reverted `UAVerifyGas` or ran out of gas, or `settleOne`, asked from the DEX at `pending` with the job's gas,
-   answers with no revert data or `UAVerifyGas`. Otherwise the answer is the `503`: a settlement may fail at `pending`
+   answers with no revert data or `UAVerifyGas`. Only the first endpoint's answer counts: no answer, or a failover
+   endpoint's, shows nothing, and the answer is the `503`. Otherwise the answer is the `503`: a settlement may fail at `pending`
    for a maker that reads healthy at `latest`.
 2. **What settles.** The venue settles a prefix of the makers in the book's order, each with the fill the whole match
    gave it, never a later maker before an earlier one. The prefix taken is always one that was itself simulated
    clean: success is not monotonic in gas, so no length is inferred from another.
 3. **The search, bounded.** The simulations run under the book's lock, so there are at most 5 beyond the whole's, and
    at most 8 in one intake: two rounds that evidence ends ([NODE-DEX-0002](#NODE-DEX-0002)), a whole and its 5 prefixes.
-   The `settleOne` of point 1 is asked once beside them. The lengths tried, in this order, each once: the longest prefix whose checks' caps
-   (CTR-DEX-0026's table, `guard::verify_cap`; for a maker without a row the gas measured at its intake, point 6) and
-   the settlement's own work sum to the regular cap; then half of it, a quarter, an eighth; then one maker. The first
+   The `settleOne` of point 1 is asked once beside them. The lengths tried, in this order,
+   each once: the longest prefix for which the taker's own check, as measured, the makers' checks at their caps
+   (CTR-DEX-0026's table, `guard::verify_cap`; a maker without a row counts as an ordinary taker) and the settlement's own
+   work sum to the regular cap; then half of it, a quarter, an eighth; then one maker. Each length is raised to the fewest
+   makers that reach the taker's minimum (point 5), and none is the whole. The first
    that simulates clean is taken. It is the longest of those tried, not always the longest there is.
 4. **The taker's remainder** is handed back as the existing case of a remainder that would rest crossed: it does
-   not rest, and the reply tells the fill, the remainder and the reason `MATCH_SPLIT_FOR_GAS`, so that a client sends
+   not rest, and the reply tells the fill, the remainder and the reason `MATCH_SPLIT`, so that a client sends
    the same order again. Sent before the first fill is mined, an order whose rest is under its own minimum cannot close
    yet: no error, nothing fills, and the reply says `EARLIER_FILL_NOT_MINED` beside `handed_back`; send it again then. (Simpler for a
    client, not written here: the node keeps the remainder and settles it in its next jobs by itself.)
@@ -349,8 +354,9 @@ and so does a large taker over many small makers.
    figure and the room; it may still take, as an immediate-or-cancel order. No kind is disabled: at a cap of 2^24 every
    single-key kind of the table rests (two of the heaviest and the work are 12,900,000 of 16,777,216), and only an
    `msig` whose own check is above the room does not. A taker heavier than ordinary that does not fit beside the first
-   maker is refused by name, `TAKER_CHECK_TOO_HEAVY`, `400`: the weight is its own (a check that no transaction holds
-   is its own evidence, without point 1's). Orders that rest above the room, stored before this rule or under a higher
+   maker, where one maker reaches its minimum, is refused by name, `TAKER_CHECK_TOO_HEAVY`, `400`: the weight is its
+   own; where its minimum needs more makers the refusal is point 5's. A check that no transaction
+   holds is its own evidence, without point 1's. Orders that rest above the room, stored before this rule or under a higher
    cap, stay; the node warns at start with their count and the cap that admits them. A taker of ordinary weight that
    still does not fit with one maker (a token's own work) gets today's `503` with no order blamed.
 7. **Cancels.** The DEX's `mtxCancelOrders` takes up to 50 cancels of different makers, and one ERC-1271 check
@@ -363,7 +369,7 @@ and so does a large taker over many small makers.
 9. **At most 128 makers** in one intake match (`MAX_MAKERS`): a match that fails reads every maker several times under
    the book's lock, and a refused order costs its sender nothing. 128 makers of the cheapest kind are about 9,700,000 gas
    (74,251 a further maker, [CTR-DEX-0027](../contracts/dex.md#CTR-DEX-0027)). The cut is a split as for gas:
-   `MATCH_SPLIT_FOR_GAS` and `handed_back`. An order whose minimum needs more makers is refused by name,
+   `MATCH_SPLIT` and `handed_back`. An order whose minimum needs more makers is refused by name,
    `MIN_FILL_OVER_MAKER_LIMIT`. The makers' evidence and kinds are read side by side, at most 16 at once, and judged
    in the book's order, whichever read answers first. A failed settlement's hand-back ([re-match](#rematch)) is not cut.
 
@@ -405,7 +411,7 @@ own `Router` merged into the gateway router, so the auth layer wraps it without 
 
 | Route | Does |
 |---|---|
-| `POST /v1/dex/orders` `{chain, sellToken, order, signature}` | place ⇒ `{order_hash, status: resting/partial/filled/cancelled, fills[], remaining}`, a split match also `reason: "MATCH_SPLIT_FOR_GAS"` and `handed_back`, the part neither filled nor resting, or `reason: "EARLIER_FILL_NOT_MINED"` ([NODE-DEX-0084](#NODE-DEX-0084)); `order` is a `TradeOrder`, signed in the sell token's domain (SCaaS) or as a `DexOrder` in the DEX's (outside token), per the DEX's listing |
+| `POST /v1/dex/orders` `{chain, sellToken, order, signature}` | place ⇒ `{order_hash, status: resting/partial/filled/cancelled, fills[], remaining}`, a split match also `reason: "MATCH_SPLIT"` and `handed_back`, the part neither filled nor resting, or `reason: "EARLIER_FILL_NOT_MINED"` ([NODE-DEX-0084](#NODE-DEX-0084)); `order` is a `TradeOrder`, signed in the sell token's domain (SCaaS) or as a `DexOrder` in the DEX's (outside token), per the DEX's listing |
 | `POST /v1/dex/cancel` `{chain, orderHash, signature}` | `CancelOrder` (where the order lives) ⇒ removed from the book **at once**; on chain at the next poll: `mtxCancelOrder` on the sell token, or the DEX's `mtxCancelOrders` |
 | `POST /v1/dex/cancel-all` `{chain, sellToken, from, batch, minNonce, signature}` | `InvalidateNonces` in the sell token's domain (its SCaaS orders) or the DEX's (outside tokens) ⇒ the lane's orders with `nonce < minNonce` removed + `mtxInvalidateNonces` job; already in force on chain ⇒ no job |
 | `GET /v1/dex/markets?chain` | markets + fees |

@@ -4,7 +4,7 @@
 **Rule.** (Summary; normative [dex-venue.md](../node/dex-venue.md#NODE-DEX-0084).) When a whole intake match fails for gas
 with no evidence against an order, the venue settles a prefix of the makers in the book's order that was itself simulated
 clean, within 5 further simulations and 8 in one intake; the taker's remainder is handed back with the reason
-`MATCH_SPLIT_FOR_GAS`; minimum fills, the closing rule and the fees hold for the prefix. An order is refused for good only
+`MATCH_SPLIT`; minimum fills, the closing rule and the fees hold for the prefix. An order is refused for good for gas only
 when gas is shown to be the cause and the fewest makers at its minimum were simulated. One intake match takes at most 128
 makers, the cut being a split. An order rests only if its own check leaves room under the
 regular cap for an ordinary taker (the largest single-key cap of CTR-DEX-0026's table of which two fit). Cancels of makers with foreign
