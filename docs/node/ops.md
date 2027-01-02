@@ -881,6 +881,11 @@ Below it the node refuses the job before it sends anything: `LIQUIDITY_TOO_LARGE
   token within its share; the service has no metrics door: each hour it writes to its log the bytes used per token and for unlanded items
   against their shares, with a warning from 80 % of a share, and
   an operator alerts on that line before a share is full, since a full share means verdicts with `kept: false`, never a stopped token.
+  **What a lost kept proof costs** ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082)): where the landing carried the hash alone the chain has no copy,
+  so with the proof go the second auditor's reader of that payment (an own-key token without the opening), the auditor's reading of
+  that pool link, and, for an `msig` account whose own part has a wrong tag, that key version, which can never spend again. The file `record_store` is the only copy the service has: back it up as often as the loss of the landings
+  since the last copy is acceptable, and keep the copies for the stated keep time. The other source is the holder's own copy, which
+  the client keeps and can hand over again after the landing (`POST /v1/pqz-kept-proof`); nothing else restores a lost proof.
 
 ```toml
 [pqz_verifier]
