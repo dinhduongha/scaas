@@ -822,8 +822,10 @@ under the token's `secondAuditorPsid()`, for the taxed payment too, never under 
 - **What ends a job** ([SAU-0004](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0004); `submit::tests::second_auditor_verdicts`).
   `dead` by the contract's error name: what the same signed bytes never pass, a signed key version below C's current
   one (`SECOND_AUDITOR_KEY_MOVED`) among them. The node does not look for a shared key itself: the contract's refusal is the answer, by
-  name. Back in the queue while the payment is valid: C without a key or a key two parties share
-  (`SECOND_AUDITOR_REFUSED`), and a signed version above the current one (`SECOND_AUDITOR_KEY_MOVED`).
+  name. Back in the queue while the payment is valid: C without a key or C's own key when a party
+  has the same one (`SECOND_AUDITOR_REFUSED`), and a signed version above the current one (`SECOND_AUDITOR_KEY_MOVED`). `KeyReused` is that
+  refusal only when it names C's UA: the one the job names or, for a pool's second step, the one its step A recorded
+  (`poolStepASecondAuditor`; unread, the job is back in the queue). Of any other party it is `PQZ_KEY_REUSED`, as on a payment without C.
 - **The cap with both auditors** ([SAU-0022](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0022-cap)). A PQZ transfer with the copies of
   both auditors and more payees than its token's `secondAuditorBothMaxPayees()` is `dead`, `SecondAuditorPayeesOverCap`, before any
   simulation, naming the token's figure: the cap is fixed in the deployed release, so the same signed bytes can never land. The node has

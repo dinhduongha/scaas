@@ -4,7 +4,7 @@
 _C = f"{SVC}/src/checks.rs"
 _L = f"{SVC}/src/lib.rs"
 _ADMIT = "        self.admit(r)?;\n        let run = Run {"
-_MAX = "let max = stmt::MAX_PROOF_PQZL.max(stmt::MAX_PROOF_PQZH);\n        "
+_MAX = "let max = max_proof();\n        "
 _LATE = """    async fn admit_after(&self, r: &Request) -> Result<(), Refusal> {
         on_nodes(&*self.chain, true, |at| async move { self.token(at, r.token).await.map(|_| ()) }).await?;
         self.admit(r)

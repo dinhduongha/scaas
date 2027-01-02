@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! What the tests of the lean routes share: clientkeys' requests of all 17 entries as the base of every case.
+//! What the tests of the lean routes share: clientkeys' requests of the 17 entries without a second auditor as the base of every case,
+//! and the seven with one made of them.
 #![allow(dead_code)] // each test file takes its part
 
 use scaas_pqz_verifier::lean::{read, Encoding, Request, SIG_MAX_LEAST};
 use serde_json::Value;
+
+mod second;
 
 pub const SIG_MAX: usize = SIG_MAX_LEAST;
 
@@ -20,6 +23,9 @@ pub fn wire_rows() -> Vec<Value> {
 
 /// The request of the row `name`.
 pub fn request(name: &str) -> Value {
+    if let Some(built) = name.strip_suffix("SecondAuditor") {
+        return second::second_request(request(built), name);
+    }
     let mut rows = wire_rows().into_iter();
     let row = rows.find(|r| r["name"] == name).unwrap();
     row["request"].clone()

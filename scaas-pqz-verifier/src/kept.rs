@@ -155,7 +155,7 @@ impl Kept {
     pub fn proof(self: &Arc<Self>, r: &Request) {
         let Some(bound) = self.proofs else { return };
         let (link, item) = match &r.op.plan {
-            Plan::Disclose(_) => return,
+            Plan::Disclose(_) | Plan::DiscloseSecond(_) => return,
             Plan::Pool(Pool::Link((l, link))) => {
                 let item = PqzPoolLinkProofWire {
                     chainId: r.chain_id,

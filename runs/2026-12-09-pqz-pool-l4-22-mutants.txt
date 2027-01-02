@@ -6,3 +6,6 @@ request-sent-after-its-expiry | killed | ../../scripts/capped cargo test --locke
 handed-proof-verified-before-its-bound | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib handed_proof_bounded_then_verified_once
 result-bound-after-the-parse | killed | ../../scripts/capped cargo test --locked --all-features --test pqz_verify result_of_64kib_accepted
 6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 22 mutants at commit fcfe9662e (name | outcome | test)
+auditor-refusal-read-as-a-wrong-request | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_refusal_over_the_auditor_reads_the_chain
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

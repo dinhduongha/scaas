@@ -33,6 +33,9 @@ const SIGNER: &str =
     include_str!("../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/typed-signer.json");
 /// clientkeys' known answers of the pool's structs: a taxed payment's value.
 const TYPED: &str = include_str!("../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/typed.json");
+#[path = "../tests/common/second.rs"]
+mod second;
+
 const VERDICT: &str = "/v1/pqz-verdict";
 const VERIFY: &str = "/v1/pqz-verify";
 const PROBE: &str = "/v1/pqz-verdict/probe";
@@ -121,7 +124,7 @@ fn meaning(route: &str, body: &[u8]) -> Result<Value, Refusal> {
         }
         Plan::Disclose(d) => d.named(),
         Plan::Tax(t, _) => t.named(),
-        Plan::Pool(p) => panic!("{p:?}: no entry of the kept route"),
+        p => panic!("{p:?}: no entry of the kept route"),
     };
     Ok(m)
 }
@@ -655,7 +658,7 @@ fn decode(e: Encoding, b: &[u8]) -> Result<crate::lean::Request, Refusal> {
 }
 
 /// The lean routes' rows (VWF-0012): a request per entry and authentication field, clientkeys' own with its `requestId`, in both
-/// encodings, and the taxed pool payment's ([`tax_row`]); the refusals of step 1; each outcome and the pending answer in both encodings;
+/// encodings, the taxed pool payment's ([`tax_row`]) and the seven with a second auditor; the refusals of step 1; each outcome and the pending answer in both encodings;
 /// a store's rows; every code with its status and the routes that write it as an error body.
 fn lean() -> Value {
     let request = |b: &Value| decode(Encoding::Json, b.to_string().as_bytes());
@@ -694,6 +697,22 @@ fn lean() -> Value {
         };
         requests.push(
             json!({"name": name, "route": VERIFY, "class": class, "requestId": r["requestId"],
+            "abi": hex(&q.abi()), "body": body}),
+        );
+    }
+    // the entries with a second auditor (SAU-0073), each of its twin's row: `requestId` and the ABI form are this service's own
+    // encoding, held to `scaas-ua`'s by its own test
+    for entry in crate::lean::ENTRIES {
+        let Some(built) = entry.strip_suffix("SecondAuditor") else {
+            continue;
+        };
+        let mut all = requests.iter();
+        let of = all.find(|r: &&Value| r["body"]["op"]["entry"] == built);
+        let of = of.unwrap_or_else(|| panic!("{built}: no row")).clone();
+        let body = second::second_request(of["body"].clone(), entry);
+        let q = request(&body).unwrap_or_else(|e| panic!("{entry}: {e:?}"));
+        requests.push(
+            json!({"name": entry, "route": VERIFY, "class": of["class"], "requestId": q.id,
             "abi": hex(&q.abi()), "body": body}),
         );
     }
@@ -777,7 +796,7 @@ fn lean() -> Value {
     let form = &signer["verifyStoreRows"][0]["row"]["signedForm"];
     let store = store_rows(&of["body"], form, id, writer, &outcomes[0].1);
     json!({
-        "note": "VS-0001, VS-0007, VS-0010, VS-0020, VS-0032, VS-0034 (VWF-0012), as the service reads and writes them; the requests are clientkeys', from pqz-pool/n2304-kmax4096/typed-signer.json. UNAUDITED",
+        "note": "VS-0001, VS-0007, VS-0010, VS-0020, VS-0032, VS-0034 (VWF-0012), as the service reads and writes them; the requests are clientkeys', from pqz-pool/n2304-kmax4096/typed-signer.json, those with a second auditor made of them. UNAUDITED",
         "counts": {"requests": requests.len(), "requestRefusals": refusals.len(), "answers": answers.len(), "errorBodies": errors.len(),
             "storeRequests": store["requests"].as_array().unwrap().len(), "storeResults": store["results"].as_array().unwrap().len()},
         "verdict": {"token": verdict.token.named(), "chainId": verdict.chainId.named(), "proofSystemId": verdict.proofSystemId.named(),
@@ -939,10 +958,10 @@ const SECTIONS: [(&str, usize); 4] = [
 
 /// The lean part's sections, as [`SECTIONS`].
 const LEAN_SECTIONS: [(&str, usize); 6] = [
-    ("requests", 19),
+    ("requests", 26),
     ("requestRefusals", 15),
     ("answers", 4),
-    ("errorBodies", 40),
+    ("errorBodies", 42),
     ("storeRequests", 4),
     ("storeResults", 2),
 ];
@@ -977,9 +996,9 @@ fn lean_request_rows_decode_to_their_values() {
     }
     assert_eq!(
         fields,
-        [("poolAuth", 1), ("pqzAuth", 8), ("requestSig", 10)].into()
+        [("poolAuth", 1), ("pqzAuth", 10), ("requestSig", 15)].into()
     );
-    assert_eq!(abis, 19);
+    assert_eq!(abis, 26);
 }
 
 /// The requests the SDK makes, written by its own tests from real operations (`clients/scaas-sdk/tests/common/pqz_made.rs`, `made`), one

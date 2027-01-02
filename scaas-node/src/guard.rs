@@ -23,7 +23,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, RwLock};
 
 use alloy::primitives::{Address, Bytes, B256, U256};
-use alloy::sol_types::{SolCall, SolValue};
+use alloy::sol_types::{SolCall, SolError, SolValue};
 use tracing::warn;
 
 use crate::abi::{
@@ -173,9 +173,11 @@ fn with_second_auditor(w: &Work) -> Option<&'static typed::Row> {
 }
 
 /// SAU-0004: what a refusal about C means for a job. Final only what the same bytes can never pass: a signed version of C's key below
-/// the current one, and every refusal not named here (the default, `dead` by name). C may register a key, and a key that two parties
-/// share may be rotated: those wait while the payment is valid.
-fn second_auditor_refusal(reason: &str) -> Option<Verdict> {
+/// the current one, and every refusal not named here (the default, `dead` by name). C may register a key, and C's key, when a party
+/// has the same one, may be rotated: those wait while the payment is valid. `KeyReused` names the later key of the pair: of
+/// any UA but C's it is what it is on a payment without C.
+async fn second_auditor_refusal(chain: &Chain, w: &Work, reason: &str) -> Option<Verdict> {
+    let r = with_second_auditor(w)?;
     let word = |k| crate::abi::gov_word::<u64>(reason, "SecondAuditorKeyMoved", k);
     if let (Some(signed), Some(current)) = (word("signedVersion"), word("currentVersion")) {
         let named = format!("SECOND_AUDITOR_KEY_MOVED: {reason}");
@@ -185,11 +187,51 @@ fn second_auditor_refusal(reason: &str) -> Option<Verdict> {
             Verdict::Requeue(named)
         });
     }
-    ["SecondAuditorKeyMissing(", "KeyReused("]
-        .iter()
-        .any(|n| reason.starts_with(n))
-        .then(|| Verdict::Requeue(format!("SECOND_AUDITOR_REFUSED: {reason}")))
+    let waits = || Verdict::Requeue(format!("SECOND_AUDITOR_REFUSED: {reason}"));
+    if reason.starts_with("SecondAuditorKeyMissing(") {
+        return Some(waits());
+    }
+    if !reason.starts_with("KeyReused(") {
+        return None;
+    }
+    match second_auditor_ua(chain, w, r).await {
+        Ok(ua) => {
+            let own =
+                crate::abi::decode_revert(&SolError::abi_encode(&IPqzToken::KeyReused { ua }));
+            reason.starts_with(&own).then(waits)
+        }
+        Err(SimError::Revert(e) | SimError::Transport(e)) => Some(Verdict::Requeue(format!(
+            "SECOND_AUDITOR_REFUSED read: {e}; {reason}"
+        ))),
+    }
 }
+
+/// C's UA on the payment `w` of `r`: the one it names, or for a pool's second step, which names none, the one its step A recorded (SAU-0033).
+async fn second_auditor_ua(chain: &Chain, w: &Work, r: &typed::Row) -> Result<B256, SimError> {
+    use crate::mark::IPqzMarks::poolStepASecondAuditorCall as Record;
+    let inner = relayed(&w.data);
+    let named = typed::call_values(r, inner.as_ref().unwrap_or(&w.data))
+        .ok()
+        .and_then(|v| {
+            ["", "second.", "a."]
+                .iter()
+                .find_map(|at| typed::arg_of(r, &v, &format!("{at}secondAuditorUA")))
+        });
+    if let Some(c) = named.and_then(|(_, v)| typed::word_of(&v)) {
+        return Ok(c);
+    }
+    for m in w.marks() {
+        if let crate::mark::Ask::Call(data) = &m.ask {
+            if let Ok(call) = Record::abi_decode(data) {
+                return Ok(chain.call_view(m.at, call).await?[STEP_A_SECOND_AUDITOR]);
+            }
+        }
+    }
+    Err(SimError::Revert("BAD_PAYLOAD: no secondAuditorUA".into()))
+}
+
+/// The word of `poolStepASecondAuditor`'s answer that is C's UA: after the eight of the built record.
+const STEP_A_SECOND_AUDITOR: usize = 8;
 
 /// SAU-0022, SAU-0072: a PQZ transfer with both auditors to more payees than its token takes, refused by the entry's own name before
 /// anything is simulated. The cap is the token's view, never this node's configuration; a token that does not answer it leaves
@@ -753,10 +795,8 @@ pub(crate) async fn revert_verdict(
             return Verdict::Requeue(format!("AUDITOR_REFUSED: {reason}"));
         }
     }
-    if with_second_auditor(w).is_some() {
-        if let Some(v) = second_auditor_refusal(&reason) {
-            return v;
-        }
+    if let Some(v) = second_auditor_refusal(chain, w, &reason).await {
+        return v;
     }
     // round 3zb (CTR-GOV-0029, spec §4; NODE-LANE-0009's class): a burner's or a minter's grant window spent (`GrantExhausted(3)`):
     // the next window lifts it. Every other grant refusal (the job's own subject lacks the power) stays `dead` by name.
@@ -1583,6 +1623,64 @@ pub fn verify_cap(kind: u16) -> Option<u64> {
         // the classical row (CTR-DEX-0026, <= 50,000): bip340, secp256k1 (L6d; the deploy's cap), a native id
         0x0103 | 0x0108 | 0 => 50_000,
         _ => return None,
+    })
+}
+
+/// The single-key kinds of CTR-DEX-0026's table, dearest first; `secp256k1` stands for its classical row.
+pub const SINGLE_KEY_KINDS: [(&str, u16); 7] = [
+    ("mldsa65", 0x0131),
+    ("mldsa44", 0x0130),
+    ("fndsa512", 0x0132),
+    ("slhdsa128s", 0x0133),
+    ("p256", 0x0101),
+    ("ed25519", 0x0102),
+    ("secp256k1", 0x0108),
+];
+
+/// NODE-DEX-0084: a settlement's own work beside its checks, taken as a liquidity plan's ([`LIQUIDITY_BASE_GAS`]).
+pub const SETTLEMENT_BASE_GAS: u64 = LIQUIDITY_BASE_GAS;
+
+/// NODE-DEX-0084, in a job of `cap` regular gas: the check of an ordinary taker, the dearest single-key kind of which two fit one
+/// settlement (at 2^24 the dearest of the table), and the room it leaves a maker's own check.
+pub fn ordinary_taker(cap: u64) -> (u64, u64) {
+    let mut caps = SINGLE_KEY_KINDS.iter().filter_map(|(_, k)| verify_cap(*k));
+    let free = cap.saturating_sub(SETTLEMENT_BASE_GAS);
+    let taker = caps.find(|c| 2 * c <= free);
+    let taker = taker.or(verify_cap(0)).unwrap_or_default();
+    (taker, free.saturating_sub(taker))
+}
+
+/// NODE-DEX-0084 point 6: the least regular gas of a job, above `cap`, whose room holds a maker's check of `gas`; `None`: none up to 2^24.
+pub fn cap_with_room(gas: u64, cap: u64) -> Option<u64> {
+    let takers = SINGLE_KEY_KINDS.iter().filter_map(|(_, k)| verify_cap(*k));
+    takers
+        .map(|taker| SETTLEMENT_BASE_GAS + taker + gas)
+        .filter(|c| (cap + 1..=MAX_TX_GAS).contains(c) && ordinary_taker(*c).1 >= gas)
+        .min()
+}
+
+/// NODE-DEX-0084 point 8: what a DEX lane with jobs of `cap` regular gas cannot match, in one line; `None`: every single-key kind rests.
+pub fn kinds_left_out(cap: u64) -> Option<String> {
+    let (_, room) = ordinary_taker(cap);
+    let names = |over: u64| {
+        let over = SINGLE_KEY_KINDS
+            .iter()
+            .filter(|(_, k)| verify_cap(*k).is_some_and(|c| c > over));
+        over.map(|(n, _)| *n).collect::<Vec<_>>().join(", ")
+    };
+    let (rest, trade) = (
+        names(room),
+        names(cap.saturating_sub(SETTLEMENT_BASE_GAS + 50_000)),
+    );
+    (!rest.is_empty()).then(|| {
+        format!(
+            "a settlement job holds {cap} gas (max_gas_per_tx, the chain's caps): no resting order of {rest}{}",
+            if trade.is_empty() {
+                String::new()
+            } else {
+                format!("; no order at all of {trade}")
+            }
+        )
     })
 }
 
@@ -6628,6 +6726,47 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         );
         assert!(!settled_all(&ok(vec![])));
         assert!(!settled_all(&[1, 2, 3]));
+    }
+
+    /// NODE-DEX-0084 points 6 and 8: at 2^24 every single-key kind rests beside the dearest and nothing is said; at the default cap the
+    /// kinds of at most 1,600,000 trade and the line names exactly the others.
+    #[test]
+    fn a_dex_lanes_cap_says_what_it_leaves_out() {
+        assert_eq!(ordinary_taker(MAX_TX_GAS), (5_950_000, 9_827_216));
+        assert_eq!(kinds_left_out(MAX_TX_GAS), None);
+        assert_eq!(ordinary_taker(3_000_000), (400_000, 1_600_000));
+        let line = kinds_left_out(3_000_000).unwrap();
+        assert!(
+            line.contains("no resting order of mldsa65, mldsa44, fndsa512;"),
+            "{line}"
+        );
+        assert!(
+            line.ends_with("no order at all of mldsa65, mldsa44, fndsa512"),
+            "{line}"
+        );
+        for gas in [1_600_001, 2_500_000, 5_950_000, 9_827_216] {
+            let cap = cap_with_room(gas, 3_000_000).unwrap();
+            assert!(cap > 3_000_000 && ordinary_taker(cap).1 >= gas, "{cap}");
+            let less = (3_000_001..cap).step_by(997).chain([cap - 1]);
+            assert!(less.into_iter().all(|c| ordinary_taker(c).1 < gas), "{cap}");
+        }
+        assert_eq!(cap_with_room(9_827_217, 3_000_000), None);
+        // one gas below what two of a kind need, the next kind is the ordinary one
+        let caps = SINGLE_KEY_KINDS.map(|(_, k)| verify_cap(k).unwrap());
+        for w in caps.windows(2) {
+            let cap = SETTLEMENT_BASE_GAS + 2 * w[0];
+            assert_eq!(ordinary_taker(cap), (w[0], w[0]));
+            assert_eq!(ordinary_taker(cap - 1).0, w[1]);
+        }
+        // below two of the cheapest no kind fits: the room is under every kind's check, and the line names them all
+        let least = SETTLEMENT_BASE_GAS + 100_000;
+        assert_eq!(ordinary_taker(least), (50_000, 50_000));
+        assert!(!kinds_left_out(least).unwrap().contains("secp256k1"));
+        for (cap, room) in [(least - 1, 49_999), (SETTLEMENT_BASE_GAS, 0), (0, 0)] {
+            assert_eq!(ordinary_taker(cap), (50_000, room));
+            let line = kinds_left_out(cap).unwrap();
+            assert_eq!(line.matches("ed25519, secp256k1").count(), 2, "{line}");
+        }
     }
 
     /// Spec 2026-11-10-dex-liquidity.md §11: the liquidity mark, the verify budget (three mldsa65-signed SCaaS inputs do not fit

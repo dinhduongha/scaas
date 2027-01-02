@@ -23,8 +23,8 @@ const LISTED_MAX: usize = 160;
 pub(crate) const DEPTH: usize = 6;
 /// A request row's: an `msig`'s member `msig` stands five containers below the request, which is one below the row (VS-0005).
 pub(crate) const REQUEST_DEPTH: usize = 7;
-/// The disclosure: its request carries the amount, so it goes on no store (VS-0030).
-const DISCLOSURE: &str = "verifyTransferAmount";
+/// The disclosures, of a built entry and of one with a second auditor: their requests carry the amount, so they go on no store (VS-0030).
+const DISCLOSURES: [&str; 2] = ["verifyTransferAmount", "verifyTransferAmountSecondAuditor"];
 
 /// VS-0007's encodings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -709,7 +709,7 @@ pub async fn put(
     row: &[u8],
     encoding: Encoding,
 ) -> Result<(), RpcError> {
-    if entry == DISCLOSURE {
+    if DISCLOSURES.contains(&entry) {
         return Err(RpcError::argument(
             "a disclosure's request goes on no store",
         ));

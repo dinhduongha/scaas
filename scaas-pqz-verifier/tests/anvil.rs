@@ -505,6 +505,19 @@ impl Holder {
         pqz_key: Vec<u8>,
         pop: Vec<u8>,
     ) {
+        self.register_scoped_at(rpc, registry, token, 0, pqz_key, pop)
+            .await;
+    }
+    /// The same of its `version`, the one after the last.
+    async fn register_scoped_at(
+        &self,
+        rpc: &str,
+        registry: Address,
+        token: Address,
+        version: u64,
+        pqz_key: Vec<u8>,
+        pop: Vec<u8>,
+    ) {
         let kh = pqz_key_hash(&pqz_key);
         let (ph, uid) = (
             keccak256(&pop),
@@ -518,7 +531,7 @@ impl Holder {
                 keyClass: 3,
                 chainUid: uid,
                 token,
-                version: 0,
+                version,
                 pqzKeyHash: kh,
                 pqzPopHash: ph,
                 openKemHash: B256::ZERO,
@@ -535,7 +548,7 @@ impl Holder {
             t::setPqzScopedKeyCall {
                 ua: self.ua,
                 scope: token,
-                version: 0,
+                version,
                 pqzKey: pqz_key.into(),
                 pqzPopHash: ph,
                 openKem: t::KemKeyT {
@@ -559,7 +572,7 @@ impl Holder {
             t::storePqzScopedPopCall {
                 ua: self.ua,
                 scope: token,
-                version: 0,
+                version,
                 pqzPop: pop.into(),
             }
             .abi_encode(),

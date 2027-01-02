@@ -773,6 +773,8 @@ fn every_answer_has_its_action() {
         ("RESULT_TOO_LARGE", AskInAbi, AskInAbi),
         ("RPC_NO_MAJORITY", SameAgain, NewRequest),
         ("RPC_UNAVAILABLE", SameAgain, NewRequest),
+        ("SECOND_AUDITOR_KEY_MOVED", ReadChain, ReadChain),
+        ("SECOND_AUDITOR_REFUSED", ReadChain, ReadChain),
         ("STATEMENT_LENGTH", FixRequest, FixRequest),
         ("STATEMENT_MISMATCH", ReadChain, ReadChain),
         ("STATEMENT_PROOF_SYSTEM", FixRequest, NewRequest),
@@ -1099,7 +1101,7 @@ fn a_request_carries_each_value_under_its_own_name() {
         assert_eq!(got, *row, "{entry}");
         entries.insert(entry);
     }
-    assert_eq!(entries.len(), 17);
+    assert_eq!(entries.len(), 24);
     // VS-0007: the binary form the service reads is `ua-rs`'s
     let mut abis = 0;
     for r in service.iter().filter(|r| !r["abi"].is_null()) {
@@ -1107,7 +1109,7 @@ fn a_request_carries_each_value_under_its_own_name() {
         assert_eq!(hex(&abi), r["abi"], "{}", r["name"]);
         abis += 1;
     }
-    assert_eq!(abis, 19, "every row's");
+    assert_eq!(abis, 26, "every row's");
 }
 
 /// PQP-0100, VS-0036: every field of a result is public, so a row with a junk signature is anyone's: it holds nothing, the store is read

@@ -121,6 +121,7 @@ JOBS = {
         "clients/scaas-sdk/tests/data/verdict_requests/",
         "smartcontracts/vectors/pqz/",
         "smartcontracts/evm/src/confidential/IConfidentialToken.sol",
+        "smartcontracts/evm/src/pqz/IPqzSecondAuditor.sol",
         "smartcontracts/evm/src/pqz/IPqzTaxedPayment.sol",
         "smartcontracts/evm/src/pqz/IPqzToken.sol",
         "smartcontracts/evm/src/pqz/pool/",
