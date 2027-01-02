@@ -20,5 +20,5 @@ tui-b3-user-profiles | 39c429d0c | 0 | 1 passed, 0 failed, 0 ignored (1 binaries
 tui-e2e | 39c429d0c | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: step 4 (confidential shield and transfer): no Zether or PQZ token in the pay fixture; Zether is gate tui-b3-zether, PQZ has no test on a chain yet (plan S9, b3_pqz)
 tui-e2e-vault | 39c429d0c | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-b3-relay | d170ded8f | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-tui-b3-topics | d170ded8f | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-tui-b3-dex | d170ded8f | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-dex | 095f62f57 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-topics | 095f62f57 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
