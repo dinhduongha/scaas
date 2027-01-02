@@ -4171,6 +4171,12 @@ fn every_signing_command_asks_first() {
                     a.extend(s(&["--entry", &entry.to_string(), "--index", "0"]));
                     Run::One(a)
                 }
+                "confidential pqz-second-auditor-disclose" => {
+                    let entry = zero::<scaas_sdk::confidential::PqzSecondAuditorReadRequest>();
+                    let mut a = s(&["confidential", "pqz-second-auditor-disclose"]);
+                    a.extend(s(&["--entry", &entry.to_string(), "--index", "0"]));
+                    Run::One(a)
+                }
                 "qr sign-request" => zf(&["qr", "sign-request", "--stdout"],
                     json!({"chain": "local", "signer": {"Holder": {"key": {"Ua": {"seed": seed, "kind": 0x0101, "account": 0, "index": 0}}}},
                         "invoice": zero::<scaas_sdk::tax::invoice::TaxInvoice>()})),
