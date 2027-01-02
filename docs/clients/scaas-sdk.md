@@ -755,6 +755,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   with the word of what was shown (`ConfirmationMissing`): `pqz_transfer_second_auditor_review`, `pqz_tax_fit` (`second`),
   `pqz_pool_withdraw_second_auditor_review`, and the pool's taxed review itself. A taxed payment's reference is its own: C's `pay_id`
   there is `Argument`.
+  - **The word** is of the payment as it is built: the batch and the record mode (`payment.batch`, `payment.recordMode`: inline, or by the
+    hash of its ciphertexts, as the call or the token has it) for a payment from a balance, taxed or not, so the word of the inline review
+    does not build the compact payment; the note spent and the change with its payee for a payout of the pool, which has no record mode.
   - **The refusals**, all before the proof and by the token's own names: `OpUnsupported` first for several payees on a token with the
     sealed opening, and for a number of payees no proof is made for; `SecondAuditorRequired`; `SecondAuditorKeyMissing`, which says
     whose key and which registration is missing; `SecondAuditorAsParty`; `SecondAuditorPayeesOverCap` where the token's own
@@ -767,7 +770,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
     another form stands in. Before a pool's step A both ways out of its record are priced; where none fits, step A is refused
     (`AnonContinuationUnfit`), and where one fits the confirmation says that only that one finishes the payment. The reference is fixed and public from
     step A on, and a step A without one says that none can be added.
-  - **Step B** takes C and the reference from the record on chain, never from the caller, and C's key at the head.
+  - **Step B** takes C and the reference from the record on chain, never from the caller, and C's key at the head. Where this install
+    made that step A, a record that names another C, another reference or none is the node's fault (`EndpointAllFailed`): C's key is not
+    read and nothing is sealed.
   - **Who sends it.** The user's own account, or a gateway for a payment from a balance, whose job carries C's fields in `args.second`
     ([the node's jobs](../node/job-api.md#second-auditor-jobs)). The job of a pool payout carries them in its entry's own structs, and the
     node's open gateway takes no pool entry yet ([NODE-GW-0003](../node/gateway.md#NODE-GW-0003)).
@@ -1579,11 +1584,9 @@ for bytes kept in state](#gas-bytes-kept), BUILT), and every other PqChat entry 
 SDK's half of [the cost of a message](pqchat-core.md#message-cost): each of `args` its quote from the class's rows, or
 `GasUnquoted` (no row, or a chain whose `l1_fee` is `linea`, where a send's fees come from an estimate of the call itself),
 `GasCountUnknown`, `GasAboveTxCap` or `FeeAboveCap` in its place; one read of the chain's block and fees for all of
-them, none where no call has a figure, and no request that names a contract. **A known gap:** two
-other places still give a figure on a chain whose `l1_fee` is `linea`, where this quote answers `GasUnquoted`: the
-local quote of a decrypting operation (`op/quote.rs`) and the payer's check of a hidden pool deposit's step 2
-(`confidential/pqz_pool/hidden.rs`); a figure from either is without the raise a send there pays
-([the rule that mends it](#linea-local-quote), SPECIFIED). `AppCore::seal` wipes the plaintext it is given.
+them, none where no call has a figure, and no request that names a contract. A decrypting operation's local quote and the payer's
+check of a hidden pool deposit's step 2 do give a figure on a chain whose `l1_fee` is `linea`,
+[by the chain's own fee parameters](#linea-local-quote). `AppCore::seal` wipes the plaintext it is given.
 
 <a id="linea-local-quote"></a>**A decrypting operation's quote on a chain whose `l1_fee` is `linea`: priced on the device
 from the chain's own fee parameters, and never silently below what is sent** (controller call 2027-01-01; owner: no, the
@@ -1670,7 +1673,9 @@ the data term, sends nothing, and leaves the ceiling's role to point 4.
 
 *As built.* The refusal is `QuoteRaised`. `Op::submit` has written the row by then and answers its id, as it does where an
 `OFFCHAIN` verdict is missing: the state is `InFlight { SimRefused }`, `Op::refusal` the code and `Op::raised_quote` the new quote,
-which the person confirms by `Op::resend`; nothing else sends the row. `Op::resend` above its quote and
+which the person confirms by `Op::resend`; nothing else sends the row, and that one is signed at the payer's nonce as it then is. A row
+that one account of the user's sent, and whose cost is raised for another, keeps the first one's transaction: it is resent as before, and
+the first account signs no second one. `create_public_wraps` quotes and signs in one call and asks no confirmed maximum. `Op::resend` above its quote and
 `Op::register_bls_multi`, which writes no row, answer the error `QuoteRaised` with the new quote in it. Under point 6 the quote's
 `max_cost` is empty and the review has the line `warning.networkFee`. An input above the compressor's limit is `GasAboveTxCap`.
 
