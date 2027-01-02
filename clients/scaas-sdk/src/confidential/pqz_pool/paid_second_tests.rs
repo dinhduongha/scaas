@@ -132,7 +132,7 @@ pub(in super::super) fn job_has(p: &Prepared, k: &str) {
         }
     }
     let b = crate::op::submit::build(p, &Value::Null, &p.t.extra).unwrap();
-    let op = b.op.expect("the node has the row");
+    let op = b.op.unwrap();
     assert_eq!(op["entry"], p.entry());
     assert!(p.t.extra[k].is_object(), "{k}");
     assert_eq!(op["args"][k], decimal(&p.t.extra[k]), "{k}");
