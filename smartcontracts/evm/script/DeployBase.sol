@@ -2314,12 +2314,14 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     }
 
     /// @notice The pool's rows of the fit check (zether-pool L2 Task 32's measured rows): the token's creation with the
-    ///         property and the largest entry measured (a taxed payment of kinds 10 and 11 on circuit 15, class T2 with a
-    ///         maximum rate, a hidden fee and both envelopes; `ZetherDeploy.t.sol` checks it is the largest pool row of the
-    ///         table).
+    ///         property and the largest entry measured (a taxed payment of kinds 10 and 11 with a second auditor, on circuit
+    ///         15, class T2 with a maximum rate, a hidden fee and both envelopes; every release of these kinds has the entry and
+    ///         the payer names the second auditor, no setting of the token; `ZetherDeploy.t.sol` checks it is the largest pool
+    ///         row of the table).
     function _poolGasFitRows() internal pure returns (string[] memory r) {
         r = new string[](2);
-        (r[0], r[1]) = ("zether_createToken_fresh_pool", "zether_mtxPoolPayWithTax_fresh_c15_t2_bounds_d_env2");
+        (r[0], r[1]) =
+        ("zether_createToken_fresh_pool", "zether_mtxPoolPayWithTaxSecondAuditor_fresh_c15_t2_bounds_d_ref2");
     }
 
     /// @notice `_checkGasRowsFit` of `_poolGasFitRows` over `test/vectors/sdk_gas/ZetherToken.json`, before anything of the

@@ -15,7 +15,7 @@ PoolSecondAuditorGas.t.sol | cf3bf7167+ | 0 | 10 passed
 ZetherSecondTaxGas.t.sol | cf3bf7167+ | 0 | 6 passed
 ZetherTaxGas.t.sol | cf3bf7167+ | 0 | 9 passed, 3 skipped
 SdkGasConfZetherSecond.t.sol | 143bad8d2 | 0 | 28 passed
-# before the last change of sgPinKey and sgReadKey (memory only), not repeated here, CI's:
+# before the last change of sgPinKey and sgReadKey (memory only); repeated on the merged tree, at the end of this file:
 SdkGasConfPqzSecondTax.t.sol | cf3bf7167+ | 0 | 22 passed
 SdkGasPoolPqzTax.t.sol | cf3bf7167+ | 0 | 10 passed
 SdkGasPoolPqzSecondTax.t.sol | cf3bf7167+ | 0 | 10 passed
@@ -59,3 +59,24 @@ bundle, auditor link | 4,349,601; 4,787,370 | 4,458,217; 9,245,587
 compact, auditor copy | 3,836,287; 3,024,810 | 3,944,391; 6,969,201
 # Both fit 2^24 and 60 M. The row all.lineage.link.no-delivery.bundle.first held the compact form's 8,002,028 before.
 # Not measured, no row: bundle with the link, compact with the link, compact without it, each to a pending with its first point or both.
+
+# On 9f03ffdea (#278 and #281 merged), after CI's two reds. Each file on its own.
+# 1. SdkGasConfPqzSecondTax: nine `ua_` rows of the opening forms 20 gas under. They were measured before the opening token of
+#    SdkGasConfPqzTaxBase got an id of its own, and only the base's file was measured again after it. The id is in the token's address and
+#    so in what the UA signs; Secp256k1Verifier's `v != 27 && v != 28` costs 20 gas more for a `v` of 28. One run, both ids, inline proof:
+#    form | v, regular at the id before | v, regular at the id now
+S1F0A0 | 27, 2,059,353 | 28, 2,059,373
+S1F0A1 | 27, 2,143,027 | 27, 2,143,027
+S1F1A0 | 27, 2,700,389 | 28, 2,700,409
+S1F1A1 | 27, 2,823,718 | 28, 2,823,738
+# 2. ZetherDeploy: the deploy's fit check named the taxed pool payment without a second auditor as the largest entry.
+step | commit | rc | counts
+SdkGasConfPqzSecondTax.t.sol, before | 9f03ffdea | 1 | the four forms' tests of the opening token failed
+SdkGasConfPqzSecondTax.t.sol, measured again, then held | 9f03ffdea+ | 0 | 22 passed; SDK reference table byte-identical
+SdkGasPoolPqzTax.t.sol, SdkGasPoolPqzSecondTax.t.sol | 9f03ffdea+ | 0 | 10, 10 passed
+SdkGasConfPqzTax.t.sol, SdkGasConfZether.t.sol | 9f03ffdea+ | 0 | 22, 16 passed
+PoolSecondAuditor.t.sol, ZetherSecondAuditorTaxed.t.sol | 9f03ffdea+ | 0 | 23, 32 passed
+PqzSecondAuditorTax.t.sol | 9f03ffdea+ | 0 | 46 passed
+ZetherDeploy.t.sol, PublicWrapsDeploy.t.sol | 9f03ffdea+ | 0 | 14, 4 passed
+PqzPoolGas.t.sol, its tests over the whole file; PqzPoolRelease.t.sol test_deployChecksTheCreationFit | 9f03ffdea+ | 0 | 3, 1 passed
+deploy.sh evm on a local anvil, release build, DEPLOY_ZETHER=1 | 9f03ffdea+ | 0 | 163 transactions, kinds 10 and 11 have code
