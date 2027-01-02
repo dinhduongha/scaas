@@ -13,8 +13,10 @@ L.RUNS = "clients/scaas-tui/runs"
 L.NOT_CODE = [":!clients/scaas-tui/runs/*-mutants.txt", ":!clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt"]
 
 T = (
-    "cd clients/scaas-tui && PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 "
-    "--features pqchat,dev-chain-profiles,test-hooks --test group b3_topics -- --ignored"
+    "cd scaas-node && ../scripts/capped cargo build --locked --offline -j2 && cd ../clients/scaas-tui && "
+    "SCAAS_NODE_BIN=$(realpath ../../scaas-node/target/debug/scaas-node) PATH=$HOME/.foundry/bin:$PATH "
+    "../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks "
+    "--test group b3_topics -- --ignored"
 )
 
 MUTANTS = [

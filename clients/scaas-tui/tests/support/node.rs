@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! A `scaas-node` beside the world's chain (scaas-tui plan S9, `b3_relay`): the real binary named by [`BIN`], its store, log and
 //! configuration in a directory of its own, its gateway on a loopback port, its one lane a fresh key this fixture funds. The
-//! pull endpoint a submitting node still asks for (R104) is answered here: the tokens given, no job. Killed on drop.
+//! pull endpoint a submitting node still asks for (R104) is answered here: the tokens given, no job; of a venue (`b3_dex`) its one
+//! market too, and the orders it stores. Killed on drop.
 #![allow(
     dead_code,
     clippy::unwrap_used,
@@ -11,7 +12,9 @@
 
 use super::chain::{self, Local};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -28,8 +31,72 @@ pub struct Node {
     pub lane: String,
 }
 
+/// What the pull source keeps for the node, as its e2e tests' own stand-in does (`scaas-node/tests/e2e.rs`).
+#[derive(Default)]
+struct Source {
+    tokens: Vec<String>,
+    /// the `dex_markets` answer
+    venue: Value,
+    /// the venue's stored orders, by hash
+    orders: BTreeMap<String, Value>,
+    /// the blocks the indexer and the venue's watcher have read
+    indexed: u64,
+    watched: u64,
+}
+
+impl Source {
+    fn answer(&mut self, method: &str, body: &Value) -> Value {
+        match method {
+            "node_config" => {
+                json!({"finality_mode": "depth", "finality_depth": 0, "finality_quorum": 1,
+                "indexed_block": self.indexed,
+                "tokens": self.tokens.iter().map(|t| json!({"address": t, "decimals": 6})).collect::<Vec<Value>>(),
+                "journal_max_nonce": null, "relay_poll_sent": true})
+            }
+            "relay_poll" | "relay_claim" => json!([]),
+            "chain_event_ingest" => {
+                self.indexed = body["to_block"].as_u64().unwrap();
+                json!({"indexed_block": self.indexed, "created": 0})
+            }
+            "dex_markets" => self.venue.clone(),
+            "dex_book_load" => {
+                let open = |r: &&Value| matches!(r["state"].as_str(), Some("open" | "partial"));
+                let row = |r: &Value| {
+                    let of = [
+                        "order_hash",
+                        "sell_token",
+                        "order",
+                        "signature",
+                        "auth",
+                        "remaining",
+                        "seq",
+                    ];
+                    let of = of.into_iter().filter(|k| !r[*k].is_null());
+                    of.map(|k| (k.to_string(), r[k].clone()))
+                        .collect::<serde_json::Map<_, _>>()
+                };
+                json!({"rows": self.orders.values().filter(open).map(row).collect::<Vec<_>>()})
+            }
+            "dex_book_commit" => {
+                for o in body["orders"].as_array().unwrap() {
+                    let hash = o["order_hash"].as_str().unwrap().to_string();
+                    self.orders.insert(hash, o.clone());
+                }
+                json!({"ok": true})
+            }
+            "dex_sync" => json!({"failed": []}),
+            "dex_cursor" => json!({"indexed_block": self.watched}),
+            "dex_fill_ingest" => {
+                self.watched = body["to_block"].as_u64().unwrap();
+                json!({"indexed_block": self.watched})
+            }
+            _ => json!({"ok": true}),
+        }
+    }
+}
+
 /// One request of the node to its pull source, answered and closed.
-async fn pull(mut s: TcpStream, tokens: Vec<String>) -> std::io::Result<()> {
+async fn pull(mut s: TcpStream, source: Arc<Mutex<Source>>) -> std::io::Result<()> {
     let mut b = vec![];
     let (head, len) = loop {
         if s.read_buf(&mut b).await? == 0 {
@@ -51,14 +118,9 @@ async fn pull(mut s: TcpStream, tokens: Vec<String>) -> std::io::Result<()> {
         .nth(1)
         .unwrap_or("")
         .to_string();
-    let out = match path.rsplit('/').next() {
-        Some("node_config") => json!({"finality_mode": "depth", "finality_depth": 0, "finality_quorum": 1, "indexed_block": 0,
-            "tokens": tokens.iter().map(|t| json!({"address": t, "decimals": 6})).collect::<Vec<Value>>(),
-            "journal_max_nonce": null, "relay_poll_sent": true}),
-        Some("relay_poll" | "relay_claim") => json!([]),
-        _ => json!({"ok": true}),
-    }
-    .to_string();
+    let body = serde_json::from_slice(&b[head..head + len]).unwrap_or(Value::Null);
+    let method = path.rsplit('/').next().unwrap_or("");
+    let out = source.lock().unwrap().answer(method, &body).to_string();
     let head = format!(
         "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
         out.len()
@@ -71,14 +133,31 @@ async fn pull(mut s: TcpStream, tokens: Vec<String>) -> std::io::Result<()> {
 impl Node {
     /// The node of `c`'s chain relaying for `tokens`, its gateway answering.
     pub async fn start(c: &Local, tokens: &[&str]) -> Node {
+        Node::with(c, tokens, None).await
+    }
+
+    /// [`Node::start`] with a venue on `dex` of one market, its base and quote the two `tokens`; the indexer runs too, for the venue
+    /// learns of a cancel from the chain.
+    pub async fn venue(c: &Local, tokens: [&str; 2], dex: &str) -> Node {
+        Node::with(c, &tokens, Some(dex)).await
+    }
+
+    async fn with(c: &Local, tokens: &[&str], dex: Option<&str>) -> Node {
         let bin = std::env::var(BIN)
             .unwrap_or_else(|_| panic!("{BIN}: the scaas-node binary (the gate builds it)"));
         let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let source = l.local_addr().unwrap();
-        let tokens: Vec<String> = tokens.iter().map(|t| t.to_string()).collect();
+        let kept = Arc::new(Mutex::new(Source {
+            tokens: tokens.iter().map(|t| t.to_string()).collect(),
+            venue: dex.map_or(Value::Null, |d| {
+                json!({"dex": d, "markets": [{"id": 1, "base": tokens[0], "quote": tokens[1], "base_decimals": 6,
+                    "quote_decimals": 6, "maker_fee_ppm": 1000, "taker_fee_ppm": 2000, "min_base_amount": "10"}]})
+            }),
+            ..Source::default()
+        }));
         tokio::spawn(async move {
             while let Ok((s, _)) = l.accept().await {
-                tokio::spawn(pull(s, tokens.clone()));
+                tokio::spawn(pull(s, kept.clone()));
             }
         });
         // the node binds the port itself: a free one, given back just before
@@ -121,7 +200,7 @@ indexer_api_key_env = "B3_PULL_KEY"
 url = "sqlite://{store}"
 [modules]
 submit = true
-indexer = false
+indexer = {indexer}
 gateway = true
 gateway_bind = "{bind}"
 admin_bind = ""
@@ -137,8 +216,10 @@ max_gas_per_tx = {cap}
 max_fee_cap_gwei = 500
 token_factory = "{factory}"
 ua_registries = ["{registry}"]
-params = {{ relay_unsigned_pqchat = true }}
+{dex}params = {{ relay_unsigned_pqchat = true }}
 "#,
+            indexer = dex.is_some(),
+            dex = dex.map_or(String::new(), |d| format!("dex = \"{d}\"\n")),
             store = store.display(),
             uid = c.uid,
             rpc = c.rpc,
@@ -186,9 +267,8 @@ params = {{ relay_unsigned_pqchat = true }}
         n
     }
 
-    /// What the node wrote (no key is in it).
-    /// The status the gateway answers to a `GET` of `path`.
-    pub async fn get(&self, path: &str) -> u16 {
+    /// The gateway's answer to a `GET` of `path`, a 200's.
+    pub async fn get(&self, path: &str) -> Value {
         let at = self.url.trim_start_matches("http://");
         let mut s = TcpStream::connect(at).await.unwrap();
         let ask = format!("GET {path} HTTP/1.1\r\nhost: {at}\r\nconnection: close\r\n\r\n");
@@ -196,9 +276,11 @@ params = {{ relay_unsigned_pqchat = true }}
         let mut b = vec![];
         s.read_to_end(&mut b).await.unwrap();
         let b = String::from_utf8_lossy(&b);
-        b.split(' ').nth(1).unwrap().parse().unwrap()
+        assert_eq!(b.split(' ').nth(1), Some("200"), "{path}: {b}");
+        serde_json::from_str(b.split("\r\n\r\n").nth(1).unwrap()).unwrap()
     }
 
+    /// What the node wrote (no key is in it).
     pub fn log(&self) -> String {
         std::fs::read_to_string(self.dir.path().join("node.log")).unwrap_or_default()
     }
