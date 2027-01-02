@@ -4245,6 +4245,7 @@ dependencies = [
  "coins-bip32 0.17.2",
  "ed25519-dalek",
  "eth-keystore",
+ "futures",
  "hmac 0.13.0",
  "ml-dsa",
  "p256",
