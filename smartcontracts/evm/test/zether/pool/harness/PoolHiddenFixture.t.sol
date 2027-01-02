@@ -150,6 +150,9 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
 
     string constant HFIX = "/../vectors/zether-pool/hidden-fixture.json";
     string constant HIDDENS = "/../vectors/zether-pool/hidden-entries.json";
+    /// Cases 10 and 11, whose gas the SDK's rows hold.
+    string constant HGFIX = "/../vectors/zether-pool/hidden-gas-fixture.json";
+    string constant HGASES = "/../vectors/zether-pool/hidden-gas-entries.json";
 
     /// Row `i` of the fixture: the chain words, the pool constant, the note, the hidden withdraw's fields, the recipient's
     /// key `yRcpt` (row 6: the token's auditor key), the token's auditor key and epoch, `creditCopy`, the forgery.
@@ -323,10 +326,10 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
     }
 }
 
-/// @notice Writes `hidden-fixture.json` with `HIDDEN_FIXTURE=1`, else checks it (the L2 plan's controller call 25). Two
+/// @notice Writes `hidden-fixture.json` and `hidden-gas-fixture.json` with `HIDDEN_FIXTURE=1`, else checks them (the L2 plan's controller call 25). Two
 ///         steps, from `smartcontracts/evm` (each in `scripts/capped`): 1. `HIDDEN_FIXTURE=1 forge test --match-path
 ///         test/zether/pool/harness/PoolHiddenFixture.t.sol`; 2. `zether-pool-vectors hiddens write` (the proofs;
-///         `hidden-entries.json`). UNAUDITED.
+///         `hidden-entries.json`) and `hiddens-gas write` (`hidden-gas-entries.json`). UNAUDITED.
 contract PoolHiddenFixtureTest is PoolHiddenBase {
     function setUp() public {
         _hiddenScenario();
@@ -338,12 +341,26 @@ contract PoolHiddenFixtureTest is PoolHiddenBase {
         for (uint256 i; i < HROWS; ++i) {
             rows = string.concat(rows, i == 0 ? "" : ",\n    ", _hfixtureRow(i));
         }
+        _file(HFIX, "the state of each hidden-amount withdraw row (L2 plan controller call 25)", rows);
+    }
+
+    function test_writeHiddenGasFixture() public {
+        _gasTokens();
+        string memory rows = string.concat(_hfixtureRow(10), ",\n    ", _hfixtureRow(11));
+        _file(HGFIX, "the state of each hidden-amount withdraw whose gas the SDK's rows hold", rows);
+    }
+
+    function _file(string memory f, string memory what, string memory rows) private {
         string memory out = string.concat(
             "{\n  ",
             _kv(
                 "comment",
                 _q(
-                    "Written by test/zether/pool/harness/PoolHiddenFixture.t.sol (HIDDEN_FIXTURE=1), do not edit: the state of each hidden-amount withdraw row (L2 plan controller call 25). Test keys only. UNAUDITED."
+                    string.concat(
+                        "Written by test/zether/pool/harness/PoolHiddenFixture.t.sol (HIDDEN_FIXTURE=1), do not edit: ",
+                        what,
+                        ". Test keys only. UNAUDITED."
+                    )
                 )
             ),
             ",\n  ",
@@ -351,9 +368,9 @@ contract PoolHiddenFixtureTest is PoolHiddenBase {
             "\n}\n"
         );
         if (vm.envOr("HIDDEN_FIXTURE", false)) {
-            vm.writeFile(_path(HFIX), out);
+            vm.writeFile(_path(f), out);
         } else {
-            assertEq(out, vm.readFile(_path(HFIX)), "hidden-fixture.json is current (HIDDEN_FIXTURE=1 rewrites it)");
+            assertEq(out, vm.readFile(_path(f)), string.concat(f, " is current (HIDDEN_FIXTURE=1 rewrites it)"));
         }
     }
 }

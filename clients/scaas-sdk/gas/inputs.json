@@ -2917,9 +2917,13 @@
         "pending_full"
       ],
       "all.lineage.no-link.no-delivery.compact.first": [
-        "compact"
+        "compact",
+        "compact_copy"
       ],
       "all.lineage.link.no-delivery.bundle.first": [
+        "bundle_link"
+      ],
+      "all.lineage.link.no-delivery.compact.first": [
         "link"
       ],
       "derived.creator.link.delivery-memo.bundle.first": [

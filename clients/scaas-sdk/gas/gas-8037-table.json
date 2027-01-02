@@ -75648,11 +75648,29 @@
    "misfit": []
   },
   {
+   "row": "sdk zether_mtxPoolWithdrawHidden_fresh_bundle_link",
+   "regular": 4349601,
+   "state": 4787370,
+   "total": 9136971,
+   "old": 9136971,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
    "row": "sdk zether_mtxPoolWithdrawHidden_fresh_compact",
    "regular": 3750956,
    "state": 3024810,
    "total": 6775766,
    "old": 6775766,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk zether_mtxPoolWithdrawHidden_fresh_compact_copy",
+   "regular": 3836287,
+   "state": 3024810,
+   "total": 6861097,
+   "old": 6861097,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
@@ -89540,28 +89558,28 @@
   },
   {
    "row": "reference pqz.000 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 5826081,
+   "regular": 5652113,
    "state": 22905630,
-   "total": 28731711,
-   "old": 28732000,
+   "total": 28557743,
+   "old": 28558000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference pqz.001 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 5950977,
+   "regular": 5777009,
    "state": 23199390,
-   "total": 29150367,
-   "old": 29151000,
+   "total": 28976399,
+   "old": 28977000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference pqz.010 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 7704538,
+   "regular": 7530570,
    "state": 43822260,
-   "total": 51526798,
-   "old": 51527000,
+   "total": 51352830,
+   "old": 51353000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -89576,10 +89594,10 @@
   },
   {
    "row": "reference pqz.011 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 7725226,
+   "regular": 7551258,
    "state": 44269020,
-   "total": 51994246,
-   "old": 51995000,
+   "total": 51820278,
+   "old": 51821000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -89594,10 +89612,10 @@
   },
   {
    "row": "reference pqz.100 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 2126668,
+   "regular": 1952700,
    "state": 50739390,
-   "total": 52866058,
-   "old": 52867000,
+   "total": 52692090,
+   "old": 52693000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -89614,10 +89632,10 @@
   },
   {
    "row": "reference pqz.101 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 2210341,
+   "regular": 2036373,
    "state": 53554590,
-   "total": 55764931,
-   "old": 55765000,
+   "total": 55590963,
+   "old": 55591000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -89634,10 +89652,10 @@
   },
   {
    "row": "reference pqz.110 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 2767687,
+   "regular": 2593719,
    "state": 74177460,
-   "total": 76945147,
-   "old": 76946000,
+   "total": 76771179,
+   "old": 76772000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "block-60M:total",
@@ -89656,10 +89674,10 @@
   },
   {
    "row": "reference pqz.111 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 2891014,
+   "regular": 2717046,
    "state": 79667100,
-   "total": 82558114,
-   "old": 82559000,
+   "total": 82384146,
+   "old": 82385000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "block-60M:total",
@@ -89679,28 +89697,28 @@
   },
   {
    "row": "reference pqz.000 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 1601584,
+   "regular": 1427616,
    "state": 22905630,
-   "total": 24507214,
-   "old": 24508000,
+   "total": 24333246,
+   "old": 24334000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference pqz.001 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 1658542,
+   "regular": 1484574,
    "state": 23199390,
-   "total": 24857932,
-   "old": 24858000,
+   "total": 24683964,
+   "old": 24684000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference pqz.010 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 2176487,
+   "regular": 2002519,
    "state": 43822260,
-   "total": 45998747,
-   "old": 45999000,
+   "total": 45824779,
+   "old": 45825000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -89715,10 +89733,10 @@
   },
   {
    "row": "reference pqz.011 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 2247218,
+   "regular": 2073250,
    "state": 44269020,
-   "total": 46516238,
-   "old": 46517000,
+   "total": 46342270,
+   "old": 46343000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -89733,28 +89751,28 @@
   },
   {
    "row": "reference pqz.000 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 1353046,
+   "regular": 1179078,
    "state": 22905630,
-   "total": 24258676,
-   "old": 24259000,
+   "total": 24084708,
+   "old": 24085000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference pqz.001 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 1401987,
+   "regular": 1228019,
    "state": 23199390,
-   "total": 24601377,
-   "old": 24602000,
+   "total": 24427409,
+   "old": 24428000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference pqz.010 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 1765135,
+   "regular": 1591167,
    "state": 43822260,
-   "total": 45587395,
-   "old": 45588000,
+   "total": 45413427,
+   "old": 45414000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -89769,10 +89787,10 @@
   },
   {
    "row": "reference pqz.011 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 1820254,
+   "regular": 1646286,
    "state": 44269020,
-   "total": 46089274,
-   "old": 46090000,
+   "total": 45915306,
+   "old": 45916000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -89787,10 +89805,10 @@
   },
   {
    "row": "reference pqz.100 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 1717803,
+   "regular": 1543835,
    "state": 50739390,
-   "total": 52457193,
-   "old": 52458000,
+   "total": 52283225,
+   "old": 52284000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -89807,10 +89825,10 @@
   },
   {
    "row": "reference pqz.101 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 1785225,
+   "regular": 1611257,
    "state": 53554590,
-   "total": 55339815,
-   "old": 55340000,
+   "total": 55165847,
+   "old": 55166000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -89827,10 +89845,10 @@
   },
   {
    "row": "reference pqz.110 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 2167039,
+   "regular": 1993071,
    "state": 74177460,
-   "total": 76344499,
-   "old": 76345000,
+   "total": 76170531,
+   "old": 76171000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "block-60M:total",
@@ -89849,10 +89867,10 @@
   },
   {
    "row": "reference pqz.111 mtxConfidentialPayWithTaxSecondAuditor fresh",
-   "regular": 2259637,
+   "regular": 2085669,
    "state": 79667100,
-   "total": 81926737,
-   "old": 81927000,
+   "total": 81752769,
+   "old": 81753000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": [
     "block-60M:total",
@@ -95770,10 +95788,19 @@
   },
   {
    "row": "reference zether mtxPoolWithdrawHidden fresh",
-   "regular": 3750956,
+   "regular": 3836287,
    "state": 3024810,
-   "total": 6775766,
-   "old": 6776000,
+   "total": 6861097,
+   "old": 6862000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolWithdrawHidden fresh",
+   "regular": 4349601,
+   "state": 4787370,
+   "total": 9136971,
+   "old": 9137000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },

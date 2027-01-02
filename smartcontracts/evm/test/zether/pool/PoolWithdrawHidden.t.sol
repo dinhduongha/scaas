@@ -18,6 +18,83 @@ import {
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
 import {PoolHiddenBase} from "./harness/PoolHiddenFixture.t.sol";
 
+/// The rows of the hidden withdraw's gas (ZAP-0080), for the two tests below. UNAUDITED.
+abstract contract PoolHiddenGasKit is PoolHiddenBase {
+    /// Alice's `pendC` and `pendD` on `t` populated as `c` and `d` say (an unpopulated point reads as an untouched
+    /// account's).
+    function _pendingIs(address t, bool c, bool d) internal view {
+        IZetherToken.AccountState memory a = NormalZetherToken(t).accountState(alice.ua);
+        IZetherToken.AccountState memory o = NormalZetherToken(t).accountState(ZetherTypes.UA.wrap(bytes32(uint256(1))));
+        assertEq(keccak256(a.pendingC) != keccak256(o.pendingC), c, "pendC before the credit");
+        assertEq(keccak256(a.pendingD) != keccak256(o.pendingD), d, "pendD before the credit");
+    }
+
+    function _gasRow(string memory key, uint256 i) internal {
+        HRow memory r = _hrow(i);
+        _send(r);
+        poolGasRow(key, _data(r));
+    }
+
+    function _data(HRow memory r) internal pure returns (bytes memory) {
+        return abi.encodeCall(IZetherPool.mtxPoolWithdrawHidden, (r.w, r.credit, r.sigma, r.delivery, r.link, r.proof));
+    }
+
+    /// `_gasRow` of a `BUNDLE` credit on a token whose auditor was replaced once: its `keyEpoch` has a slot of its own there. The
+    /// rows prove epoch 0, so what the word adds is the difference of the same call with the pool's proof and G1MSM (the credit's
+    /// Σ and PoK) answered by stand-ins, at epoch 1 and at epoch 0.
+    function _gasRowEpoch(string memory key, uint256 i) internal {
+        _gasRowEpoch(key, _hrow(i), 97_920);
+    }
+
+    /// `word`: the state gas of the epoch's word, 0 where a `COMPACT` record's pointer shares it.
+    function _gasRowEpoch(string memory key, HRow memory r, uint256 word) internal {
+        bytes memory cd = _data(r);
+        uint256 s = vm.snapshotState();
+        poolStandIns(sets[SET_OK]);
+        _send(r);
+        (uint256 regular, uint256 state) = poolGasOf(cd);
+        vm.revertToState(s);
+        poolStandIns(sets[SET_OK]);
+        poolAuditorReplaced(r.t);
+        _send(r);
+        (uint256 regular1, uint256 state1) = poolGasOf(cd);
+        assertEq(IZetherPool(r.t).poolCredit(r.w.nullifier).keyEpoch, 1, "the credit at epoch 1");
+        vm.clearMockedCalls();
+        vm.revertToState(s);
+        assertEq(state1 - state, word, "the epoch's slot (EIP-8037)");
+        _send(r);
+        poolGasRowInUse(key, cd, [regular1 - regular, state1 - state]);
+    }
+}
+
+/// The SDK's rows of the two forms `hidden-entries.json` has no proof of, to an account whose pending is untouched: `BUNDLE` with the
+/// auditor link, and `COMPACT` with the auditor copy and without the link (`hidden-gas-entries.json`). UNAUDITED.
+contract PoolWithdrawHiddenGasTest is PoolHiddenGasKit {
+    function setUp() public {
+        _hiddenScenario();
+        _rotatedToken();
+        _gasTokens();
+        hrows = vm.readFile(_path(HGASES));
+    }
+
+    function _row(string memory key, uint256 i, uint256 word) private {
+        HCase memory c = _hcase(10 + i);
+        assertEq(vm.parseJsonString(hrows, _k(i, "name")), c.name, "row order");
+        ZetherPoolTypes.ZetherPoolDelivery memory none;
+        HRow memory r = _hrowAt(i, _tokenOf(c), _linked(c), none);
+        _pendingIs(r.t, false, false);
+        _gasRowEpoch(key, r, word);
+    }
+
+    function test_sdkGas_withdrawHidden_bundleLink() public {
+        _row("zether_mtxPoolWithdrawHidden_fresh_bundle_link", 0, 97_920);
+    }
+
+    function test_sdkGas_withdrawHidden_compactCopy() public {
+        _row("zether_mtxPoolWithdrawHidden_fresh_compact_copy", 1, 0);
+    }
+}
+
 /// @notice zether-pool L2 Task 22 (anonymity contract spec ZAP-0061 to ZAP-0063, ZAP-0013's credit record): the
 ///         hidden-amount withdraw on the rows of `hidden-entries.json` (the pool crate's proofs under keys 8 and 9 of the
 ///         test string, each row's token and statement digest asserted first). Accepted per auditor mode (`FULL` with
@@ -25,7 +102,7 @@ import {PoolHiddenBase} from "./harness/PoolHiddenFixture.t.sol";
 ///         state in both disclosure modes; with the auditor link both columns and both PoKs; ZAP-0062's checks; the
 ///         credit over another value and a credit under a key that is not the recipient's registered one refused by
 ///         the credit's Σ. UNAUDITED.
-contract PoolWithdrawHiddenTest is PoolHiddenBase {
+contract PoolWithdrawHiddenTest is PoolHiddenGasKit {
     uint256 constant R = ZetherPoolTypes.R;
     /// Row 0's whole call (`gasTotalUsed`; `FULL` with the copy, `BUNDLE`, a relayer fee), measured.
     // 4,123,945 -> 4,123,857 (the registry's dispatch with CTR-UA-0078's views, four reads)
@@ -148,7 +225,7 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
     }
 
     /// zether-pool L2 Task 32 (ZAP-0080's hidden-amount withdraw rows): regular and state apart (`poolGasRow`), each
-    /// from setUp's state: `ALL` (row 0, `circuitId` 8), COMPACT (row 1) and the auditor link (row 4, `circuitId` 9). Row 0's
+    /// from setUp's state: `ALL` (row 0, `circuitId` 8), COMPACT (row 1) and, COMPACT too, the auditor link (row 4, `circuitId` 9). Row 0's
     /// credit is `BUNDLE`'s, whose epoch word no pointer shares (`_gasRowEpoch`).
     function test_sdkGas_withdrawHidden() public {
         uint256 s = vm.snapshotState();
@@ -176,48 +253,6 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
         _send(_hrow(3));
         _pendingIs(htok[2], true, true);
         _gasRowEpoch("zether_mtxPoolWithdrawHidden_fresh_pending_full", 2);
-    }
-
-    /// Alice's `pendC` and `pendD` on `t` populated as `c` and `d` say (an unpopulated point reads as an untouched
-    /// account's).
-    function _pendingIs(address t, bool c, bool d) internal view {
-        IZetherToken.AccountState memory a = NormalZetherToken(t).accountState(alice.ua);
-        IZetherToken.AccountState memory o = NormalZetherToken(t).accountState(ZetherTypes.UA.wrap(bytes32(uint256(1))));
-        assertEq(keccak256(a.pendingC) != keccak256(o.pendingC), c, "pendC before the credit");
-        assertEq(keccak256(a.pendingD) != keccak256(o.pendingD), d, "pendD before the credit");
-    }
-
-    function _gasRow(string memory key, uint256 i) internal {
-        HRow memory r = _hrow(i);
-        _send(r);
-        poolGasRow(key, _data(r));
-    }
-
-    function _data(HRow memory r) internal pure returns (bytes memory) {
-        return abi.encodeCall(IZetherPool.mtxPoolWithdrawHidden, (r.w, r.credit, r.sigma, r.delivery, r.link, r.proof));
-    }
-
-    /// `_gasRow` of a `BUNDLE` credit on a token whose auditor was replaced once: its `keyEpoch` has a slot of its own there. The
-    /// rows prove epoch 0, so what the word adds is the difference of the same call with the pool's proof and G1MSM (the credit's
-    /// Σ and PoK) answered by stand-ins, at epoch 1 and at epoch 0.
-    function _gasRowEpoch(string memory key, uint256 i) internal {
-        HRow memory r = _hrow(i);
-        bytes memory cd = _data(r);
-        uint256 s = vm.snapshotState();
-        poolStandIns(sets[SET_OK]);
-        _send(r);
-        (uint256 regular, uint256 state) = poolGasOf(cd);
-        vm.revertToState(s);
-        poolStandIns(sets[SET_OK]);
-        poolAuditorReplaced(r.t);
-        _send(r);
-        (uint256 regular1, uint256 state1) = poolGasOf(cd);
-        assertEq(IZetherPool(r.t).poolCredit(r.w.nullifier).keyEpoch, 1, "the credit at epoch 1");
-        vm.clearMockedCalls();
-        vm.revertToState(s);
-        assertEq(state1 - state, 97_920, "one new slot (EIP-8037)");
-        _send(r);
-        poolGasRowInUse(key, cd, [regular1 - regular, state1 - state]);
     }
 
     /// Row 0's whole call, measured (new pin).
