@@ -69,6 +69,16 @@ impl PqzSecondAuditor {
     }
 }
 
+/// The line of the record mode a payment from a balance is made in (`commit`: by the hash of its ciphertexts), which the caller or the
+/// token chose: the word of the one does not build the other.
+pub(super) fn record_mode(commit: bool) -> ReviewField {
+    let v = match commit {
+        true => "compact: the record is the hash of the payment's ciphertexts, which the contract's state keeps",
+        false => "inline: the record is the payment's ciphertexts themselves",
+    };
+    own("payment.recordMode", v.into())
+}
+
 /// The review of `fields`; of a payment to build, `ConfirmationMissing` unless it is the one confirmed.
 pub(super) fn reviewed(n: &Named, fields: &[ReviewField]) -> Result<PqzSecondReview, SdkError> {
     Ok(PqzSecondReview {
@@ -361,6 +371,7 @@ pub(super) async fn transfer(
         own("payment.chain", r.chain.clone()),
         own("payment.token", hex(&t)),
         own("payment.from", hex(&ua)),
+        own("payment.batch", batch.to_string()),
         own("payment.validUntilBlock", r.valid_until_block.to_string()),
         own("payment.decoyFee", decoy_fee.to_string()),
     ];
@@ -391,7 +402,6 @@ pub(super) async fn transfer(
     }
     fields.extend(second.told(Form::Transfer(m), Some(named.pay_id)));
     fields.extend(opens.shown());
-    let shown = reviewed(&named, &fields)?;
     // the holder's own words, the lane's nonce, the chain's time and its limits: the last requests before the proof
     let words = read(
         sdk,
@@ -404,6 +414,9 @@ pub(super) async fn transfer(
         None,
     )
     .await?;
+    let commit = compact || word_field(&words.slot0, "disclosureMode") == 1;
+    fields.push(record_mode(commit));
+    let shown = reviewed(&named, &fields)?;
     let pqzh = pqz_set().pqzh_id.is_some_and(|i| i == words.psid);
     if pqzh {
         return Err(SdkError::OpUnsupported);
@@ -426,7 +439,6 @@ pub(super) async fn transfer(
         None => (reads, vec![]),
     };
     let mut reads = reads.with_quote(sdk, &r.chain, &r.signer, t).await?;
-    let commit = compact || word_field(&words.slot0, "disclosureMode") == 1;
     let form = TransferForm {
         legs: m,
         audited,

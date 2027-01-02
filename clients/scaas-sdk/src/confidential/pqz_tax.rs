@@ -758,7 +758,8 @@ async fn before_proof(
     let second = match &named {
         Some(n) => {
             let of = (&pay, fee.as_ref(), meta, audited);
-            let shown = second_shown(r, &record, (ua, n.ua), of)?;
+            let mut shown = second_shown(r, &record, (ua, n.ua), of)?;
+            shown.push(pqz_second::record_mode(form.memo));
             Some((n.ua, pqz_second::reviewed(n, &shown)?))
         }
         None => None,
@@ -804,6 +805,7 @@ fn second_shown(
         own("payment.chain", r.chain.clone()),
         own("payment.token", hex(&k.token)),
         own("payment.from", hex(&ua)),
+        own("payment.batch", r.batch.clone()),
         own("payment.payee", hex(&pay.payee)),
         own("payment.net", pay.net.to_string()),
         own("payment.tax", pay.tax.to_string()),

@@ -28,6 +28,7 @@ use scaas_sdk::confidential::{
 use scaas_sdk::op::{KeyRef, Prepared, SubmitPath};
 use scaas_sdk::tax::fit::TaxFitOffer;
 use scaas_sdk::SdkError;
+use serde_json::{json, Value};
 use std::sync::Arc;
 use tax_world::*;
 
@@ -146,21 +147,26 @@ fn line(s: &PqzSecondReview, k: &str) -> Option<String> {
 }
 
 /// The job a gateway is given for `p` (SAU-0072): it names C and carries the copies beside the proof, as the node builds its call from
-/// these fields alone.
-async fn relayed(w: &World, p: Arc<Prepared>) -> serde_json::Value {
+/// these fields alone. What it has of C.
+async fn relayed(w: &World, p: Arc<Prepared>) -> Value {
+    job(w, p, 0).await.1["args"]["second"].clone()
+}
+
+/// `p` sent to its gateway, its job the one after `before` others: its operation here, and the job's.
+async fn job(w: &World, p: Arc<Prepared>, before: usize) -> (String, Value) {
     let (o, entry) = (w.s.op(), p.entry());
     let q = o.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
-    o.submit(p, q).await.unwrap();
+    let id = o.submit(p, q).await.unwrap();
     for _ in 0..1_200 {
-        if let Some(b) = w.nodes[0].lock().unwrap().bodies.first() {
-            let b: serde_json::Value = serde_json::from_str(b).unwrap();
+        if let Some(b) = w.nodes[0].lock().unwrap().bodies.get(before) {
+            let b: Value = serde_json::from_str(b).unwrap();
             let op = &b["op"];
             assert_eq!(op["entry"], entry);
             assert!(op["args"]["proof"].as_str().unwrap().len() > 100);
-            let second = op["args"]["second"].clone();
+            let second = &op["args"]["second"];
             assert_eq!(second["secondAuditorUA"], hx(&ua(C)));
             assert_eq!(second["secondAuditorKeyVersion"], "1");
-            return second;
+            return (id, op.clone());
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
@@ -419,6 +425,136 @@ async fn an_unregistered_receiver_is_refused_before_the_proof() {
     }
 }
 
+/// The line's one generation has the PQZ keys of `uas`, which a transfer draws its decoys from.
+fn listed(w: &World, uas: &[W]) {
+    let sel = |sig: &str| fake_chain::keccak_hex(sig.as_bytes())[..10].to_string();
+    let n = uas.len();
+    let list: String = uas.iter().map(|u| hx(u)[2..].to_owned()).collect();
+    w.all(|c| {
+        for (f, v) in [
+            ("predecessor()", format!("{:064x}", 0)),
+            ("kindEnabled(uint16)", format!("{:064x}", 1)),
+            ("uaCount(uint16)", format!("{n:064x}")),
+            (
+                "uaPage(uint16,uint256,uint256)",
+                format!("{:064x}{n:064x}{list}", 32),
+            ),
+        ] {
+            let mut c = c.lock().unwrap();
+            let (to, f) = (REGISTRY.to_string(), sel(f));
+            c.answers.retain(|a| (&a.0, &a.1) != (&to, &f));
+            c.answers.push((to, f, format!("0x{v}")));
+        }
+    });
+}
+
+/// The UAs of a job's legs, in their order.
+fn legs(job: &Value) -> Vec<String> {
+    let l = job["args"]["args"]["legs"].as_array().unwrap();
+    l.iter()
+        .map(|l| l["ua"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// SAU-0004 with CTR-UA-0029: the second auditor is no decoy of the payment that names it, though the line lists its key. The payment built
+/// again after a refusal has the earlier attempt's legs in their order, the same second auditor and its own word; one that was drawn as a
+/// decoy then is no second auditor of it now.
+#[tokio::test(flavor = "multi_thread")]
+async fn decoys_and_a_rebuild_keep_the_second_auditor_apart() {
+    let w = world_of(4, 3_000_000).await;
+    let of = |decoys, rebuilds: Option<&String>, c: u32| {
+        let mut r = transfer(&w, &[60], &ua(c));
+        (r.decoys, r.rebuilds) = (decoys, rebuilds.cloned());
+        r
+    };
+    // nobody else to draw: it is no candidate, and the draw ends as over an empty list
+    let mut got = vec![];
+    for uas in [&[][..], &[ua(C)][..]] {
+        listed(&w, uas);
+        let r = confirmed(&w, &of(1, None, C)).await;
+        got.push(code(build(&w, &r).await));
+    }
+    assert_eq!(got[1], got[0]);
+    assert_ne!(got[0], "Ok");
+
+    listed(&w, &[ua(C), ua(6), ua(7), ua(8)]);
+    w.all(|c| {
+        let mut c = c.lock().unwrap();
+        c.gw = fake_chain::Gw::Refuse;
+        let why = "execution reverted: AuditorNotListed(bytes32)";
+        c.gw_refusal = (422, json!({"code": "SIMULATION_REVERT", "detail": why}));
+    });
+    let r = confirmed(&w, &of(3, None, C)).await;
+    let (id, first) = job(&w, build(&w, &r).await.unwrap(), 0).await;
+    let mut all = legs(&first);
+    all.sort();
+    let mut want = [0, 6, 7, 8].map(|i| hx(&ua(i)));
+    want.sort();
+    assert_eq!(all, want);
+    let o = w.s.op();
+    for _ in 0..200 {
+        if o.refusal(id.clone()).await.unwrap().is_some() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+
+    let again = of(3, Some(&id), C);
+    assert_eq!(code(build(&w, &again).await), "ConfirmationMissing");
+    let again = confirmed(&w, &again).await;
+    let mut other = again.clone();
+    other.second_auditor.as_mut().unwrap().pay_id = Some(hx(&[7; 32]));
+    assert_eq!(code(review(&w, &other).await), "LaneCommitted", "reference");
+    let drawn = confirmed(&w, &of(3, Some(&id), 6)).await;
+    assert_eq!(code(build(&w, &drawn).await), "PreparedStale", "a decoy");
+    let p = build(&w, &again).await.unwrap();
+    let (_, second) = job(&w, p, 1).await;
+    assert_eq!(legs(&second), legs(&first));
+}
+
+/// SAU-0070: the record mode is a line of the review and a part of its word, whether the call or the token chose it, and so is the batch: the
+/// word of the inline payment does not build the compact one, nor the reverse. Each is made in the mode that was shown.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_word_is_of_one_record_mode_and_batch() {
+    for (by_call, token) in [(false, 0u8), (true, 0), (false, 1)] {
+        let w = world_of(4, 3_000_000).await;
+        w.all(|c| {
+            let mut slot = slot0(c);
+            slot[32 - 20 - 1] = token;
+            put(c, TOKEN, &root(), &slot);
+        });
+        let cf = w.s.confidential();
+        let shown = async |compact| {
+            let r = transfer(&w, &[60], &ua(C));
+            let s = cf.pqz_transfer_second_auditor_review(r, compact);
+            s.await.unwrap()
+        };
+        let made = async |word: &PqzSecondReview, compact: bool, batch: &str| {
+            let mut r = transfer(&w, &[60], &ua(C));
+            r.batch = batch.into();
+            r.second_auditor.as_mut().unwrap().confirm = Some(word.confirm.clone());
+            match compact {
+                true => cf.prepare_pqz_transfer_multi_compact(r).await,
+                false => cf.prepare_pqz_transfer_multi(r).await,
+            }
+        };
+        let (s, hash) = (shown(by_call).await, by_call || token == 1);
+        let mode = line(&s, "payment.recordMode").unwrap();
+        let want = if hash { "compact: " } else { "inline: " };
+        assert!(mode.starts_with(want), "{mode}");
+        assert_eq!(line(&s, "payment.batch").as_deref(), Some("0"));
+        let other = made(&s, by_call, "1").await;
+        assert_eq!(code(other), "ConfirmationMissing", "another batch");
+        if token == 0 {
+            let other = made(&s, !by_call, "0").await;
+            assert_eq!(code(other), "ConfirmationMissing", "compact {by_call}");
+        }
+        let p = made(&s, by_call, "0").await.unwrap();
+        let second = relayed(&w, p).await;
+        assert_eq!(second["recordMode"], if hash { 0 } else { 1 });
+    }
+}
+
 /// SAU-0022: with both auditors the token's own view decides how many payees one payment takes; the second auditor alone has no cap.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_payee_cap_is_the_tokens_view() {
@@ -501,6 +637,9 @@ async fn an_offchain_token_is_refused_by_name() {
     let mut r = transfer(&w, &[60], &ua(C));
     assert_eq!(code(review(&w, &r).await), "TokenKeyExposureNotAccepted");
     r.accept_token_key_exposure = accepted(TOKEN);
+    assert_eq!(code(review(&w, &r).await), "PoolReleaseUnsupported");
+    // one that takes its proofs by their hash as well
+    w.all(hash_token);
     assert_eq!(code(review(&w, &r).await), "PoolReleaseUnsupported");
     r.second_auditor = None;
     assert_ne!(
@@ -624,15 +763,34 @@ async fn a_taxed_payment_is_shown_built_and_sent() {
             ("payment.net", "100".into()),
             ("payment.tax", "10".into()),
             ("auditor", if both { "include" } else { "omit" }.into()),
+            ("payment.batch", "0".into()),
         ] {
             assert_eq!(line(&s, k), Some(v), "{k}");
         }
+        let mode = line(&s, "payment.recordMode").unwrap();
+        assert!(mode.starts_with("inline: "), "{mode}");
         let reads = line(&s, "secondAuditor.reads").unwrap();
         assert!(reads.contains("of the tax and of a hidden fee it has no copy"));
         assert_eq!(line(&s, "secondAuditor.payId"), None, "the payment's own");
         assert!(s.fields.iter().all(|f| f.name != "reference.salt"));
         assert_eq!(code(taxed_build(&w, &r).await), "ConfirmationMissing");
         r.second_auditor.as_mut().unwrap().confirm = Some(s.confirm);
+        // on another batch, and of a token whose every record is a hash: each another payment than the one shown
+        let other = PqzTaxPayment {
+            batch: "1".into(),
+            ..r.clone()
+        };
+        assert_eq!(code(taxed_build(&w, &other).await), "ConfirmationMissing");
+        let set = |v: u8| {
+            w.all(|c| {
+                let mut slot = slot0(c);
+                slot[32 - 20 - 1] = v;
+                put(c, TOKEN, &root(), &slot);
+            })
+        };
+        set(1);
+        assert_eq!(code(taxed_build(&w, &r).await), "ConfirmationMissing");
+        set(0);
         let p = taxed_build(&w, &r).await.unwrap();
         assert_eq!(p.entry(), TAXED);
         assert_eq!(shown(&p, "secondAuditor.ua"), Some(hx(&ua(C))));
