@@ -3064,7 +3064,7 @@ The sentence shown, one for the three: where a landing of a `HASH` token carried
 | the other families | PLANNED: no family but EVM has a PQZ token in `OFFCHAIN` mode in its tree today; where one gets it, the same setting and the same rule | PLANNED |
 | L4 SDK | [PQP-0171](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0171) | SPECIFIED |
 | node | [NODE-JOB](../node/job-api.md#pqz-proof-carry): on a `HASH` token a job names `proof_hash` always and `proof` by choice; no new allow-list row | BUILT |
-| verifier service | VS-0081: the proof held before the verdict is signed, what is kept and for how long stated | SPECIFIED |
+| verifier service | VS-0081: the proof held before the verdict is signed, what is kept and for how long stated | BUILT |
 | L5 console, L6 CLI and bindings, L7 TUI and app | the token's setting shown at creation and on the token's page, the user's switch that turns the carried proof off on a `HASH` token (the SDK's named option, default on) with the saving the quote shows, the sentence of PQP-0171 before a signature, the kept proof exported by its hash. PLANNED: they follow the SDK's calls and add no rule; `docs/clients/app.md` is its own round | PLANNED |
 | deploy, catalogue | the wizard's field with the trust sentence; the catalogue row of a token shows the setting; `LOG` not offered with `HASH` | SPECIFIED |
 | gas rows | a `HASH` row without the bytes and one with them beside every `OFFCHAIN` row, measured with the others (it waits for the owner's word), never a figure in code | PLANNED |

@@ -409,7 +409,7 @@ pub fn authentication(q: &Value) -> (&'static str, B256, B256) {
             let fields = format!(
                 "PqzPoolRagequitAuth(PqzPoolRagequit op,bytes32 proofHash){DIGEST}{RAGEQUIT_OP}"
             );
-            let d = typed(&fields, &[op, keccak256(bytes(&q["proof"]))].concat());
+            let d = typed(q, &fields, &[op, keccak256(bytes(&q["proof"]))].concat());
             ("poolAuth", keccak256("scaas.ua.purpose.pqz-pool.v1"), d)
         }
         _ => {
@@ -424,7 +424,7 @@ pub fn authentication(q: &Value) -> (&'static str, B256, B256) {
                 n("verdictValidUntil"),
                 n("expiresAt"),
             ];
-            let d = typed(REQUEST, &words.concat());
+            let d = typed(q, REQUEST, &words.concat());
             let purpose = "scaas.ua.purpose.pqz-verify-request.v1";
             ("requestSig", keccak256(purpose), d)
         }
@@ -455,13 +455,13 @@ const TAXED: &str = "bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 ta
     uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass";
 const HASHES: &str = "bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck";
 
-/// The EIP-712 digest in the token's domain of the struct `fields` with the encoded members `words`.
-fn typed(fields: &str, words: &[u8]) -> B256 {
+/// The EIP-712 digest in the domain of `q`'s token of the struct `fields` with the encoded members `words`.
+fn typed(q: &Value, fields: &str, words: &[u8]) -> B256 {
     let domain = Eip712Domain::new(
         Some("SCaaS PqzToken".into()),
         Some("1".into()),
         Some(U256::from(CHAIN_ID)),
-        Some(TOKEN),
+        Some(q["token"].as_str().unwrap().parse().unwrap()),
         Some(CHAIN_UID),
     );
     let s = keccak256([&keccak256(fields)[..], words].concat());
@@ -500,7 +500,7 @@ pub fn debit_digest(q: &Value) -> B256 {
         &hashes(q, &st[640..]),
     ]
     .concat();
-    typed(&format!("PqzAuth({PAYMENT},{HASHES})"), &words)
+    typed(q, &format!("PqzAuth({PAYMENT},{HASHES})"), &words)
 }
 
 /// `PqzTaxAuth` with the body from byte `body` (1,024 as the token takes it) and the class `class`.
@@ -514,6 +514,7 @@ pub fn tax_digest(q: &Value, body: usize, class: u8) -> B256 {
         &hashes(q, &st[body..]),
     ];
     typed(
+        q,
         &format!("PqzTaxAuth({PAYMENT},{TAXED},{HASHES})"),
         &words.concat(),
     )
@@ -547,7 +548,7 @@ pub fn second_digest(q: &Value) -> B256 {
         words.extend([word(&a["payId"]), n(&a["recordMode"])]);
         format!("PqzSecondAuditorAuth({PAYMENT},{HASHES},{second},bytes32 payId,uint8 recordMode)")
     };
-    typed(&fields, &words.concat())
+    typed(q, &fields, &words.concat())
 }
 
 /// The op blob of an entry to `owners` (CTR-PQZ-0023, CTR-PQZ-0040): `R ‖ [P(u_f)] ‖ P(v_f) ‖ [openings] ‖ tail`.

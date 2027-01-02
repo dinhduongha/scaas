@@ -11,8 +11,8 @@ TASKS["21"] = [
     _m(
         "item-kept-for-a-refused-request",
         "checks.rs",
-        "if ok {\n            self.kept.proof(r);",
-        "if ok || true {\n            self.kept.proof(r);",
+        "if ok {\n            if outcome.held().is_none() {\n                self.kept.proof(r);",
+        "if ok || true {\n            if outcome.held().is_none() {\n                self.kept.proof(r);",
         "refused_link_another_entry_and_the_switch_off_serve_none",
     ),
 ]

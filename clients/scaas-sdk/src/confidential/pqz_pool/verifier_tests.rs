@@ -789,7 +789,10 @@ fn every_answer_has_its_action() {
         ("VERIFIER_FAULT", FixRequest, NewRequest),
     ];
     let wire = lean()["errorBodies"].as_array().unwrap().clone();
-    let names: Vec<_> = wire.iter().map(|r| r["error"].as_str().unwrap()).collect();
+    // a code of the kept proofs' route alone (VS-0081) answers no request
+    let asked = |r: &&Value| r["routes"] != json!(["/v1/pqz-kept-proof"]);
+    let names = wire.iter().filter(asked);
+    let names: Vec<_> = names.map(|r| r["error"].as_str().unwrap()).collect();
     assert_eq!(names, table.map(|r| r.0), "the wire's codes, none left out");
     for (c, direct, recorded) in table {
         assert_eq!(

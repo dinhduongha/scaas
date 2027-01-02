@@ -37,8 +37,10 @@ TASKS["7"] = [
     _m(
         "key-claim-after-the-signature",
         "        let mut uas = s.keys_held(at, r, &t).await?;\n        uas.push(r.subject);\n"
-        "        let outcome = s.verdict_of(at, r, &t).await?.into();\n",
-        "        let outcome = s.verdict_of(at, r, &t).await?.into();\n"
+        "        let hash = s.carries_hash(at, &t.token).await?;\n"
+        "        let outcome = s.verdict_of(at, r, &t, hash).await?.into();\n",
+        "        let hash = s.carries_hash(at, &t.token).await?;\n"
+        "        let outcome = s.verdict_of(at, r, &t, hash).await?.into();\n"
         "        let mut uas = s.keys_held(at, r, &t).await?;\n        uas.push(r.subject);\n",
         "overlapping_requests_at_adjacent_blocks_at_most_one_verdict",
     ),
@@ -58,13 +60,13 @@ TASKS["7"] = [
     ),
     _m(
         "proof-cache-key-drops-the-op-byte",
-        "let of = (t.psid, op, ",
-        "let of = (t.psid, 0, ",
+        "let of = (psid, op, ",
+        "let of = (psid, 0, ",
         "two_entries_with_two_op_bytes_never_share_a_proof_answer",
     ),
     _m(
         "proof-cache-key-drops-the-psid",
-        "let of = (t.psid, op, ",
+        "let of = (psid, op, ",
         "let of = (B256::ZERO, op, ",
         "two_proof_systems_never_share_a_proof_answer",
     ),

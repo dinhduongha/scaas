@@ -101,7 +101,8 @@ fn entries_not_built_are_named() {
 #[test]
 fn answer_rows_read_to_their_values() {
     let rows = rows("answers");
-    assert_eq!(rows.len(), 3);
+    // the last two say whether the proof is kept (VS-0081), which nothing here reads
+    assert_eq!(rows.len(), 5);
     for r in rows {
         let text: Value = serde_json::from_str(&s(&r["text"])).unwrap();
         assert!(

@@ -116,6 +116,12 @@ impl Chain for Stub {
         }
         Ok(B256::with_last_byte(b as u8))
     }
+    async fn finalized(&self, n: usize) -> Result<u64, ChainError> {
+        self.head(n).await
+    }
+    async fn time(&self, _: usize, _: Block) -> Result<u64, ChainError> {
+        Ok(0)
+    }
     async fn code(&self, _: usize, _: Block, _: Address) -> Result<Bytes, ChainError> {
         Ok(Bytes::new())
     }

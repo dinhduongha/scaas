@@ -45,6 +45,8 @@ async fn main() -> anyhow::Result<()> {
     let pause = std::time::Duration::from_millis(cfg.poll_ms);
     let records = svc.clone();
     tokio::spawn(async move { records.keep(pause).await });
+    let proofs = svc.clone();
+    tokio::spawn(async move { proofs.keep_proofs(pause).await });
     // each store its own loop (VS-0019)
     for i in 0..svc.stores().len() {
         let svc = svc.clone();

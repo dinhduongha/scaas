@@ -3,6 +3,8 @@
 //! bounds, the switches; and that no record, claim or verdict depends on any of it.
 #![recursion_limit = "256"]
 
+#[path = "common/cases.rs"]
+mod cases;
 mod common;
 #[path = "common/lean.rs"]
 mod lean;
@@ -12,120 +14,15 @@ mod pool;
 #[path = "common/world.rs"]
 mod world;
 
+use cases::*;
 use lean::*;
-use pqz_ffi::stmt::{self, Form};
 use pqz_ffi::INVALID;
-use scaas_pqz_verifier::lean::ENTRIES;
 use world::*;
-
-#[cfg(not(feature = "set-n2816-kmax65536"))]
-use pool::POOL as SERVED;
-#[cfg(feature = "set-n2816-kmax65536")]
-use world::CONFIG as SERVED;
-
-const DISCLOSE: &str = "verifyTransferAmount";
-
-/// The configuration with the settings `more`.
-fn with(more: &str) -> String {
-    SERVED.replace("[releases]", &format!("{more}\n[releases]"))
-}
 
 /// The harness's configuration without its two switches: nothing is set of what the signer keeps.
 fn quiet_off(config: &str) -> String {
     assert_eq!(config.matches(QUIET).count(), 1);
     config.replace(QUIET, "")
-}
-
-/// A request of `entry` that gets its verdict where every proof is valid, on its chain.
-fn case(entry: &str) -> (Value, World) {
-    let named = |mut op: Value| {
-        op["entry"] = json!(entry);
-        op
-    };
-    match entry {
-        "mtxConfidentialTransferSingle" | "mtxConfidentialTransferSingleCompact" => {
-            let (st, proof) = vector("TRANSFER", None);
-            let q = asking_op(&named(single(A, 0, B)), &st, &proof);
-            (q, world(&st, &[A, B, AUD]))
-        }
-        "mtxConfidentialTransfer" | "mtxConfidentialTransferCompact" => {
-            let (st, proof) = vector("TRANSFER", None);
-            let q = asking_op(&named(multi(A, &[B], true)), &st, &proof);
-            (q, world(&st, &[A, B, AUD]))
-        }
-        TAX => {
-            let (st, proof) = tax_vector("S0F1A1");
-            let q = asking_op(&tax_op(&st, false), &st, &proof);
-            (q, tax_world(&st, false))
-        }
-        "mtxUnshield" | "mtxUnshieldUnwrap" => {
-            let mut st = blank(Form::Burn.stmt_len(), stmt::PQZL_ID);
-            st[32 * stmt::H_FROM..][..32].copy_from_slice(&A[..]);
-            let mut op = named(unshield(A, 0));
-            if entry == "mtxUnshieldUnwrap" {
-                let o = op.as_object_mut().unwrap();
-                let (amount, to) = (o.remove("amount"), o.remove("recipient"));
-                op["unwrap"] =
-                    json!({"underlying": ROGUE, "recipient": to, "amount": amount, "minOut": "4"});
-            }
-            (asking_op(&op, &st, b"proof"), world(&st, &[A]))
-        }
-        DISCLOSE => {
-            let (st, proof) = vector("DISCLOSE-RECEIVER", None);
-            let at = stmt::DISC_WORDS * 32;
-            let mut w = world(&st, &[]);
-            w.blob = blob(false, true, &[C, D]);
-            w.keys.insert((D, 0), key(&st[at..at + PK], &[7; 8]));
-            (disclosure(&st, &proof, 1, 1, 2, D), w)
-        }
-        TRANSFER_2 => payment_2(&stmt::aud2::AUD2_FORMS[0]),
-        TAX_2 => {
-            let mut forms = stmt::aud2::AUD2_FORMS.iter();
-            payment_2(forms.find(|f| f.op == 19 && !f.split).unwrap())
-        }
-        DISCLOSE_2 => {
-            let (st, proof) = second_vector("DISCLOSE-AUD2-w0");
-            let q = disclosure_2((&st, &proof), (0, 3, 4), 4, SECOND);
-            (q, disclosing_2(&st, SECOND))
-        }
-        #[cfg(not(feature = "set-n2816-kmax65536"))]
-        _ => pool::case(entry),
-        #[cfg(feature = "set-n2816-kmax65536")]
-        _ => unreachable!(),
-    }
-}
-
-/// The entries this set serves.
-fn served() -> impl Iterator<Item = &'static str> {
-    let all = ENTRIES.into_iter();
-    all.filter(|e| SERVED.contains(&format!("\"{e}\"")))
-}
-
-fn has(b: &[u8], part: &[u8]) -> bool {
-    b.windows(part.len()).any(|w| w == part)
-}
-
-fn at(b: &[u8], word: usize) -> usize {
-    U256::from_be_slice(&b[32 * word..][..32]).to()
-}
-
-/// `op` of a request as its ABI form has it, by that form's offsets (VS-0007).
-fn op_of(q: &Value) -> Vec<u8> {
-    let whole = decoded(q).unwrap().abi()[32..].to_vec();
-    whole[at(&whole, 5)..at(&whole, 6)].to_vec()
-}
-
-/// What an entry without a word of state for its proof leaves, written here from VS-0027's words.
-fn item_of(q: &Value) -> Vec<u8> {
-    let (op, proof) = (op_of(q), Bytes::from(bytes(&q["proof"])).abi_encode());
-    let head = [
-        U256::from(CHAIN_ID),
-        U256::from_be_bytes(TOKEN.into_word().0),
-        U256::from(128),
-        U256::from(128 + op.len()),
-    ];
-    let head = head.map(|w| w.to_be_bytes::<32>()).concat();
-    [&head, &op, &proof[32..]].concat()
 }
 
 /// Every entry but the disclosure leaves one item with its arguments and its proof, and nothing of who asked, how and when.
@@ -147,14 +44,15 @@ async fn every_checked_proof_but_a_disclosures_leaves_one_item() {
             panic!("{entry}: {} items", items.len())
         };
         let proof = bytes(&q["proof"]);
-        let link = if entry == "mtxPoolLink" {
+        let link = entry == "mtxPoolLink";
+        if link {
             assert!(has(item, &proof));
-            id[20..52].to_vec()
         } else {
             assert_eq!(*item, item_of(&q), "{entry}");
-            vec![0; 32]
-        };
-        assert_eq!(*id, [&TOKEN[..], &link, &keccak256(&proof)[..]].concat());
+        }
+        let (of, hash) = (record_key(&q), keccak256(&proof));
+        let key = [&TOKEN[..], &of[..], &hash[..], &[link.into()]].concat();
+        assert_eq!(*id, key, "{entry}");
         // what is of the request alone; the party where the call does not spell it
         let r = decoded(&q).unwrap();
         let auth = ["pqzAuth", "poolAuth", "requestSig"].map(|f| q[f]["signature"].clone());
@@ -202,14 +100,6 @@ async fn refused_request_and_the_switch_off_leave_none() {
     assert_eq!(kept(&l.dir, PROOFS).await, []);
 }
 
-/// `q` with the proof `p`, signed again.
-fn proven(q: &Value, p: &[u8]) -> Value {
-    let mut q = q.clone();
-    q["proof"] = json!(hx(p));
-    sign(&mut q);
-    q
-}
-
 /// A full store drops its oldest, in the order kept, until the new one fits; never a record or a claim; what is larger than the whole
 /// bound is not kept and drops nothing; what is kept already writes nothing.
 #[tokio::test]
@@ -227,7 +117,7 @@ async fn full_store_drops_its_oldest_items_alone() {
         l.svc.settled().await;
         let rows = kept(&dir, PROOFS).await;
         assert!(rows.iter().map(|r| r.1.len()).sum::<usize>() <= 3 * one);
-        let ids = rows.iter().map(|r| r.0[52..].to_vec());
+        let ids = rows.iter().map(|r| r.0[52..84].to_vec());
         ids.collect::<Vec<_>>()
     };
     let qs: Vec<Value> = (0..5u8).map(|n| proven(&q, &[n; 32])).collect();
@@ -289,7 +179,7 @@ async fn two_endpoints_never_both_take_the_last_room() {
         assert_eq!(rows.len(), 2, "round {n}");
         for q in &qs {
             let hash = keccak256(bytes(&q["proof"]));
-            assert!(rows.iter().any(|r| r.0[52..] == hash[..]), "round {n}");
+            assert!(rows.iter().any(|r| r.0[52..84] == hash[..]), "round {n}");
         }
     }
 }

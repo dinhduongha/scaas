@@ -149,8 +149,13 @@ holds nothing for later and decrypts nothing.
   `DecoyFeeOutOfRange` at `M = 1`; `SecondAuditorKeyMoved` with the signed version below the current one;
   `SecondAuditorPayeesOverCap` ([SAU-0022](#SAU-0022-cap): the cap is fixed in the deployed release, so a job over it can
   never land and ends `dead`). Not final,
-  the same bytes may land later while valid: `SecondAuditorKeyMissing`, `KeyReused`, and `SecondAuditorKeyMoved`
-  with the signed version above the current one.
+  the same bytes may land later while valid: `SecondAuditorKeyMissing`, `KeyReused` where it names the second
+  auditor's UA, and `SecondAuditorKeyMoved` with the signed version above the current one. `KeyReused` of any other
+  party is final, as on a payment without a second auditor. A pool's second step names no second auditor: there the UA
+  is the one the record of step A holds (`poolStepASecondAuditor`), read at the latest block, and a record that
+  cannot be read leaves the job in the queue (controller call; owner: no, the owner may override). BUILT, UNAUDITED:
+  `scaas-node/src/guard.rs` `second_auditor_refusal`, the verifier service the same
+  ([job-api.md](../../node/job-api.md), "What ends a job").
 
 <a id="SAU-0006"></a>**SAU-0006 — An auditor on the token's list may be C; as C it is only C** (owner 2026-12-27).
 No entry of this spec checks C against the token's auditor list, at the landing or in a pool's step A; on Zether the

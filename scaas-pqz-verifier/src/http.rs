@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The HTTP door (spec §11.2): `POST /v1/pqz-verdict`, `POST /v1/pqz-verdict/probe`; `POST /v1/pqz-verify` and
-//! `GET /v1/pqz-verify/{requestId}` (VS-0020); `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}` (VS-0027).
+//! `GET /v1/pqz-verify/{requestId}` (VS-0020); `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}` (VS-0027);
+//! `GET /v1/pqz-kept-proof/{token}/{recordKey}/{proofHash}`, `POST /v1/pqz-kept-proof?block={number}` and `GET /v1/pqz-keeping` (VS-0081).
 //! Per client address a rate limit; the body read within `BODY_TIMEOUT`,
 //! bounded by length and depth before it is decoded; only then a place in a bounded queue (Fable C-4: a slow body never
 //! holds one); named fields only. A refusal is a named JSON error, never a signature.
@@ -12,13 +13,13 @@ use std::time::{Duration, Instant};
 
 use alloy::primitives::B256;
 use axum::body::{Body, Bytes};
-use axum::extract::{ConnectInfo, Path, State};
+use axum::extract::{ConnectInfo, Path, RawQuery, State};
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use serde_json::Value;
+use serde_json::{json, Value};
 use tokio::sync::{watch, OwnedSemaphorePermit, Semaphore};
 
 use crate::lean::{self, Encoding};
@@ -52,6 +53,12 @@ pub fn router(svc: Arc<Service>, cfg: &Config) -> Router {
         .route("/v1/pqz-verify", post(verify))
         .route("/v1/pqz-verify/{id}", get(fetch))
         .route("/v1/pqz-link-proof/{token}/{link}/{proof}", get(link_proof))
+        .route(
+            "/v1/pqz-kept-proof/{token}/{record}/{proof}",
+            get(kept_proof),
+        )
+        .route("/v1/pqz-kept-proof", post(hand_over))
+        .route("/v1/pqz-keeping", get(keeping))
         .with_state(Arc::new(app))
 }
 
@@ -60,11 +67,13 @@ impl Refusal {
         match self.error {
             "BODY_TOO_LARGE" => StatusCode::PAYLOAD_TOO_LARGE,
             "BODY_TIMEOUT" => StatusCode::REQUEST_TIMEOUT,
-            "RATE_LIMITED" => StatusCode::TOO_MANY_REQUESTS,
+            "RATE_LIMITED" | "HAND_OVER_LIMITED" => StatusCode::TOO_MANY_REQUESTS,
             "BUSY" | "RPC_UNAVAILABLE" | "RPC_NO_MAJORITY" | "VERIFIER_FAULT"
             | "KEY_RECORD_FULL" => StatusCode::SERVICE_UNAVAILABLE,
             "JSON_TOO_DEEP" | "BAD_REQUEST" | "UNKNOWN_ENTRY" => StatusCode::BAD_REQUEST,
-            "UNKNOWN_REQUEST" | "UNKNOWN_LINK_PROOF" => StatusCode::NOT_FOUND,
+            "UNKNOWN_REQUEST" | "UNKNOWN_LINK_PROOF" | "UNKNOWN_KEPT_PROOF" => {
+                StatusCode::NOT_FOUND
+            }
             _ => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
@@ -363,4 +372,64 @@ async fn link_proof(
     let item =
         item.ok_or_else(|| refuse("UNKNOWN_LINK_PROOF", "no item of this link and proof"))?;
     Ok(([(CONTENT_TYPE, Encoding::Abi.content_type())], item).into_response())
+}
+
+/// The kept proof of any landing, by the key of the record of state that names its hash (VS-0081): as [`link_proof`], for every entry.
+async fn kept_proof(
+    State(app): State<Arc<App>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Path((token, record, proof)): Path<(String, String, String)>,
+) -> Result<Response, Refused> {
+    app.rate(peer.ip())?;
+    let (Ok(token), Ok(record), Ok(proof)) = (token.parse(), record.parse(), proof.parse()) else {
+        let what = "the token, the record's key and the proof's hash: 20, 32 and 32 bytes in hex";
+        return Err(refuse("BAD_REQUEST", what).into());
+    };
+    let item = app.svc.kept_proof(&token, &record, &proof).await;
+    let none = || refuse("UNKNOWN_KEPT_PROOF", "no item of this record and proof");
+    let item = item.ok_or_else(none)?;
+    Ok(([(CONTENT_TYPE, Encoding::Abi.content_type())], item).into_response())
+}
+
+/// A landed proof handed over again (VS-0081): the body the request it was sent in, in either encoding, its authentication unchecked.
+async fn hand_over(
+    State(app): State<Arc<App>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    RawQuery(query): RawQuery,
+    h: HeaderMap,
+    b: Body,
+) -> Result<Response, Refused> {
+    app.rate(peer.ip())?;
+    let number = |q: &str| {
+        let n = q.strip_prefix("block=")?;
+        let digits = n.bytes().all(|b| b.is_ascii_digit());
+        n.parse::<u64>().ok().filter(|_| digits)
+    };
+    let block = match query.as_deref() {
+        None | Some("") => None,
+        Some(q) => {
+            let bad = || refuse("BAD_REQUEST", "the query: block, a block's number, alone");
+            Some(number(q).ok_or_else(bad)?)
+        }
+    };
+    let encoding = encoding_of(&h)?;
+    let body = whole(b, lean::body_limit(encoding, app.sig_max)).await?;
+    let request = lean::read(&body, encoding, app.sig_max)?;
+    let _slot = app.slot()?;
+    let held = app.svc.hand_over(&request, block).await?;
+    let json = [(CONTENT_TYPE, Encoding::Json.content_type())];
+    Ok((json, lean::held_json(held)).into_response())
+}
+
+/// What the operator states it keeps of the proofs the chain may not carry (VS-0081): a statement, signed by nobody, that no contract
+/// checks.
+async fn keeping(
+    State(app): State<Arc<App>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+) -> Result<Json<Value>, Refused> {
+    app.rate(peer.ip())?;
+    let (kept, secs) = app.svc.keeping();
+    Ok(Json(
+        json!({"keepProofs": kept, "keepProofsSecs": secs.to_string()}),
+    ))
 }
