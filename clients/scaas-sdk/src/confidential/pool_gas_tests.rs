@@ -358,7 +358,7 @@ fn reference_pool_rows_are_variants_that_run() {
             seen += 1;
         }
     }
-    assert_eq!(seen, 21, "the measured pool rows");
+    assert_eq!(seen, 22, "the measured pool rows");
     let tables = [t];
     let opt_in = [crate::op::gas::REFERENCE.to_string()];
     let e = PoolEntry::DepositPublic { delivery: false };

@@ -567,7 +567,7 @@ class GasTable {
     required this.rows,
   });
 
-  /// Parses and checks a gas table file: at most 1 MiB and 1,024 rows (base and verify together); the format and version
+  /// Parses and checks a gas table file: at most 4 MiB and 4,096 rows (base and verify together); the format and version
   /// 2; `name`, `entry`, `kind` and a base row's optional `variant` (ZAP-0078: a part of its key) 1–64 characters of
   /// `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
   /// with `measured <= gas < measured + 1000` (owner 2026-11-19: rounded up to the next 1,000), a base row's positive (a
