@@ -870,6 +870,16 @@ public class WalletTests : IDisposable
         }
         foreach (var r in Rows(st, "auditorReadRefused"))
             Assert.Equal(S(r, "error"), Code(() => auds[S(r, "key")].Call("auditorRead", r.GetProperty("request").GetRawText())));
+        // SAU-0038: the auditor's read of a payment with a second auditor (the other readers have no door here)
+        var second = Load("smartcontracts/vectors/zether/state_second_auditor.json");
+        var reads = Rows(second, "reads").Where(r => S(r, "cmd") == "auditorRead").ToList();
+        var refused = Rows(second, "refused").Where(r => S(r, "cmd") == "auditorRead").ToList();
+        Assert.Equal((2, 2), (reads.Count, refused.Count));
+        string Read(JsonElement r) => auds[S(r, "key")].Call("auditorRead", r.GetProperty("request").GetRawText());
+        foreach (var r in reads)
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Read(r)), JsonNode.Parse(r.GetProperty("answer").GetRawText())), S(r, "name"));
+        foreach (var r in refused)
+            Assert.Equal(S(r, "error"), Code(() => Read(r)));
     }
 
     /// <summary>T15g (ARCH-POS-0013): <c>balance</c> on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in

@@ -9,7 +9,10 @@
 #                            book with gen_verify_only entries is refused, VERIFY_ONLY_UNAVAILABLE, fndsa-precompile FP-16),
 #                            PQ_TEST_PROFILE? (a test chain profile file, one chain-uids.json row keyed by chainId and
 #                            genesisHash, read only on a test chain the table does not list, FP-9), REGISTRAR?, DEMO_SUPPLY?,
-#                            DEMO_HOLDER?, CHAIN_UID? (the derived word of evm/chain-uids.json, NET-ALL-0022; it must equal
+#                            DEMO_HOLDER?, SECOND_AUDITOR_BOTH_MAX_PAYEES? (with DEPLOY_PQZ:
+#                            the most payees a transfer with both auditors takes on this deploy's PQZ releases, SAU-0022: 1, 2,
+#                            4 (default) or 8, else refused before anything is sent; in the book and the release list, and
+#                            asked of a token of each release after the deploy), CHAIN_UID? (the derived word of evm/chain-uids.json, NET-ALL-0022; it must equal
 #                            the word derived from the RPC's block 0 and chain id, which is its default), DEPLOY_SALT? (CREATE2 salt);
 #                            Every forge run is the release build (controller call 21, owner 2026-12-13): script/release.sh,
 #                            FOUNDRY_PROFILE=release (the faces of kinds 5 and 13 on via-IR; the chain profiles equal the
@@ -137,6 +140,8 @@ shift 2
 case "$FAMILY" in
     evm)
         cd "$SC/evm"
+        # SAU-0022: the payee cap of the PQZ releases, refused before the chain is read and before anything is sent
+        python3 -I script/deploybook.py both-max-payees >/dev/null || exit 1
         # the test chain profile (fndsa-precompile FP-9; DeployBase._chainProfile and the sender take it only on a test chain the
         # table does not list, keyed to this chain's id and block 0): PQ_TEST_PROFILE names the file, its content reaches the
         # sender and forge as PQ_TEST_PROFILE_JSON (forge's fs_permissions read no file outside foundry.toml's paths). Spec
@@ -370,6 +375,15 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
                 }
             say "batch $k/$NB ok: txs $((lo + 1))-$hi/$N, nonce +$(($(cast nonce --rpc-url "$NET" "$S") - N0)), $((SECONDS - tb))s"
         done
+        # SAU-0022: a token of each PQZ release on the chain as it is now answers the run's payee cap, and the book names it;
+        # a difference fails the run (the contracts are on the chain: the book stays as this deploy wrote it)
+        if [ -z "${UA_GEN_BOOK:-}" ] && [ "${DEPLOY_PQZ:-false}" != false ]; then
+            "${RF[@]}" script script/ReleaseCaps.s.sol --rpc-url "$NET" --disable-code-size-limit --sig 'run(string)' "$J" >>"$DL" 2>&1 || {
+                say "FAIL release-cap: $(grep -o 'RELEASE_CAP.*' "$DL" | tail -n 1) (forge's output: $DL)"
+                exit 1
+            }
+            say "release-cap ok: a token of each PQZ release answers $(python3 -I script/deploybook.py both-max-payees)"
+        fi
         if [ -n "$DS" ]; then # this set beside the chain's other sets (a previous book of another chain is not merged)
             PB=- KEEP=
             [ -f "$J.prev" ] && PB="$(python3 -I script/deploybook.py set-prev "$J.prev" "$UID0" "$G0")"

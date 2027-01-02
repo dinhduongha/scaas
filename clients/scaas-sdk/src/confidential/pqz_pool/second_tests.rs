@@ -8,8 +8,11 @@
     clippy::panic
 )]
 use super::audit::{PqzAnonAuditAmount, PqzAnonAuditRequest};
-use super::pages::abi::{poolSpendsCall, SecondAuditorRecord};
-use super::pages::{el, El};
+use super::fixture::vectors;
+use super::pages::abi::{poolSecondAuditorSpendsCall, poolSpendsCall, SecondAuditorRecord};
+use super::pages::{
+    el, seconded, seconds, step_a, El, EVENTS, KIND_SECOND_MERGED, KIND_SECOND_STEP_A,
+};
 use super::scan::{PqzAnonAmount, PqzAnonNotes, PqzAnonOwes};
 use super::world::fake_chain::CHAIN_ID;
 use super::world::{Served as Node, *};
@@ -81,6 +84,45 @@ fn landed(w: &mut World, key: [u8; 32], nf: &str) {
     let nf = El::from_slice(&crate::text::unhex(nf).unwrap());
     w.second_step_b(key, &nf);
     w.land();
+}
+
+/// The two pages of the spend log as the contract returns them, every nullifier kind and event of a payout with a second auditor
+/// beside a built step A's (`PqzPoolSecondAuditorPages.t.sol`): what this SDK takes each position for.
+#[test]
+fn the_contracts_pages_hold_the_kinds_and_events_followed_here() {
+    let v = vectors("pqz-pool/spends-second-auditor.json");
+    let mut seen = vec![];
+    for t in v["tokens"].as_array().unwrap() {
+        let page = |k: &str| crate::text::unhex(t[k].as_str().unwrap()).unwrap();
+        let log = poolSpendsCall::abi_decode_returns(&page("poolSpends")).unwrap();
+        let with =
+            poolSecondAuditorSpendsCall::abi_decode_returns(&page("poolSecondAuditorSpends"))
+                .unwrap();
+        let want = t["spends"].as_array().unwrap();
+        assert_eq!([log.spendCount, with.spendCount], [want.len() as u64; 2]);
+        assert_eq!([log.spends.len(), with.records.len()], [want.len(); 2]);
+        for ((s, r), want) in log.spends.iter().zip(&with.records).zip(want) {
+            let (event, kind) = (s.spendEvent, s.nullifier.kind);
+            assert_eq!(
+                json!([event, kind, r.stepA.consumed]),
+                json!([want["event"], want["kind"], want["consumed"]])
+            );
+            assert!(event <= EVENTS);
+            assert_eq!(seconded(s), event > 6, "{event}");
+            assert_eq!(seconds(s), event > 7, "the payout's own landing: {event}");
+            assert_eq!(step_a(s), kind != KIND_SECOND_MERGED, "{event}");
+            // the page beside the log holds the step A made with a second auditor, and it alone
+            let c = if kind == KIND_SECOND_STEP_A {
+                t["secondAuditorUA"].as_str().unwrap().to_owned()
+            } else {
+                hex(&[0; 32])
+            };
+            assert_eq!(hex(r.secondAuditorUA.as_slice()), c, "{event}");
+            seen.push((event, kind));
+        }
+    }
+    let all = [(3, 3), (7, 4), (8, 4), (7, 4), (10, 4), (7, 4), (9, 5)];
+    assert_eq!(seen, all);
 }
 
 /// Step A, then step B: the same install and one restored from its words between the steps and after them see the same note. Its step B

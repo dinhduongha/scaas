@@ -113,6 +113,9 @@ contract HooklessFactory {
 
     function publicWraps(address) external pure returns (address[6] memory) {}
 
+    /// No release yet: the next version of a PQZ kind is 1.
+    function latestVersion(IOpenFactory.TokenKind) external pure returns (uint64) {}
+
     function chainUid() external pure returns (bytes32) {
         return keccak256("stand-in");
     }

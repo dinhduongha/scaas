@@ -168,7 +168,7 @@ pub(crate) const HIDDEN: u8 = 1;
 pub(crate) const SUNK: u8 = 1;
 pub(crate) const LANDED: u8 = 2;
 /// The spend log's last event this SDK follows: a later release may write one it would leave out of a balance.
-const EVENTS: u8 = SECOND_TAXED_STEP_B;
+pub(super) const EVENTS: u8 = SECOND_TAXED_STEP_B;
 /// The events of a landed step A and of its link, whose entry has no payout of its own, and of a taxed step B.
 const STEP_A: u8 = 3;
 const LINK: u8 = 4;
@@ -1899,7 +1899,7 @@ impl SecondWordsOf {
 }
 
 /// Whether `s` is the landing's own entry of a payout with a second auditor.
-fn seconds(s: &Spend) -> bool {
+pub(super) fn seconds(s: &Spend) -> bool {
     [SECOND_STEP_B, SECOND_MERGED, SECOND_TAXED_STEP_B].contains(&s.spendEvent)
 }
 
