@@ -878,8 +878,9 @@ Below it the node refuses the job before it sends anything: `LIQUIDITY_TOO_LARGE
   collects the member signatures of one verdict is not specified yet). **UNAUDITED.** **Kept proofs of tokens whose
   transactions may carry the hash alone** (SPECIFIED, [VS-0081](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0081)):
   size `keep_proofs_bytes` to the landings expected in the stated keep time × the item size (up to 431,232 B an item), per
-  token within its share; the service exports the bytes used per token and for unlanded items against their shares, and
-  an operator alerts before a share is full, since a full share means verdicts with `kept: false`, never a stopped token.
+  token within its share; the service has no metrics door: each hour it writes to its log the bytes used per token and for unlanded items
+  against their shares, with a warning from 80 % of a share, and
+  an operator alerts on that line before a share is full, since a full share means verdicts with `kept: false`, never a stopped token.
 
 ```toml
 [pqz_verifier]
