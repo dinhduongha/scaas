@@ -15,7 +15,7 @@ mod fake_chain;
 
 use fake_chain::{fake, keccak_hex, serve, Fake, Gw, CHAIN_ID};
 use scaas_sdk::dex::*;
-use scaas_sdk::op::{KeyRef, Source};
+use scaas_sdk::op::{KeyRef, Prepared, ReviewField, Source};
 use scaas_sdk::vault::{ImportKey, ImportWords, MemoryStore};
 use scaas_sdk::{
     ChainProfile, EndpointConfig, Family, Finality, GasRows, Limits, ListedDex, ListedToken,
@@ -564,6 +564,40 @@ async fn wrap_order_amount_rounded_down_to_used() {
     );
 }
 
+/// An order's typed digest on the vectors' chain, `kind`'s domain at `at`.
+fn order_hash(ty: &str, kind: &str, at: &str, m: &Value) -> String {
+    let name = KINDS.iter().find(|(k, _)| *k == kind);
+    let name = name.map_or("SCaaS Dex", |(_, n)| n);
+    let at: [u8; 20] = alloy::hex::decode(at).unwrap().try_into().unwrap();
+    let salt = load()["ops"]["UABurn"]["domains"]["token"]["domain"]["salt"].clone();
+    let uid = alloy::hex::decode(salt.as_str().unwrap()).unwrap();
+    let uid: [u8; 32] = uid.try_into().unwrap();
+    let td = scaas_ua::wallet::scaas_typed_data(ty, Some(name), &at, CHAIN_ID, &uid, m);
+    alloy::hex::encode_prefixed(td.unwrap().digest().unwrap())
+}
+
+/// A cancel's review says which order it closes, by the hash its signature closes, and what it leaves open.
+fn closes(p: &Prepared, hash: &str) {
+    let said: Vec<ReviewField> = p
+        .review()
+        .into_iter()
+        .filter(|f| f.name.starts_with("cancels."))
+        .collect();
+    let said: Vec<(&str, &str, &str, Source)> = said
+        .iter()
+        .map(|f| (&*f.name, &*f.value, &*f.display, f.source))
+        .collect();
+    let others = "an order of any other hash stays open";
+    assert_eq!(
+        said,
+        [
+            ("cancels.order", hash, hash, Source::Derived),
+            ("cancels.others", others, others, Source::Derived),
+        ],
+        "the order it closes"
+    );
+}
+
 /// Each row's struct prepared from its named fields: the operation's id is the row's digest, on every domain kind.
 #[tokio::test(flavor = "multi_thread")]
 async fn cancel_and_wrap_rows_equal_the_vectors() {
@@ -618,6 +652,7 @@ async fn cancel_and_wrap_rows_equal_the_vectors() {
             (digest("CancelUAOrder"), "mtxCancelOrder".into()),
             "{k}"
         );
+        closes(&p, &order_hash("UATradeOrder", k, &at("CancelUAOrder"), m));
         let m = &ops["CancelUAWrapOrder"]["message"]["order"];
         let p = dex
             .prepare_cancel_wrap_order(CancelWrapOrder {
@@ -629,6 +664,8 @@ async fn cancel_and_wrap_rows_equal_the_vectors() {
             .await
             .unwrap();
         assert_eq!(p.id(), digest("CancelUAWrapOrder"), "{k}");
+        // the wrap order's own digest row
+        closes(&p, &digest("UAWrapOrder"));
         let m = &ops["UAWrapOrder"]["message"];
         let req = WrapOrder {
             signer: t.signer.clone(),
@@ -669,6 +706,8 @@ async fn cancel_and_wrap_rows_equal_the_vectors() {
             (digest("UAWrapOrder"), "mtxWrapOrder".into()),
             "{k}"
         );
+        let own = |f: &ReviewField| f.name.starts_with("cancels.");
+        assert!(!p.review().iter().any(own), "{k}: an order, no cancel");
         assert!(p
             .review()
             .iter()
@@ -695,6 +734,10 @@ async fn cancel_and_wrap_rows_equal_the_vectors() {
             s(&ops["CancelDexOrder"]["domains"]["dex"]["digest"]),
             "mtxCancelOrders".into()
         )
+    );
+    closes(
+        &p,
+        &order_hash("DexOrder", "dex", &s(&m["order"]["dex"]), m),
     );
     let mut off = req.clone();
     off.order.dex = UNLISTED.into();

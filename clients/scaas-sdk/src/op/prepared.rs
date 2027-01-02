@@ -34,6 +34,10 @@ pub struct ReviewField {
     pub source: Source,
 }
 
+/// The review field of an order's cancel: the hash of the order its signature closes.
+pub const CANCELS_ORDER: &str = "cancels.order";
+const OTHERS: &str = "an order of any other hash stays open";
+
 /// Its name alone: the value may be a hidden amount, a reference or its salt, which no log line holds (CLI-SDK-0002).
 impl std::fmt::Debug for ReviewField {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -1425,6 +1429,13 @@ impl Op {
             "UAWrapOrder" => Some((d.contract, FILLED_UA, td.digest()?)),
             _ => None,
         };
+        // the contract closes the order of this hash and refuses no unknown one: terms that are not the placed order's (a venue's
+        // word) close another and leave it open, which only the hash shows
+        if let Some((_, _, h)) = fact.as_ref().filter(|_| d.name.starts_with("Cancel")) {
+            let h = hex(h);
+            review.push(field(CANCELS_ORDER, &h, &h, Source::Derived));
+            review.push(field("cancels.others", OTHERS, OTHERS, Source::Derived));
+        }
         let expires_at = env
             .get("validUntil")
             .map(dec)

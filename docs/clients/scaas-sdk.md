@@ -219,6 +219,12 @@ allow-list; an undecoded call exists only behind its own feature and marker, fla
 `OpaqueCallRefused`. A fee of 0 is accepted everywhere and never replaced. No call signs a caller's digest with a UA key
 ([CLI-SGN-0029](signers-clientkeys.md#CLI-SGN-0029)); no EIP-7702 authorization or type-4 transaction is built
 ([CLI-SGN-0040](signers-clientkeys.md#CLI-SGN-0040); `TxTypeRefused`). The review lists every token or market the operation touches, with its address and its listed or unlisted mark (owner 2026-11-17).
+The cancel of an order (`prepare_cancel_order` in both its forms, `prepare_cancel_wrap_order`) names in its review the order it closes:
+`cancels.order`, the hash the SDK computes from the terms signed, and `cancels.others`, which says that an order of any other hash stays open
+(BUILT, UNAUDITED, `tests/dex.rs`; controller call of 2027-01-02, owner: no). The contract marks that hash and refuses no unknown one, so a
+cancel made of terms that are not the placed order's lands and leaves the placed order open. Terms read from a venue, and the `order_hash` beside
+them, are the venue's word: a client compares the two hashes before it signs, and a venue that lies about both alike is caught only by the
+person who compares `cancels.order` with the hash returned when the order was placed.
 
 **The `SignReview` model** (owner 2026-11-27; SPECIFIED, nothing built): the review above becomes the raw section (rows still
 `ReviewField`) of one `SignReview` the
