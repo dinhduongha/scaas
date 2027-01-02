@@ -23,10 +23,12 @@ _COVER = "op::gas::tests::reference_table_covers_every_quotable_key"
 _WHOLE = "tax::fit::tests::tax_fit_is_a_transactions"
 _FORMS = "tax_quote_is_over_the_forms_rows"
 _F36B = SDK_FEATURES + ",zether-anon,user-profile"
+# POOL_FEATURES: fewer of them, for rows of the gas table's own tests where every one is more than the build's 3 GB
+_M36B = os.environ.get("POOL_FEATURES", _F36B + ",vectors,test-hooks")
 
 
 def _m36b(name, file, old, new, test):
-    return (name, [(file, old, new)], sdk_test(f"--offline --lib {test}", _F36B + ",vectors,test-hooks"), test.rsplit("::", 1)[1])
+    return (name, [(file, old, new)], sdk_test(f"--offline --lib {test}", _M36B), test.rsplit("::", 1)[1])
 
 
 def _paid36(name, file, old, new, test=_FORMS):

@@ -4,7 +4,7 @@
 # No form at this set needs two blobs, so there is no such row. No cap, ceiling or pin is raised.
 
 step | commit | rc | counts
-sdk_gas.py check | 143bad8d2 | 0 | 21,048 keys in 9 files
+sdk_gas.py check | 143bad8d2, then with the two later rows | 0 | 21,048 keys, then 21,056, in 9 files
 SdkGasConfPqz.t.sol | 6feef0848 | 0 | 31 passed
 SdkGasConfPqzSecond.t.sol | 6feef0848 | 0 | 22 passed
 PoolWithdrawTaxGas.t.sol | 6feef0848 | 0 | 8 passed, 3 skipped
@@ -20,13 +20,17 @@ SdkGasConfPqzSecondTax.t.sol | cf3bf7167+ | 0 | 22 passed
 SdkGasPoolPqzTax.t.sol | cf3bf7167+ | 0 | 10 passed
 SdkGasPoolPqzSecondTax.t.sol | cf3bf7167+ | 0 | 10 passed
 SdkGasConfZether.t.sol | cf3bf7167+ | 0 | 16 passed
-PoolWithdrawHidden.t.sol | cf3bf7167+ | 0 | 13 passed
 PoolSecondAuditor.t.sol | cf3bf7167+ | 0 | 23 passed
 ZetherSecondAuditorTaxed.t.sol | cf3bf7167+ | 0 | 32 passed
 PqzSecondAuditorTax.t.sol | cf3bf7167+ | 0 | 46 passed
 # the SDK over the new table
 scaas-sdk library tests, every feature of the confidential kinds | 45ad97a2b | 0 | 970 passed, 1 ignored; dev e3ab86520 was merged into the tree while they ran
-gas-own-table mutants | 52f3b80f4 | 0 | 4 killed of 4
+gas-own-table mutants | 83834058b | 0 | 4 killed of 4
+gasW3 mutants, the bounds of a table from outside | 83834058b | 0 | 6 killed of 6
+sdk-gas-states DEBIT, the row whose text moved | 83834058b | 0 | 1 killed of 1
+scaas-sdk library, filters gas pool fit tax quote | 370bece44 | 101 | 700 passed, 1 failed (the count of the pool's rows, 21 -> 22), 1 ignored
+reference_pool_rows_are_variants_that_run | 83834058b | 0 | 1 passed
+confidential_pqz_pool, confidential_pqz, confidential_tax, confidential, pqz_pool_surface | 370bece44 | 0 | 11, 92, 45, 55, 3 passed
 
 # Forms over 2^24 regular or over 60 M regular + state; whole transactions, calldata and the intrinsic gas included.
 # Zether transfer with C, the SDK's figure: payees | both: regular | both: regular + state | C alone: regular | C alone: regular + state
@@ -45,5 +49,11 @@ step B, opening token | 14,404,504; 61,918,654 | 14,515,096; 64,801,606
 taxed step B, hidden fee | fits | 18,579,083; 62,750,183
 taxed step B, opening, hidden fee | 18,340,760; 72,150,860 | 18,568,088; 77,867,828
 
-# Known wrong, not fixed: mtxPoolWithdrawHidden all.lineage.link.no-delivery.bundle.first says bundle and holds a COMPACT token's
-# figure (8,002,028, about 0.9 M too low). Its right rows need two more measurings.
+# The hidden withdraw from the Zether pool, two forms the owner allowed later the same day. Tree: 42c010968 with the test, committed after.
+PoolWithdrawHidden.t.sol, PoolHiddenFixture.t.sol | 42c010968+ | 0 | 17 passed
+zether-pool-vectors hiddens-gas --check | 42c010968+ | 0 | 2 rows current
+# form, pending untouched | execution: regular; state | transaction, 21,000 and 16 a byte of calldata: regular; regular + state
+bundle, auditor link | 4,349,601; 4,787,370 | 4,458,217; 9,245,587
+compact, auditor copy | 3,836,287; 3,024,810 | 3,944,391; 6,969,201
+# Both fit 2^24 and 60 M. The row all.lineage.link.no-delivery.bundle.first held the compact form's 8,002,028 before.
+# Not measured, no row: bundle with the link, compact with the link, compact without it, each to a pending with its first point or both.
