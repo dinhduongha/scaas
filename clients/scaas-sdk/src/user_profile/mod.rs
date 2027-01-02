@@ -190,6 +190,11 @@ impl ImportReview {
     pub fn settings(&self) -> Vec<ReviewItem> {
         self.review.settings()
     }
+
+    /// The item ids (ascending) of its endpoints over plain `http`. Rust-only.
+    pub fn plain_http(&self) -> Vec<u32> {
+        self.review.plain_http()
+    }
 }
 
 const STATE: &str = "sdk.state";
@@ -452,9 +457,11 @@ impl UserProfiles {
         name: Option<String>,
     ) -> Result<UserProfileInfo, SdkError> {
         let p = self.profiles.clone();
+        // a hidden one's name: wiped when the call is done
+        let name = name.map(Zeroizing::new);
         run(move || {
             profile_passphrase.with(|s| {
-                let name = name.as_deref().map(str::as_bytes);
+                let name = name.as_ref().map(|n| n.as_bytes());
                 p.import(&review.review, &choices.confirm, s, name, choices.kdf)
             })
         })

@@ -141,9 +141,17 @@ on the clipboard and never written to a log. The one exception is a new seed's w
 
 <a id="CLI-TUI-0016"></a>**CLI-TUI-0016** — **The means that keep secrets off the terminal** (controller call; BUILT on Linux except the
 manual checks of the T1 verify record (rows 4, 5b and 7: xterm, VTE, GNU `screen`, mosh) and macOS (`PT_DENY_ATTACH` comes with the
-macOS gate), UNAUDITED: `tests/seeds.rs`, `tests/pty.rs`, `core_dumps_off`, `decrypted_forgotten_at_lock`). A secret field draws a
-fixed placeholder that does not change with input (no characters, no mask, no length) and reads into a fixed-capacity zeroed buffer,
-then the SDK's `SecretBytes` ([CLI-SDK-0002](scaas-sdk.md#CLI-SDK-0002)); never argv, the environment or the config. In a text or secret
+macOS gate), UNAUDITED: `tests/seeds.rs`, `tests/pty.rs`, `core_dumps_off`, `decrypted_forgotten_at_lock`). A secret field draws its
+state in one word, in parentheses, and nothing of what it holds (no characters, no mask, no length): `(empty)` or `(filled)`, and where a stored secret is
+edited `(unchanged)`, `(replaced)` or `(will be erased)`. It reads into a fixed-capacity zeroed buffer,
+then the SDK's `SecretBytes` ([CLI-SDK-0002](scaas-sdk.md#CLI-SDK-0002)); never argv, the environment or the config. A form that
+comes back to take keys (from its review, after a refusal, or refused on itself) has every passphrase, hidden name and other secret
+field wiped, with the focus on the first one; its plain fields stay, and so do the words of a seed import, which stay drawn as `filled` and are wiped when the form closes. A lock of any seed closes an open
+seed import form and wipes its words. The idle lock, `Ctrl-Z` and `SIGTSTP` close every open form, one of no seed yet included and with no seed unlocked;
+one seed's own lock closes that seed's forms and a seed import's, and of any other open form it wipes the secret fields and leaves the form open (`a_lock_wipes_every_open_form`).
+What is typed is never added to a secret that is not seen: a stored secret is not copied into its field (controller calls 2027-01-02, the
+review of plan slice S9a; owner: no, the owner may override; BUILT, UNAUDITED: `a_form_that_comes_back_holds_no_secret`,
+`an_edit_replaces_keeps_or_erases_a_secret`, `a_title_edit_keeps_the_password`). In a text or secret
 field every printable key is input; only `Esc`, `Tab` and `Enter` leave it, and the footer names the mode. Drawing is in the alternate
 screen; leaving a secret screen overwrites its cells, homes the cursor and draws two full frames. A scrollback purge runs only where
 the alternate screen is not confirmed, right after a reveal and with the user's consent, never at exit when it worked. Every exit path
@@ -163,7 +171,7 @@ drawn as a visible escape (`\u{202E}`). Seed and account labels may keep letters
 width, no format characters. Every such text is bounded (64 bytes for a name, 256 for a node's `detail`). A review or quote value is
 never bounded or stripped: a character the filter would drop is drawn as an escape and the row is marked "contains hidden
 characters". `://` in outside text is drawn broken so no terminal links it. Marks (`unlisted`, `unverified`) are drawn before the
-outside string at a fixed column. A node `code` is shown only when it matches `[A-Za-z0-9_]{1,64}`, else `<invalid code>`. Errors are
+outside string at a fixed column. A node `code` is shown only when it matches `[A-Za-z0-9_]{1,64}`, else `<invalid code>`; an answer that holds no code at all is drawn "it gave no code (HTTP n)", with its HTTP status (controller call 2027-01-01; BUILT, UNAUDITED). Errors are
 shown by the SDK's `code` with the TUI's own message ([CLI-SDK-0013](scaas-sdk.md#CLI-SDK-0013)); a node's `detail` only on request,
 marked as raw text from the node. Text printed outside the screen (start-up refusals) goes through the same filter.
 
@@ -279,7 +287,7 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   writes (`vm/registration.rs`: each with its gas, cost and signatures; the stage: the whole review, a write's own, ended; which were
   sent, stored meanwhile or dropped), the payer's balance, an order flag (no quote) and a creation's CREATE3 preview. Roles: field name, decoded
   value, value as signed where it differs, the "contains hidden characters" mark, token address and `listed <symbol>` / `unlisted`.
-  Actions: scroll by line or page, `p` (another path: re-quote), confirm (`Ctrl-Y`), back (to the form, fields kept). Flow states:
+  Actions: scroll by line or page, `p` (another path: re-quote), confirm (`Ctrl-Y`), back (to the form, its plain fields kept, its secret ones wiped: CLI-TUI-0016). Flow states:
   reading the quote, unseen lines left, gate open, submitting, then one of two outcomes: `Note::NothingSigned(code)` ("nothing was
   signed") or an activity row; `Note::Quote(code)`, `Note::NothingSent(code)`; `PreparedStale` back to the form; a busy lane or
   `payNo` as `Blocked` (wait, resend, cancel). In-flight wording: `vm::activity::word` ("in flight: signed / sent / ..." until an end;
@@ -325,6 +333,17 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
     single keystore and the CLI's overlay into "default" once. A user profile without a passphrase asks for one before its first
     secret. A migrated one first shows the seeds being moved, by count and label; the user confirms that count
     (the rule's `ConfirmMigratedSeeds`), and only then is the passphrase set that seals them. Typing the passphrase is not the confirm.
+  - **Made, exported, imported** (plan slice S9a; CLI-UPR-0013, CLI-UPR-0027; BUILT, UNAUDITED: `tests/user_profile.rs`, gate
+    `tui-b3-user-profiles`, mutant list `s9a`). In the picker `N` makes a user profile (its name; no passphrase before its first secret), `A` a hidden
+    one (its name and its passphrase in secret fields, each typed twice; it opens at once) and `I` imports a file (its path and its
+    passphrase: opened in memory, nothing written; then `yes`, `no` or nothing beside each setting that asks a confirm, another
+    name, the new passphrase twice). In an open protected one `E`, on the seeds screen, exports it (its name typed again, its passphrase,
+    the file's own passphrase twice, a new file). Each of the four ends in a review on this device, read to its
+    end, then `Ctrl-Y`; an import's first step, which only opens the file, has none. The review says what the file holds and does not, the absolute path, that a hidden one is not deniable, every setting under
+    `Kept without your word`, `Kept on your word` or `Left out`. Every name from a file is quoted, an endpoint's label stands after its real host,
+    and plain `http` is said. A path with a control character is refused on the form; a file that exists, one that does not, a
+    wrong passphrase and a wrong name have words of their own. While one of these calls runs the picker starts no other; its answer closes
+    or marks only the dialog that asked, and is said in the list's line where that dialog is gone.
   - **Chat lives in the user profile** (2026-12-30; [CLI-UPR-0029](../decisions/CLI-UPR-0029.md#CLI-UPR-0029),
     [CLI-UPR-0022](scaas-sdk.md#CLI-UPR-0022)). The chat core's store is the user profile's sealed part `pqchat`, so an accepted
     session is accepted after a restart. The Matrix client's store is the user profile's Matrix store (`matrix_store()`), a directory a
@@ -372,11 +391,13 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   `tui.toml`), the rows (`Row`: vault id, chain, creator, admins, members with their key ids, pending, verified, passphrase, admin),
   the selection by vault id, the unlocked vault's items (`Open`: items, selection by item id, the item shown, its selected field),
   a note, the scroll. `Item`: item id, version, type (none: unsupported, never acted on), title, fields of `pqvault-core`'s kinds (no table of
-  the TUI's: a `Secret` one the crate's `Arc<SecretBytes>`, drawn as the placeholder until its reveal; a `Plain` one as inert
+  the TUI's: a `Secret` one the crate's `Arc<SecretBytes>`, drawn as `(secret)` until its reveal; a `Plain` one as inert
   text; each custom field as it declares itself; an `Opaque` one marked, never decoded; `Debug` silent), unreadable, the reveal
   and its 30 s. Actions: `pqvault instance`,
   `pqvault list`, unlock (the passphrase in a secret field), accept and decline (pending: nothing else), a new login or note, edit
-  (a newer version on chain: the merge, reviewed again after the confirm), delete (a tombstone: "the bytes stay"), share, remove (the exposure, a passphrase change next), leave
+  (a newer version on chain: the merge, reviewed again after the confirm; a secret field left `unchanged` keeps the stored bytes, what
+  is typed replaces them, `Bksp` with nothing typed erases them, `Esc` takes that back, and so does typing, which then replaces them; the review names an erase `secret erased`),
+  delete (a tombstone: "the bytes stay"), share, remove (the exposure, a passphrase change next), leave
   (not for the only member), change passphrase; each write the review of `pqvault-core`'s unsigned record and its quote
   (CLI-SDK-0036), signed on the confirm, sent on it only within that quote, else after a second review of the fresh one
   (CLI-PQV-0018). **A share and a passphrase change take their lists from the core's `kept`**

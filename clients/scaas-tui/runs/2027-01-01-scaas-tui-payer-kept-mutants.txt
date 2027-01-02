@@ -1,0 +1,5 @@
+# payer-kept mutants (name | outcome | commit | test | first failure line)
+the payer of a form by the gateway lost | killed | 1a84daa32 | ../../scripts/capped cargo test --locked --offline -j2 --test review refused_gateway_keeps_the_payer | panicked at tests/review.rs:2667:9:
+the payer not kept on the row for its resend | killed | 1a84daa32 | ../../scripts/capped cargo test --locked --offline -j2 --test activity resend_by_gateway_keeps_the_payer | panicked at tests/activity.rs:1372:18:
+no code drawn as an invalid one | killed | 1a84daa32 | ../../scripts/capped cargo test --locked --offline -j2 --test errors node_detail_on_request | panicked at tests/errors.rs:174:5:
+3 mutants, 3 killed, 0 survived, 0 not loaded, 0 other failure

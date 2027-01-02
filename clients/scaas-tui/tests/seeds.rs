@@ -15,7 +15,7 @@ use scaas_sdk::{Limits, RuntimeChoice, Sdk, SdkConfig, SecretBytes, Subscription
 use scaas_tui::app::{App, Cmd, Msg, DIFFER, LABEL_AGAIN, TYPE_REVEAL, WRONG_WORD};
 use scaas_tui::config::Keymap;
 use scaas_tui::idle::Idle;
-use scaas_tui::input::secret::{wipe, Check, Field, Sec, PLACEHOLDER, WORD};
+use scaas_tui::input::secret::{wipe, Check, Field, Sec, WORD};
 use scaas_tui::input::Mode;
 use scaas_tui::runner::Runner;
 use scaas_tui::ui::text::inert_label;
@@ -336,6 +336,7 @@ fn secret_field_shows_nothing() {
     for (w, h) in [(80, 24), (120, 40)] {
         let mut a = fixed();
         a.dialog = Some(Dialog::Form(Form::unlock("s2")));
+        assert!(frame(&mut a, w, h).contains("(empty)"));
         a.input(&chars("x"), Instant::now());
         let one = frame(&mut a, w, h);
         a.input(
@@ -347,7 +348,7 @@ fn secret_field_shows_nothing() {
             one, forty,
             "{w}x{h}: the field's frame changed with its input"
         );
-        assert!(one.contains(PLACEHOLDER) && !one.contains("Kq7Z") && !one.contains('*'));
+        assert!(one.contains("(filled)") && !one.contains("Kq7Z") && !one.contains('*'));
     }
     // control: a text field (the gate's word) does show what is typed, so the comparison can see a change
     let mut a = fixed();
@@ -514,8 +515,8 @@ async fn import_per_word() {
     assert_eq!(d.form().fields[1].check, Check::InList);
     assert_eq!(d.form().fields[2].check, Check::NotInList);
     let t = text(&mut d.app);
-    assert!(t.contains("word  1  (secret)  in the list"), "{t}");
-    assert!(t.contains("word  2  (secret)  not in the list"), "{t}");
+    assert!(t.contains("word  1  (filled)  in the list"), "{t}");
+    assert!(t.contains("word  2  (filled)  not in the list"), "{t}");
     assert!(!t.contains("bench") && !t.contains("xqzvk"));
     // editing a word forgets its verdict
     d.key(KeyCode::BackTab).await;
@@ -756,8 +757,11 @@ async fn hidden_set_twice() {
     d.key(KeyCode::Tab).await;
     d.typed("Hd5Wq2Xn9Ty4Bk7N").await;
     assert_eq!(d.key(KeyCode::Enter).await, vec![]);
-    assert_eq!((d.form().note, d.form().focus), (Some(DIFFER), 1));
-    assert!(d.form().fields[1].is_empty() && d.form().fields[2].is_empty());
+    // every passphrase typed again (S9A-1), the vault's too
+    assert_eq!((d.form().note, d.form().focus), (Some(DIFFER), 0));
+    assert!(d.form().fields.iter().all(Field::is_empty));
+    d.typed(PASS).await;
+    d.key(KeyCode::Tab).await;
     d.typed(BIP).await;
     d.key(KeyCode::Tab).await;
     d.typed(BIP).await;
@@ -1020,6 +1024,155 @@ fn a_pasted_newline_is_not_in_the_passphrase() {
             // nothing of it in the field: what Enter sends is empty
             ([Cmd::VaultUnlock { passphrase, .. }], None) => assert_eq!(read(passphrase), ""),
             c => panic!("{pasted:?}: {c:?}"),
+        }
+    }
+}
+
+/// S9A-1, the class: every older form with a secret field, refused on itself (two entries that differ, a field left empty) or
+/// by the SDK's answer, holds no secret when it takes keys again, and its plain fields stay; an import's words stay too, drawn
+/// as filled.
+#[test]
+fn a_form_that_comes_back_holds_no_secret() {
+    let forms: [fn() -> Form; 8] = [
+        Form::generate,
+        Form::import,
+        || Form::unlock("s1"),
+        || Form::hidden("s1"),
+        Form::profile_open,
+        Form::profile_hidden,
+        || Form::profile_protect(None),
+        || {
+            let mut f = Form::check("s1");
+            f.ask(&[1, 2, 3]);
+            f
+        },
+    ];
+    for make in forms {
+        let n = make().fields.len();
+        // `short`: the last field left empty; else every field another text
+        for short in [false, true] {
+            let mut app = App::new(vec![], LOOK, Keymap::Basic);
+            app.seeds.read(Ok(vec![info("s1", "one", false, "done")]));
+            // the picker's row, which the form of a user profile's passphrase opens
+            app.user_profile.rows = Some(scaas_tui::vm::user_profile::Picker::rows_of(vec![
+                scaas_sdk::user_profile::UserProfileInfo {
+                    id: "a".into(),
+                    name: "Work".into(),
+                    protected: true,
+                    hidden: false,
+                },
+            ]));
+            let mut f = make();
+            let kind = f.kind;
+            for (i, x) in f.fields.iter_mut().enumerate() {
+                if !(short && i + 1 == n) {
+                    assert!(x.paste(&format!("typed{i}")));
+                }
+            }
+            f.focus = n - 1;
+            app.dialog = Some(Dialog::Form(f));
+            app.input(&[key(KeyCode::Enter)], Instant::now());
+            // sent: the answer refuses it
+            let no = Err("VaultOpen");
+            for m in [
+                Msg::Generated(Err("VaultOpen")),
+                Msg::Imported(Err("VaultOpen")),
+                Msg::Unlocked("s1".into(), no),
+                Msg::Hidden("s1".into(), Err("VaultOpen")),
+                Msg::ProfileOpened(Err("VaultOpen")),
+                Msg::ProfileProtected(Err("VaultOpen")),
+                Msg::Verified("s1".into(), Err("VaultOpen")),
+            ] {
+                app.msg(m);
+            }
+            let Some(Dialog::Form(f)) = &app.dialog else {
+                panic!("{kind:?}: {:?}", app.dialog)
+            };
+            assert!(!f.busy && f.note.is_some(), "{kind:?} {short}");
+            let word = |x: &Field| kind == Kind::Import && x.number.is_some();
+            for (i, x) in f.fields.iter().enumerate() {
+                let wiped = x.secret && !word(x);
+                assert_eq!(x.is_empty(), wiped, "{kind:?} {short}: field {i}");
+                if x.secret {
+                    let state = if wiped { "(empty)" } else { "(filled)" };
+                    assert_eq!(x.state(), state, "{kind:?} {short}: field {i}");
+                }
+            }
+            let first = f.fields.iter().position(|x| x.secret && !word(x));
+            assert_eq!(Some(f.focus), first, "{kind:?} {short}");
+        }
+    }
+}
+
+/// S9A-1, the path of a busy lane: the form it gives back holds no secret either (a vault write's may have one).
+#[test]
+fn a_busy_lanes_form_holds_no_secret() {
+    let mut app = App::new(vec![], LOOK, Keymap::Basic);
+    app.seeds.read(Ok(vec![info("s1", "one", false, "done")]));
+    let mut f = Form::hidden("s1");
+    for x in &mut f.fields {
+        assert!(x.paste("typed"));
+    }
+    f.focus = 2;
+    app.dialog = Some(Dialog::Blocked {
+        seed: "s1".into(),
+        ops: vec![],
+        form: Box::new(f),
+    });
+    app.input(&[key(KeyCode::Esc)], Instant::now());
+    let Some(Dialog::Form(f)) = &app.dialog else {
+        panic!("{:?}", app.dialog)
+    };
+    assert!(f.fields.iter().all(Field::is_empty) && f.focus == 0);
+    assert!(f.note.is_some());
+}
+
+/// CLI-TUI-0016: a lock leaves no typed secret in a form, one of no seed yet included, with no seed unlocked: the idle lock
+/// and a suspend close every form; one seed's lock closes an import and wipes the other forms' secrets. The control: a form
+/// with no secret stays as it is at one seed's lock.
+#[test]
+fn a_lock_wipes_every_open_form() {
+    let forms: [fn() -> Form; 6] = [
+        Form::import,
+        Form::generate,
+        Form::profile_create_hidden,
+        Form::profile_import,
+        || Form::unlock("s1"),
+        || Form::remove("s1"),
+    ];
+    for make in forms {
+        for how in ["idle", "suspend", "one seed"] {
+            let mut app = App::new(vec![], LOOK, Keymap::Basic);
+            app.seeds.read(Ok(vec![info("s1", "one", false, "done")]));
+            let mut f = make();
+            let kind = f.kind;
+            for x in &mut f.fields {
+                assert!(x.paste("typed"));
+            }
+            app.dialog = Some(Dialog::Form(f));
+            app.input(&[key(KeyCode::Char('x'))], Instant::now());
+            match how {
+                "idle" => {
+                    let at = Duration::from_secs(1_000);
+                    app.tick(at);
+                    app.tick(at + Duration::from_secs(app.idle.secs + 1));
+                }
+                "suspend" => app.suspend(),
+                _ => {
+                    app.event(&scaas_sdk::Event::SeedLocked { seed: "s2".into() });
+                }
+            }
+            match &app.dialog {
+                None => assert!(how != "one seed" || kind == Kind::Import, "{kind:?}"),
+                Some(Dialog::Form(f)) => {
+                    assert_eq!(how, "one seed", "{kind:?}: still open");
+                    assert_ne!(kind, Kind::Import, "the words of an import");
+                    for x in &f.fields {
+                        assert_eq!(x.is_empty(), x.secret, "{kind:?}: {}", x.name);
+                    }
+                }
+                d => panic!("{d:?}"),
+            }
         }
     }
 }

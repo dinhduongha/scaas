@@ -5,6 +5,6 @@ accept a token in the overlay (unknown fields of a profile let through) | killed
 weaken a policy | killed | 51bd54718 | ../../scripts/capped cargo test --locked --offline -j2 --test endpoints overlay_adds_named_only | panicked at tests/endpoints.rs:129:5:
 put an added endpoint first without first | killed | 51bd54718 | ../../scripts/capped cargo test --locked --offline -j2 --test endpoints overlay_appends_unless_first | panicked at tests/endpoints.rs:154:5:
 show detail by default | killed | 51bd54718 | ../../scripts/capped cargo test --locked --offline -j2 --test errors node_detail_on_request | panicked at tests/errors.rs:120:5:
-show an invalid node code | killed | 51bd54718 | ../../scripts/capped cargo test --locked --offline -j2 --test errors node_detail_on_request | panicked at tests/errors.rs:136:5:
+show an invalid node code | killed | 1a84daa32 | ../../scripts/capped cargo test --locked --offline -j2 --test errors node_detail_on_request | panicked at tests/errors.rs:164:5:
 a palette entry not on the screen's action list | killed | 51bd54718 | ../../scripts/capped cargo test --locked --offline -j2 --test render palette_runs_screen_actions | panicked at tests/render.rs:519:13:
 8 mutants, 8 killed, 0 survived, 0 not loaded, 0 other failure

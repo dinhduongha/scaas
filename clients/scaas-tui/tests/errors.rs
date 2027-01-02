@@ -117,7 +117,7 @@ const EVIL: &str = "\u{1b}]52;c;aGk=\u{7} evil \u{1b}[2J https://x.example";
 fn refused(code: &str, detail: Option<&str>) -> Msg {
     Msg::Seen {
         chain: None,
-        node: Some((code.into(), detail.map(str::to_string))),
+        node: Some((404, code.into(), detail.map(str::to_string))),
         failed: vec![],
     }
 }
@@ -168,6 +168,13 @@ fn node_detail_on_request() {
     if let Err(e) = golden::check("node-refused-80x24", &t) {
         errs.push(e);
     }
+    // none sent (an empty 404): said, never "invalid"
+    a.msg(refused("", None));
+    let t = text(&mut a, 80, 24);
+    assert!(
+        t.contains("the node refused: it gave no code (HTTP 404)") && !t.contains("invalid code"),
+        "{t}"
+    );
     assert!(errs.is_empty(), "{}", errs.join("\n\n"));
 }
 

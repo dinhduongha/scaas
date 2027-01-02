@@ -275,7 +275,7 @@ async fn tui_pay_on_anvil() {
     key(&mut p, b"\r");
     wait(&p, pty::DEADLINE, "The seed's vault passphrase");
     p.write(pass.as_bytes());
-    wait(&p, pty::DEADLINE, "(secret)");
+    wait(&p, pty::DEADLINE, "(filled)");
     p.write(b"\r");
     wait(&p, pty::DEADLINE, "> unlocked");
     println!("\nSTEP 1 unlock: ok");
@@ -441,12 +441,10 @@ async fn tui_pay_on_anvil() {
     wait(&p, pty::DEADLINE, &(HALF - VALUE).to_string());
     println!("STEP 3 pay: landed, balance moved by {VALUE}");
 
-    // step 4: the pay fixture holds no confidential token; the SDK's Zether e2e (`DEPLOY_ZETHER`, two UA registrations, a
-    // factory token) quotes its writes with an app gas figure (`quote_with_gas`), which the TUI does not offer, and no gas row
-    // of the chain profile covers them
+    // step 4: the pay fixture holds no confidential token; Zether has its own test (tests/group.rs, `b3_zether`), PQZ none yet
     println!(
         "\nNOT RUN step 4 (confidential shield and transfer): no Zether or PQZ token in the pay fixture; \
-         the SDK's Zether fixture quotes by an app gas figure the TUI does not offer"
+         Zether is gate tui-b3-zether, PQZ has no test on a chain yet (plan S9, b3_pqz)"
     );
 
     // step 5: lock all, quit, the byte stream

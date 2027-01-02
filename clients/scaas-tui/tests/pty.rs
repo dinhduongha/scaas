@@ -218,7 +218,7 @@ fn leave_and_check(p: &mut Pty, words: &[String], purge: Option<bool>) {
         p.wait_for("did not confirm its alternate screen");
         p.write(if consent { b"\r" } else { b"\x1b" });
     }
-    p.wait_for("(secret)");
+    p.wait_for("(empty)");
     let text = contents(p);
     let asked: Vec<usize> = text
         .lines()
@@ -389,7 +389,7 @@ fn purge_only_when_unconfirmed() {
     p.wait_for("did not confirm its alternate screen");
     let at = p.bytes().len();
     p.write(b"\r");
-    p.wait_for("(secret)");
+    p.wait_for("(empty)");
     let b = p.bytes();
     assert!(
         contains(&b[at..], scaas_tui::term::PURGE),

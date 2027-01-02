@@ -34,7 +34,7 @@ use scaas_tui::input::Action;
 use scaas_tui::runner::Runner;
 use scaas_tui::ui::Look;
 use scaas_tui::vm::accounts::Chain;
-use scaas_tui::vm::review::Shown;
+use scaas_tui::vm::review::{Note, Shown};
 use scaas_tui::vm::seeds::{Dialog, Kind};
 use scaas_tui::vm::Screen;
 use scaas_ua::wallet::SecretBytes;
@@ -1330,4 +1330,46 @@ fn a_late_answer_opens_no_review() {
     assert!(t.app.review().is_none(), "the late answer's review");
     let c = t.app.msg(answer(second, "0xmine"));
     assert_eq!(quoted(&c).unwrap().0, "0xmine");
+}
+
+/// An operation sent by the gateway keeps the payer its form named: its resend's `p` asks the quote of that payer's own
+/// transaction. The controls: no payer on the form, none offered; an account gone since is said, the path kept.
+#[test]
+fn resend_by_gateway_keeps_the_payer() {
+    for (payer, gone) in [(PAYER, false), ("", false), (PAYER, true)] {
+        let mut t = T::new();
+        let mut v = transfer("7");
+        v[10] = payer;
+        assert_eq!(writes(&t.form('s', &v)), 1);
+        t.prepared(shown("0xprep1", "mtxExecuteTransfer", "7", None, "1"))
+            .unwrap();
+        t.submit("0xop1");
+        if gone {
+            t.app.msg(Msg::Accounts {
+                seed: "s1".into(),
+                chain: None,
+                r: Ok(vec![account("a1", "ua", UA)]),
+            });
+        }
+        t.press(KeyCode::Char('R'));
+        t.prepared(shown("0xprep2", "mtxExecuteTransfer", "7", None, "1"))
+            .unwrap();
+        t.draw();
+        assert_eq!(t.app.review().unwrap().path, SubmitPath::Gateway);
+        let c = t.press(KeyCode::Char('p'));
+        if gone {
+            assert_eq!(c, vec![]);
+            let r = t.app.review().unwrap();
+            assert_eq!(r.note, Some(Note::Payer(scaas_tui::vm::send::PAYER_NOTE)));
+            assert_eq!(r.path, SubmitPath::Gateway);
+            continue;
+        }
+        let Some(Cmd::OpQuote { path, .. }) = c.first() else {
+            panic!("{c:?}")
+        };
+        match payer {
+            "" => assert_eq!(path, &SubmitPath::Auto { payer: None }),
+            _ => assert!(matches!(path, SubmitPath::SelfRelay { .. }), "{path:?}"),
+        }
+    }
 }

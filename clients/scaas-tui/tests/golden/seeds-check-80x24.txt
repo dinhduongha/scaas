@@ -3,9 +3,9 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │Check the backup: savings                                                     │
 │The words at these positions, from what you wrote down.                       │
 │                                                                              │
-│> word  3  (secret)                                                           │
-│  word 11  (secret)                                                           │
-│  word 20  (secret)                                                           │
+│> word  3  (empty)                                                            │
+│  word 11  (empty)                                                            │
+│  word 20  (empty)                                                            │
 │                                                                              │
 │                                                                              │
 │                                                                              │

@@ -443,8 +443,8 @@ pub(super) fn vault_cmd(op: VaultOp, f: &mut Form) -> Result<Cmd, &'static str> 
         VaultOp::Edit => {
             let mut changes = vec![];
             for x in &f.fields {
-                // a kept one stays as it is stored
-                if x.name != "payer" && x.kept.is_none() {
+                // a stored secret not typed over, and one no field here holds, stay as they are
+                if x.name != "payer" && !x.unchanged() {
                     changes.push((x.name.to_string(), field(x)?));
                 }
             }
@@ -473,7 +473,6 @@ pub(super) fn vault_cmd(op: VaultOp, f: &mut Form) -> Result<Cmd, &'static str> 
                 f.fields.iter().find(|x| x.name == AGAIN),
             );
             if !a.zip(b).is_some_and(|(a, b)| a.same(b)) {
-                f.fields.iter_mut().for_each(Input::clear);
                 return Err(AGAIN_DIFFERS);
             }
             let pass: Sec = f
@@ -482,7 +481,10 @@ pub(super) fn vault_cmd(op: VaultOp, f: &mut Form) -> Result<Cmd, &'static str> 
                 .find(|x| x.name == NEW_PASSPHRASE)
                 .ok_or(send::EMPTY)?
                 .take()?;
-            f.fields.iter_mut().for_each(Input::clear);
+            f.fields
+                .iter_mut()
+                .filter(|x| x.secret)
+                .for_each(Input::clear);
             VaultReq::Passphrase { vault, pass }
         }
     };

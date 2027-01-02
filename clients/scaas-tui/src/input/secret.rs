@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Fields (spec §8, CLI-TUI-0016): a fixed-capacity zeroed buffer that refuses input past its capacity (it never reallocates,
-//! Fable U20); a secret field is drawn as one fixed placeholder that never changes with input, and its bytes move into one
-//! `SecretBytes` ([`Field::take`]), the buffer zeroed. A text field (a label, the typed word `reveal`) uses the same buffer and
+//! Fable U20); a secret field is drawn as its state in one word ([`Field::state`]), never a character nor a length, and its bytes
+//! move into one `SecretBytes` ([`Field::take`]), the buffer zeroed. A text field (a label, the typed word `reveal`) uses the same buffer and
 //! is drawn through the label filter. `Debug` prints no value and `Clone` gives an empty field, so neither the App's `Debug`
 //! nor a clone of it carries a typed value. A pasted `String` is zeroed by [`wipe`] after the App copied it. UNAUDITED.
 
@@ -9,7 +9,7 @@ use scaas_sdk::SecretBytes;
 use std::sync::Arc;
 use zeroize::{Zeroize, Zeroizing};
 
-/// The one placeholder of a secret field, whatever it holds (no characters, no mask, no count).
+/// A secret value where it is only shown (a review's row, an item): no characters, no mask, no count.
 pub const PLACEHOLDER: &str = "(secret)";
 /// A word or a passphrase.
 pub const WORD: usize = 1024;
@@ -61,6 +61,9 @@ pub struct Field {
     /// the size of a stored value this field cannot hold (over its capacity, or not text; 0: of a shape not decoded): the
     /// field takes no input and the value stays as it is stored
     pub kept: Option<usize>,
+    /// a stored secret stands behind the field, its bytes never here: `Some(true)` it stays as it is while the field is empty,
+    /// `Some(false)` the user erased it
+    pub stored: Option<bool>,
     buf: Zeroizing<Vec<u8>>,
 }
 
@@ -71,9 +74,13 @@ impl std::fmt::Debug for Field {
 }
 
 impl Clone for Field {
-    /// An empty field of the same kind and capacity: a clone never copies a value.
+    /// An empty field of the same kind and capacity: a clone never copies a value (what is stored behind it still stays).
     fn clone(&self) -> Field {
-        Field::new(self.name, self.number, self.secret, self.capacity())
+        Field {
+            kept: self.kept,
+            stored: self.stored.map(|_| true),
+            ..Field::new(self.name, self.number, self.secret, self.capacity())
+        }
     }
 }
 
@@ -85,6 +92,7 @@ impl Field {
             secret,
             check: Check::None,
             kept: None,
+            stored: None,
             buf: Zeroizing::new(Vec::with_capacity(cap)),
         }
     }
@@ -130,6 +138,7 @@ impl Field {
         }
         self.buf.extend_from_slice(b);
         self.check = Check::None;
+        self.unerase();
         true
     }
 
@@ -141,8 +150,53 @@ impl Field {
         }
     }
 
-    /// The character before the end removed, its bytes zeroed.
+    /// A stored secret given for editing: what is typed replaces it, never adds to it. One this field cannot hold is
+    /// [`Field::kept`].
+    pub fn stand(&mut self, b: &[u8]) {
+        self.fill(b);
+        if self.kept.is_none() {
+            self.clear();
+            self.stored = Some(true);
+        }
+    }
+
+    /// Whether what is stored stays: nothing was typed over it and it was not erased.
+    pub fn unchanged(&self) -> bool {
+        self.kept.is_some() || (self.stored == Some(true) && self.buf.is_empty())
+    }
+
+    /// A secret field's state, all that is drawn of it: whether it holds anything, or what becomes of the stored secret.
+    pub fn state(&self) -> &'static str {
+        match (self.stored, self.buf.is_empty()) {
+            (None, true) => "(empty)",
+            (None, false) => "(filled)",
+            (Some(true), true) => "(unchanged)",
+            (Some(false), true) => "(will be erased)",
+            (Some(_), false) => "(replaced)",
+        }
+    }
+
+    /// An erase taken back; false where there was none.
+    pub fn unerase(&mut self) -> bool {
+        let was = self.stored == Some(false);
+        if was {
+            self.stored = Some(true);
+        }
+        was
+    }
+
+    /// What was typed zeroed; a stored secret stands as it is again.
+    pub fn wipe(&mut self) {
+        let (kept, stored) = (self.kept, self.stored.map(|_| true));
+        self.clear();
+        (self.kept, self.stored) = (kept, stored);
+    }
+
+    /// The character before the end removed, its bytes zeroed; on an empty field the stored secret behind it is erased.
     pub fn pop(&mut self) {
+        if self.buf.is_empty() && self.stored.is_some() {
+            self.stored = Some(false);
+        }
         // back to the last character's first byte (UTF-8 continuation bytes are 0b10xx_xxxx)
         let mut keep = self.buf.len().saturating_sub(1);
         while keep > 0 && self.buf.get(keep).is_some_and(|b| b & 0xC0 == 0x80) {
@@ -161,6 +215,7 @@ impl Field {
         self.buf.clear();
         self.check = Check::None;
         self.kept = None;
+        self.stored = None;
     }
 
     /// A text field's content (empty for a secret field: it is never drawn).

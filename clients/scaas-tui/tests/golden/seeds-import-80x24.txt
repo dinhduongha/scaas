@@ -4,20 +4,20 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │One field per word, 12 to 24 words; a paste into word 1 fills them.           │
 │                                                                              │
 │  label              restored                                                 │
-│  word  1  (secret)  in the list         word 13  (secret)  checking          │
-│> word  2  (secret)  not in the list     word 14  (secret)                    │
-│  word  3  (secret)                      word 15  (secret)                    │
-│  word  4  (secret)                      word 16  (secret)                    │
-│  word  5  (secret)                      word 17  (secret)                    │
-│  word  6  (secret)                      word 18  (secret)                    │
-│  word  7  (secret)                      word 19  (secret)                    │
-│  word  8  (secret)                      word 20  (secret)                    │
-│  word  9  (secret)                      word 21  (secret)                    │
-│  word 10  (secret)                      word 22  (secret)                    │
-│  word 11  (secret)                      word 23  (secret)                    │
-│  word 12  (secret)                      word 24  (secret)                    │
-│  vault passphrase   (secret)                                                 │
-│  again              (secret)                                                 │
+│  word  1  (empty)  in the list          word 13  (empty)  checking           │
+│> word  2  (empty)  not in the list      word 14  (empty)                     │
+│  word  3  (empty)                       word 15  (empty)                     │
+│  word  4  (empty)                       word 16  (empty)                     │
+│  word  5  (empty)                       word 17  (empty)                     │
+│  word  6  (empty)                       word 18  (empty)                     │
+│  word  7  (empty)                       word 19  (empty)                     │
+│  word  8  (empty)                       word 20  (empty)                     │
+│  word  9  (empty)                       word 21  (empty)                     │
+│  word 10  (empty)                       word 22  (empty)                     │
+│  word 11  (empty)                       word 23  (empty)                     │
+│  word 12  (empty)                       word 24  (empty)                     │
+│  vault passphrase   (empty)                                                  │
+│  again              (empty)                                                  │
 │                                                                              │
 │                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘

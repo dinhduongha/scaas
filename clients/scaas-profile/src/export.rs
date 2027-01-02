@@ -91,6 +91,13 @@ impl ImportReview {
             .unwrap_or_default()
     }
 
+    /// The item ids (ascending) of its endpoints over plain `http` ([`settings::plain_http`]).
+    pub fn plain_http(&self) -> Vec<u32> {
+        ProfileSettings::parse(&self.settings)
+            .map(|s| settings::plain_http(&s))
+            .unwrap_or_default()
+    }
+
     /// The item `name` (`keystore`, `sdk.state`) when the file holds it.
     pub fn item(&self, name: &str) -> Option<&[u8]> {
         self.items

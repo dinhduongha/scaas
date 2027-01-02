@@ -10,11 +10,20 @@
 use super::review::Shown;
 use super::send::Req;
 use crate::input::Action;
-use scaas_sdk::op::{ReviewField, Source, SubmitPath};
+use scaas_sdk::op::{KeyRef, ReviewField, Source, SubmitPath};
 use scaas_sdk::{InFlight, OpState};
 
 /// The stored states `wallet history` gives that are ends (`OpItem::state`).
 const ENDS: [&str; 4] = ["landed", "reverted", "consumed", "expired"];
+
+/// What an operation was prepared from: its seed, the request, the path reviewed last, and the payer the form named whatever
+/// that path is (`Err`: its field named no account of the seed).
+pub type Again = (
+    String,
+    Req,
+    SubmitPath,
+    Result<Option<KeyRef>, &'static str>,
+);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
@@ -34,8 +43,8 @@ pub struct Row {
     pub pay_no: Option<String>,
     /// what its review showed (rows this process submitted): resend shows these fields
     pub shown: Option<Shown>,
-    /// the seed, the request and the path it was prepared from: resend's new quote is of the same request
-    pub again: Option<(String, Req, SubmitPath)>,
+    /// what it was prepared from: resend's new quote is of the same request
+    pub again: Option<Again>,
     /// sent by `op resume` at open: listed first
     pub resumed: bool,
     /// signed, its send not reported yet: quit waits for it (CLI-TUI-0009)
@@ -164,7 +173,7 @@ impl Activity {
         chain: String,
         entry: String,
         shown: Option<Shown>,
-        again: Option<(String, Req, SubmitPath)>,
+        again: Option<Again>,
     ) {
         if self.get(&op).is_some() {
             return;
