@@ -333,6 +333,9 @@ abstract contract SdkGasConfPqzTaxBase is SdkGasPqzTaxRows {
     }
 
     /// A fresh `OFFCHAIN` token, with openings or without.
+    ///
+    /// Its id is in its address and so in what a signer signs: the secp256k1 verifier takes 20 gas more for a `v` of 28 than of 27, and
+    /// another id moves about half of the `ua_` rows by it, in the files of this contract's children too.
     function _offs(bool open) internal {
         _useOffchain(open, open ? bytes32("gas-opening") : bytes32("gas-offchain"));
         (tOff, tokOpens) = (true, open);
