@@ -321,6 +321,12 @@ gateway for the entry and no payer: `SubmitPathNone`. **Write ahead:** sign, wri
 the SDK's state, then simulate and send (a refused simulation is tracked as `SimRefused`, never an error; that simulation carries the signed calldata, and it runs after the user's confirmation, before which no signed calldata leaves the device: SPECIFIED for a registration's writes, [CLI-SDK-0030](../decisions/CLI-SDK-0030.md)'s Changes of 2026-12-13); from the signature on the send completes whatever happens to the caller; a row written but not sent is sent
 at restart, a row sent is never sent again automatically, only by the user's `resend` of the same bytes. **`submit` returns the operation's id once its row is written; every send result after that is an event, never an error of `submit`** (owner 2026-11-17), so no caller reads a send error as "not paid".
 
+**Bounds of the SDK's parse.** A gas table given as text from outside (`GasTable::parse`: an opt-in data file, one an app or a module
+hands in) is refused above 1,024 rows over both arrays or above 1 MiB (owner 2026-11-19). The table compiled into the SDK goes through
+the same checks, every one of them, without these two bounds (`GasTable::parse_own`; controller call 2027-01-02, owner: no, the owner
+may override; BUILT, UNAUDITED): it is the release's own data, generated, compared with the measurement in CI, and no input. The
+generator prints the compiled table's rows and bytes.
+
 <a id="sdk-bls-multi"></a>**`bls12381-multi` groups (`0x0121`; BUILT `6e16ea8d3`, `ed0b3ab37`; UNAUDITED).** A group is a signer
 `KeyRef::BlsMulti {seed, account, index, key_data}`: one member key of an open seed (`ua_key(0x0121, account, 0)`,
 [CTR-UA-0055](../contracts/accounts.md#CTR-UA-0055)) and the group's key data `d`; an operation prepared with it has `from` = the group's
