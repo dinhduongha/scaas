@@ -668,8 +668,8 @@ fn a_long_note_leaves_the_text_its_half() {
     assert_eq!(len, 30);
     let (s, len) = pinned(14, 40, 0, 29..30);
     assert!(s.starts_with("LABEL") && s.contains("note 0."), "{s}");
-    assert!(s.contains(scaas_tui::ui::layout::CUT), "{s}");
-    assert!(s.contains("row 29."), "the selection\n{s}");
+    assert!(s.contains(scaas_tui::ui::layout::CUT), "said as cut: {s}");
+    assert!(s.contains("row 29."), "the selection: {s}");
     assert!(s.contains("row 23."), "half the view is the text's\n{s}");
     assert_eq!(len, 70);
     let all: String = (0..10).map(|k| pinned(14, 40, 7 * k, 0..0).0).collect();

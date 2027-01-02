@@ -64,11 +64,11 @@ MUTANTS = [
         "a wrap order's cancel filled from a trade order",
         [(S + "vm/dex.rs", ".filter(|_| op == Op::DexCancel)", ".filter(|_| op != Op::DexTrade)")],
         T + "a_wrap_cancel_takes_no_trade_terms",
-        'right: ["from"]',
+        "a trade order's terms",
     ),
     (
         "an endpoint's plain http unsaid by the CLI",
-        [("clients/scaas-cli/src/calls.rs", '"plain_http": http.contains(&r.id)', '"plain_http": false && http.contains(&r.id)')],
+        [("clients/scaas-cli/src/calls.rs", '"plain_http": http.contains(&r.id)', '"plain_http": (false && http.contains(&r.id))')],
         "cd clients/scaas-cli && ../../scripts/capped cargo test --locked --offline -j2 --test cli session_imports_beside_an_open_default",
         '("a.example", false)',
     ),
@@ -82,25 +82,25 @@ MUTANTS = [
             )
         ],
         T + "a_dex_note_is_on_the_frame",
-        "placed: order 0xbeef",
+        "the note: ",
     ),
     (
         "a long note over the whole view",
         [(LAYOUT, "if head.len() + note.len() > half {", "if false && head.len() + note.len() > half {")],
         RENDER + "a_long_note_leaves_the_text_its_half",
-        "src/ui/layout.rs",
+        "said as cut: ",
     ),
     (
         "a cut note kept nowhere",
         [(LAYOUT, "        doc.splice(0..0, note);\n", "        drop(note);\n")],
         RENDER + "a_long_note_leaves_the_text_its_half",
-        "row 29.",
+        "the selection: ",
     ),
     (
         "a tall row shown by its end",
         [(LAYOUT, "(keep.end - h).min(keep.start)", "keep.end - h")],
         T + "a_long_order_starts_on_the_frame",
-        "> order 2",
+        "its start: ",
     ),
     (
         "a dialog's lines kept as the view's",

@@ -1087,7 +1087,7 @@ fn a_wrap_cancel_takes_no_trade_terms() {
         .filter(|x| !x.text_value().is_empty())
         .map(|x| x.name)
         .collect();
-    assert_eq!(held, ["from"]);
+    assert_eq!(held, ["from"], "a trade order's terms");
 }
 
 /// The orders answer in the 80 x 24 view, the last of its orders selected.
@@ -1113,7 +1113,7 @@ fn last_order(orders: &Value) -> T {
 fn a_long_order_starts_on_the_frame() {
     let mut t = last_order(&orders_of(&[("0xa5", "5"), ("0xa6", "6")]));
     let text = t.text();
-    assert!(text.contains("> order 2"), "{text}");
+    assert!(text.contains("> order 2"), "its start: {text}");
     assert!(
         !text.contains("state: open"),
         "the control: a tall row\n{text}"
@@ -1141,11 +1141,11 @@ fn a_dex_note_is_on_the_frame() {
     d.note = Some(scaas_tui::ui::text::inert_value("placed: order 0xbeef"));
     let text = t.text();
     assert!(text.contains("> order 2"), "the control: {text}");
-    assert!(text.contains("placed: order 0xbeef"), "{text}");
+    assert!(text.contains("placed: order 0xbeef"), "the note: {text}");
     t.press(KeyCode::PageDown);
     let text = t.text();
     assert!(!text.contains("> order 2"), "the control: {text}");
-    assert!(text.contains("placed: order 0xbeef"), "{text}");
+    assert!(text.contains("placed: order 0xbeef"), "the note: {text}");
 }
 
 /// A dialog over the view draws its own lines: closed, the view is where it was.
