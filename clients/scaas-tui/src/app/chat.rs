@@ -419,10 +419,7 @@ impl App {
             if f.kind == Kind::Op(Op::Chat(op)) && f.busy {
                 match r {
                     Ok(()) => self.dialog = None,
-                    Err(code) => {
-                        f.busy = false;
-                        f.note = Some(code);
-                    }
+                    Err(code) => f.again(Some(code)),
                 }
             }
         }

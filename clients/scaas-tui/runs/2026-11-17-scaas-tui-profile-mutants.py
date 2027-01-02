@@ -22,7 +22,8 @@ SE = "clients/scaas-tui/src/vm/seeds.rs"
 LP = "clients/scaas-tui/src/user_profile.rs"
 MUTANTS = [
     ("a hidden user profile's name drawn in its prompt",
-     [(SE, "            Field::secret(\"profile name\"),\n", "            Field::text(\"profile name\", 64),\n")],
+     [(SE, "pub fn profile_hidden() -> Form {\n        let f = vec![\n            Field::secret(\"profile name\"),\n",
+       "pub fn profile_hidden() -> Form {\n        let f = vec![\n            Field::text(\"profile name\", 64),\n")],
      R + "a_hidden_name_is_never_drawn"),
     ("the chat's answers in a store in memory",
      [(LP, "    let store = Arc::new(pqchat_core::profile_store::ProfileStore::new(part));\n",

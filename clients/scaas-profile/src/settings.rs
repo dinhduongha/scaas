@@ -378,6 +378,20 @@ pub fn review(s: &ProfileSettings) -> Vec<ReviewItem> {
     out
 }
 
+/// The item ids (ascending) of the endpoints [`review`] lists whose URL is plain `http`: what is sent there can be read and
+/// changed on its way. Rust-only: [`Setting`] carries the host alone.
+pub fn plain_http(s: &ProfileSettings) -> Vec<u32> {
+    // `walk` visits the chain profiles and their endpoints in this order
+    let urls = s.chains.values().flat_map(|c| &c.endpoints);
+    review(s)
+        .into_iter()
+        .filter(|i| matches!(i.setting, Setting::Endpoint { .. }))
+        .zip(urls)
+        .filter(|(_, e)| e.url.starts_with("http://"))
+        .map(|(i, _)| i.id)
+        .collect()
+}
+
 /// What an import keeps of `s` (spec §10.1): the items kept without a confirm, and the ones `confirmed` names by item id.
 pub fn filter(s: &ProfileSettings, confirmed: &[u32]) -> ProfileSettings {
     walk(s, |id, _, kept| kept || confirmed.contains(&id))

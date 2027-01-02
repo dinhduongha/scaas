@@ -231,6 +231,16 @@ pub enum Kind {
     ProfileHidden,
     /// a new passphrase for the open user profile, twice
     ProfileProtect,
+    /// plan S9a. A new visible user profile's name
+    ProfileCreate,
+    /// a new hidden one's name and passphrase, each twice, all secret fields
+    ProfileCreateHidden,
+    /// the open one's name typed again (a hidden one's a secret field), its passphrase, the file's twice, the file
+    ProfileExport,
+    /// an export's file and its passphrase
+    ProfileImport,
+    /// an opened export: one answer a setting to confirm, another name, the new passphrase twice
+    ProfileChoices,
     /// the Matrix data of the time before the user profile: `yes` removes it, `no` keeps it
     #[cfg(feature = "pqchat")]
     OldMatrix,
@@ -259,6 +269,10 @@ impl Kind {
             Kind::ProfileOpen => "Open the user profile",
             Kind::ProfileHidden => "Open a hidden user profile",
             Kind::ProfileProtect => "Set the user profile's passphrase",
+            Kind::ProfileCreate => "A new user profile",
+            Kind::ProfileCreateHidden => "A new hidden user profile",
+            Kind::ProfileExport => "Export the user profile",
+            Kind::ProfileImport | Kind::ProfileChoices => "Import a user profile",
             #[cfg(feature = "pqchat")]
             Kind::OldMatrix => "Older Matrix data",
             Kind::Remove => "Remove",
@@ -294,6 +308,8 @@ pub struct Form {
     pub then: Option<Kind>,
     /// lines drawn before the fields (the seeds a migrated user profile holds)
     pub shown: Vec<crate::ui::text::Inert>,
+    /// the opened export this form's answers are about (plan S9a)
+    pub import: Option<super::user_profile::Preview>,
     /// what a view's form acts on (`super::target`), fixed when it opened
     pub target: super::target::Target,
 }
@@ -311,6 +327,7 @@ impl Form {
             op: None,
             then: None,
             shown: vec![],
+            import: None,
             target: Default::default(),
         }
     }
@@ -380,6 +397,63 @@ impl Form {
         f
     }
 
+    pub fn profile_create() -> Form {
+        Form::new(
+            Kind::ProfileCreate,
+            None,
+            vec![Field::text("profile name", 256)],
+        )
+    }
+
+    pub fn profile_create_hidden() -> Form {
+        let f = vec![
+            Field::secret("profile name"),
+            Field::secret("again"),
+            Field::secret("profile passphrase"),
+            Field::secret("again"),
+        ];
+        Form::new(Kind::ProfileCreateHidden, None, f)
+    }
+
+    /// `hidden`: its name is typed in a secret field.
+    pub fn profile_export(hidden: bool) -> Form {
+        let f = vec![
+            Field::new("profile name", None, hidden, 256),
+            Field::secret("profile passphrase"),
+            Field::secret("file passphrase"),
+            Field::secret("again"),
+            Field::text("new file", 1024),
+        ];
+        Form::new(Kind::ProfileExport, None, f)
+    }
+
+    pub fn profile_import() -> Form {
+        let f = vec![Field::text("file", 1024), Field::secret("file passphrase")];
+        Form::new(Kind::ProfileImport, None, f)
+    }
+
+    /// The answers about `p`: one field a setting to confirm, in [`super::user_profile::Preview::asked`]'s order, then the
+    /// three of every import.
+    pub fn profile_choices(p: super::user_profile::Preview) -> Form {
+        let mut f: Vec<Field> = (1..=p.asked().len())
+            .map(|n| Field::new("keep", u32::try_from(n).ok(), false, 8))
+            .collect();
+        f.extend([
+            Field::new("another name", None, p.review.hidden(), 256),
+            Field::secret("new passphrase"),
+            Field::secret("again"),
+        ]);
+        let mut f = Form::new(Kind::ProfileChoices, None, f);
+        for (name, t) in p.head() {
+            if !name.is_empty() {
+                f.shown.push(crate::ui::text::inert_value(name));
+            }
+            f.shown.push(t);
+        }
+        f.import = Some(p);
+        f
+    }
+
     #[cfg(feature = "pqchat")]
     pub fn old_matrix() -> Form {
         let f = vec![Field::text("remove it (yes/no)", 8)];
@@ -419,6 +493,23 @@ impl Form {
         self.busy = false;
     }
 
+    /// It takes keys again, with `note`: the one way back, from a review, a refusal or an answer. What is typed next is never
+    /// added to a secret the user cannot see: every one is wiped, the focus on the first. The plain fields stay, and so do an
+    /// import's words (typing them again is a risk of its own; drawn as filled, wiped when the form closes).
+    pub fn again(&mut self, note: Option<&'static str>) {
+        self.busy = false;
+        self.note = note;
+        let words = self.kind == Kind::Import;
+        let wiped = |x: &Field| x.secret && !(words && x.number.is_some());
+        if let Some(i) = self.fields.iter().position(wiped) {
+            self.focus = i;
+        }
+        self.fields
+            .iter_mut()
+            .filter(|x| wiped(x))
+            .for_each(Field::wipe);
+    }
+
     pub fn has_secret(&self) -> bool {
         self.fields.iter().any(|f| f.secret)
     }
@@ -445,6 +536,8 @@ pub enum Dialog {
     Review {
         seed: String,
     },
+    /// the review of a user profile's create, export or import (plan S9a): no seed's, its form in it
+    Local(Box<super::review::Review>),
     /// a prepared value refused before its review (CLI-TUI-0009): its lane or `payNo` has the operations `ops` in flight;
     /// wait (back to `form`), resend or cancel the first
     Blocked {
@@ -472,6 +565,7 @@ impl Dialog {
     pub fn seed(&self) -> Option<&str> {
         match self {
             Dialog::Form(f) => f.seed.as_deref(),
+            Dialog::Local(_) => None,
             Dialog::Reveal { seed, .. }
             | Dialog::Purge { seed }
             | Dialog::Review { seed }
@@ -485,7 +579,7 @@ impl Dialog {
     pub fn secret(&self) -> bool {
         match self {
             Dialog::Form(f) => f.has_secret() || f.kind == Kind::Check,
-            Dialog::Reveal { .. } => true,
+            Dialog::Reveal { .. } | Dialog::Local(_) => true,
             Dialog::Purge { .. }
             | Dialog::Review { .. }
             | Dialog::Blocked { .. }

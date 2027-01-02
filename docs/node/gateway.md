@@ -96,7 +96,8 @@ whose value is not enforced, or whose feature is not built, is left out.
   listed; `ua-register` is listed once it is built (SPECIFIED).
 - **`tokens`**: the registered tokens; none while the chain is paused. **`fee_recipient`**: left out when none is configured; an unbound
   fee then goes to the lane that submits. **`max_valid_for_secs`**: only `/v1/ops` refuses a longer validity, so only a family chain has
-  it. **`breaker_open`**: new work on `op`, `ua-metatx` and `ops` is answered 503.
+  it. **`breaker_open`**: new work on `op`, `ua-metatx` and `ops` and a new order on
+  `POST /v1/dex/orders` are answered 503; DEX cancels and reads are not ([intake](dex-venue.md#intake)).
 - **`dex.markets`**: the smallest base amount of a fill, and the two rates an order's signed `fee` must reach for the role it plays
   (`FEE_TOO_LOW`, [dex-venue.md](dex-venue.md)), in millionths.
   The first design's `relayer_fee_policy` (`modes`, `max_ppm`) is not announced: the relayer is paid its share of the signed DEX fee

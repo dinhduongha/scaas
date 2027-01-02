@@ -102,6 +102,11 @@ pub fn offered_rows() -> Vec<(&'static str, &'static str)> {
         .collect()
 }
 
+/// A Zether balance read under way: no time is promised.
+#[cfg(feature = "zether")]
+pub const TABLE: &str =
+    "working: the SDK may build a table for this read first, which takes longer";
+
 /// Whether the SDK's prepare of `op` runs a proof (a transfer, an unshield).
 pub fn proved(op: Op) -> bool {
     match op {

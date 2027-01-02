@@ -1,0 +1,3 @@
+# profile mutants (name | outcome | commit | test | first failure line)
+a hidden user profile's name drawn in its prompt | killed | dbdf7e677 | ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test user_profile a_hidden_name_is_never_drawn | panicked at tests/user_profile.rs:173:5:
+1 mutants, 1 killed, 0 survived, 0 not loaded, 0 other failure

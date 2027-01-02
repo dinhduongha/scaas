@@ -5,8 +5,8 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │after: leaving before you wrote them down means making a new seed.            │
 │                                                                              │
 │> label              daily 2                                                  │
-│  vault passphrase   (secret)                                                 │
-│  again              (secret)                                                 │
+│  vault passphrase   (empty)                                                  │
+│  again              (empty)                                                  │
 │                                                                              │
 │                                                                              │
 │                                                                              │

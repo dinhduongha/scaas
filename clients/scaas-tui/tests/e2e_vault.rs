@@ -249,7 +249,7 @@ async fn vault_on_anvil() {
     key(&mut p, b"\r");
     wait(&p, pty::DEADLINE, "The seed's vault passphrase");
     p.write(pass.as_bytes());
-    wait(&p, pty::DEADLINE, "(secret)");
+    wait(&p, pty::DEADLINE, "(filled)");
     p.write(b"\r");
     wait(&p, pty::DEADLINE, "> unlocked");
     println!("STEP 1 unlock: ok");

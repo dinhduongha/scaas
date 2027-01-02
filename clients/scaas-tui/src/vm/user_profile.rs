@@ -4,8 +4,9 @@
 //! typed into a secret field, goes to the SDK and is kept nowhere here. UNAUDITED.
 
 use crate::input::Action;
-use crate::ui::text::{inert_label, Inert};
-use scaas_sdk::user_profile::{same_name, UserProfileInfo};
+use crate::ui::text::{inert_label, inert_value, Inert};
+use scaas_sdk::user_profile::{same_name, EndpointList, ImportReview, Setting, UserProfileInfo};
+use std::sync::Arc;
 
 /// What a hidden user profile is called, everywhere.
 pub const HIDDEN: &str = "Hidden profile";
@@ -65,6 +66,11 @@ impl Open {
         }
     }
 
+    /// Whether it is a hidden one: its name stays out of every frame.
+    pub fn is_hidden(&self) -> bool {
+        self.name.is_none()
+    }
+
     pub fn shown(&self, ascii: bool) -> &str {
         self.name.as_ref().map_or(HIDDEN, |n| n.text(ascii))
     }
@@ -80,7 +86,7 @@ pub struct Picker {
     pub rows: Option<Vec<Row>>,
     pub sel: usize,
     pub open: Option<Open>,
-    /// an open asked and not answered
+    /// a user profile's call (an open, a create, an export, an import) asked and not answered: no second one meanwhile
     pub busy: bool,
     pub note: Option<&'static str>,
 }
@@ -181,7 +187,150 @@ impl Picker {
         if n > 0 {
             v.push(Action::Open);
         }
-        v.extend([Action::OtherProfile, Action::Help, Action::Quit]);
+        v.extend([
+            Action::OtherProfile,
+            Action::NewProfile,
+            Action::NewHiddenProfile,
+            Action::ImportProfile,
+            Action::Help,
+            Action::Quit,
+        ]);
         v
     }
 }
+
+/// A review's row: its name (none: a sentence) and its text.
+pub type Row2 = (&'static str, Inert);
+
+/// An opened export (CLI-UPR-0027): the SDK's review, its payload in memory only and wiped with its last holder (the form or
+/// the review on screen). No `Debug` of what it holds.
+#[derive(Clone)]
+pub struct Preview {
+    pub review: Arc<ImportReview>,
+    /// its settings in words, made once: a file may hold many thousands, and every frame draws them
+    asked: Arc<[(u32, Inert)]>,
+    kept: Arc<[Inert]>,
+}
+
+impl std::fmt::Debug for Preview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Preview")
+    }
+}
+
+impl PartialEq for Preview {
+    fn eq(&self, o: &Preview) -> bool {
+        Arc::ptr_eq(&self.review, &o.review)
+    }
+}
+
+impl Eq for Preview {}
+
+/// The SDK's warning codes of an import in words (an unknown one is drawn as it is).
+fn warning(code: &str) -> &str {
+    match code {
+        scaas_sdk::OTHER_STORE => {
+            "What these seeds sent from another device is not known here: pay again here only what is seen not to have landed and is past its deadline."
+        }
+        other => other,
+    }
+}
+
+/// A setting in words. Every name in it is the file's: quoted, so none reads as the TUI's words, and an endpoint's label last,
+/// after its real host; `http`: over plain http.
+fn words(s: &Setting, http: bool) -> Inert {
+    let list = |l: &EndpointList| match l {
+        EndpointList::Rpc => "node",
+        EndpointList::Gateways => "gateway",
+        EndpointList::Verifiers => "verifier",
+    };
+    inert_value(&match s {
+        Setting::Caps { chain, caps } => format!(
+            "lowered caps of {}: {}",
+            chain
+                .as_ref()
+                .map_or("every chain profile".into(), |c| format!("{c:?}")),
+            serde_json::to_string(caps).unwrap_or_default()
+        ),
+        Setting::DefaultChain(c) => format!("the default chain profile: {c:?}"),
+        Setting::StrictMajority(c) => format!("{c:?}: most of its nodes must agree"),
+        Setting::Endpoint {
+            chain,
+            list: l,
+            label,
+            host,
+        } => format!(
+            "the {} at {}{}, for {chain:?}, labelled {label:?}",
+            list(l),
+            host.as_ref()
+                .map_or(NO_HOST.into(), |h| format!("host {h}")),
+            if http { PLAIN_HTTP } else { "" }
+        ),
+        Setting::First {
+            chain,
+            list: l,
+            label,
+        } => format!(
+            "the {} labelled {label:?} of {chain:?} asked first",
+            list(l)
+        ),
+        Setting::IdleLock(0) => "no idle lock".into(),
+        Setting::IdleLock(n) => format!("the idle lock after {n} s"),
+        Setting::Clipboard => "the clipboard on".into(),
+    })
+}
+
+const NO_HOST: &str = "a host that is no plain name, so not shown";
+const PLAIN_HTTP: &str = " over plain http (others can read and change it)";
+
+impl Preview {
+    pub fn new(review: Arc<ImportReview>) -> Preview {
+        let http = review.plain_http();
+        let (kept, asked): (Vec<_>, Vec<_>) = review
+            .settings()
+            .into_iter()
+            .map(|i| {
+                let t = words(&i.setting, http.binary_search(&i.id).is_ok());
+                (i.kept, (i.id, t))
+            })
+            .partition(|(kept, _)| *kept);
+        Preview {
+            review,
+            asked: asked.into_iter().map(|(_, x)| x).collect(),
+            kept: kept.into_iter().map(|(_, (_, t))| t).collect(),
+        }
+    }
+
+    /// What the file holds, and what the user is told of any import (the user profiles' spec §10.1).
+    pub fn head(&self) -> Vec<Row2> {
+        let r = &self.review;
+        let name = match r.hidden() {
+            true => inert_value(HIDDEN),
+            false => inert_label(r.name()),
+        };
+        let held = format!(
+            "It holds {} seed(s), {} account(s).",
+            r.seeds(),
+            r.accounts()
+        );
+        let mut v = vec![("name in the file", name), ("", inert_value(&held))];
+        v.extend(r.warnings().iter().map(|w| ("", inert_value(warning(w)))));
+        v.extend(OF_AN_IMPORT.iter().map(|t| ("", inert_value(t))));
+        v
+    }
+
+    /// The settings that need the user's own confirm: item id and words.
+    pub fn asked(&self) -> &[(u32, Inert)] {
+        &self.asked
+    }
+
+    /// The settings kept without one: they only strengthen.
+    pub fn kept(&self) -> &[Inert] {
+        &self.kept
+    }
+}
+
+const OF_AN_IMPORT: [&str; 2] = [
+    "A copy of it kept elsewhere holds the same seeds.",
+    "Funds sent to its addresses belong to whoever made its seeds.",
+];

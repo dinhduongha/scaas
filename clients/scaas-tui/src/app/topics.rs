@@ -262,7 +262,14 @@ impl App {
             SubmitPath::SelfRelay { .. } => SubmitPath::Gateway,
             _ => match send::payer(f, ctx) {
                 Ok(Some(payer)) => SubmitPath::SelfRelay { payer },
-                _ => return vec![],
+                Ok(None) => return vec![],
+                Err(n) => {
+                    if let Some(r) = self.review_mut() {
+                        r.note = Some(crate::vm::review::Note::Payer(n));
+                        r.redrawn();
+                    }
+                    return vec![];
+                }
             },
         };
         // the form moved out of the review (a clone of a field never copies its value)

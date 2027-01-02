@@ -65,8 +65,8 @@ MUTANTS = [
         [
             (
                 S + "app/vault.rs",
-                '                if x.name != "payer" && x.kept.is_none() {\n',
-                '                if x.name != "payer" {\n',
+                '                if x.name != "payer" && !x.unchanged() {\n',
+                '                if x.name != "payer" && (x.kept.is_some() || !x.unchanged()) {\n',
             )
         ],
         T + "vault a_long_value_is_never_cut",

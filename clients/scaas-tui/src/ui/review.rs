@@ -66,6 +66,9 @@ pub const WRITE_PROMPT: &str = "Ctrl-Y: send this write.  Esc: stop here, this w
 /// The write before it is not final yet: no quote is asked (its simulation would revert).
 pub const WAITS: &str = "waiting for the write before this one to land; then its quote is asked";
 pub const SIGNING: &str = "signing: waiting for the SDK";
+/// A user profile's create, export or import (plan S9a): on this device, nothing signed or sent.
+pub const LOCAL_PROMPT: &str = "Ctrl-Y: do it.  Esc: back to the form.";
+const WORKING: &str = "working: waiting for the SDK";
 /// A PqChat session's stores (CLI-TUI-0031): kept on this device.
 pub const STORES_PROMPT: &str = "Ctrl-Y: use these stores from now on.  Esc: leave them unused.";
 pub const NOT_CONFIRMED: &str = "nothing was confirmed:";
@@ -289,6 +292,23 @@ pub fn doc(
 ) -> (Vec<Line<'static>>, bool) {
     let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
     let warn = look.style(Style::new().fg(Color::Yellow));
+    if let Some(rows) = &r.doc {
+        let title = r.form.as_ref().map_or("", |f| f.kind.title());
+        let mut out = vec![Line::styled(title, bold)];
+        for (name, t) in rows {
+            let text = match name.is_empty() {
+                true => t.text(look.ascii).to_string(),
+                false => format!("{name}  {}", t.text(look.ascii)),
+            };
+            out.extend(indented(&text, 0, width));
+        }
+        out.push(Line::from(""));
+        out.push(match r.busy {
+            true => Line::styled(WORKING, warn),
+            false => Line::styled(LOCAL_PROMPT, bold),
+        });
+        return (out, !r.busy);
+    }
     #[cfg(feature = "pqchat")]
     if let Some(x) = &r.stores {
         let mut out = super::chat::stores(x, look, width);
@@ -403,6 +423,7 @@ pub fn doc(
     let last = match (r.note, p.opaque, r.quoted(), r.busy) {
         (Some(Note::NothingSigned(c)), ..) => Err(format!("{NOTHING_SIGNED} {}", said(c))),
         (Some(Note::Quote(c)), ..) => Err(format!("no quote: {}; p: another path", said(c))),
+        (Some(Note::Payer(n)), ..) => Err(format!("{n}. {LEAVE}")),
         (Some(Note::NothingSent(c)), ..) => Err(format!("{NOTHING_SENT} {}", said(c))),
         (None, true, ..) => Err(OPAQUE.into()),
         (Some(Note::NotAllSigned(c)), ..) => Err(format!("{NOT_ALL_SIGNED} {}", said(c))),
@@ -431,6 +452,9 @@ pub fn doc(
     }
     (out, prompt)
 }
+
+/// The way on where no path asked can be taken.
+pub const LEAVE: &str = "Esc: leave this review, nothing is signed";
 
 /// The words of a quote's row that has no figure.
 const NO_TX: &str = "none: no transaction from you";

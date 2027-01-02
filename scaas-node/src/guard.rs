@@ -1626,6 +1626,64 @@ pub fn verify_cap(kind: u16) -> Option<u64> {
     })
 }
 
+/// The single-key kinds of CTR-DEX-0026's table, dearest first; `secp256k1` stands for its classical row.
+pub const SINGLE_KEY_KINDS: [(&str, u16); 7] = [
+    ("mldsa65", 0x0131),
+    ("mldsa44", 0x0130),
+    ("fndsa512", 0x0132),
+    ("slhdsa128s", 0x0133),
+    ("p256", 0x0101),
+    ("ed25519", 0x0102),
+    ("secp256k1", 0x0108),
+];
+
+/// NODE-DEX-0084: a settlement's own work beside its checks, taken as a liquidity plan's ([`LIQUIDITY_BASE_GAS`]).
+pub const SETTLEMENT_BASE_GAS: u64 = LIQUIDITY_BASE_GAS;
+
+/// NODE-DEX-0084, in a job of `cap` regular gas: the check of an ordinary taker, the dearest single-key kind of which two fit one
+/// settlement (at 2^24 the dearest of the table), and the room it leaves a maker's own check.
+pub fn ordinary_taker(cap: u64) -> (u64, u64) {
+    let mut caps = SINGLE_KEY_KINDS.iter().filter_map(|(_, k)| verify_cap(*k));
+    let free = cap.saturating_sub(SETTLEMENT_BASE_GAS);
+    let taker = caps.find(|c| 2 * c <= free);
+    let taker = taker.or(verify_cap(0)).unwrap_or_default();
+    (taker, free.saturating_sub(taker))
+}
+
+/// NODE-DEX-0084 point 6: the least regular gas of a job, above `cap`, whose room holds a maker's check of `gas`; `None`: none up to 2^24.
+pub fn cap_with_room(gas: u64, cap: u64) -> Option<u64> {
+    let takers = SINGLE_KEY_KINDS.iter().filter_map(|(_, k)| verify_cap(*k));
+    takers
+        .map(|taker| SETTLEMENT_BASE_GAS + taker + gas)
+        .filter(|c| (cap + 1..=MAX_TX_GAS).contains(c) && ordinary_taker(*c).1 >= gas)
+        .min()
+}
+
+/// NODE-DEX-0084 point 8: what a DEX lane with jobs of `cap` regular gas cannot match, in one line; `None`: every single-key kind rests.
+pub fn kinds_left_out(cap: u64) -> Option<String> {
+    let (_, room) = ordinary_taker(cap);
+    let names = |over: u64| {
+        let over = SINGLE_KEY_KINDS
+            .iter()
+            .filter(|(_, k)| verify_cap(*k).is_some_and(|c| c > over));
+        over.map(|(n, _)| *n).collect::<Vec<_>>().join(", ")
+    };
+    let (rest, trade) = (
+        names(room),
+        names(cap.saturating_sub(SETTLEMENT_BASE_GAS + 50_000)),
+    );
+    (!rest.is_empty()).then(|| {
+        format!(
+            "a settlement job holds {cap} gas (max_gas_per_tx, the chain's caps): no resting order of {rest}{}",
+            if trade.is_empty() {
+                String::new()
+            } else {
+                format!("; no order at all of {trade}")
+            }
+        )
+    })
+}
+
 /// `LIQUIDITY_TOO_LARGE` (spec §11, §13): every SCaaS input verifies the same signature once, so the plan needs the signer's
 /// cap times the SCaaS inputs plus its base within `budget` (min of the lane's `max_gas_per_tx` and the chain's block limit).
 pub fn liquidity_too_large(scaas_inputs: u64, kind: u16, budget: u64) -> Option<String> {
@@ -6670,6 +6728,47 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         );
         assert!(!settled_all(&ok(vec![])));
         assert!(!settled_all(&[1, 2, 3]));
+    }
+
+    /// NODE-DEX-0084 points 6 and 8: at 2^24 every single-key kind rests beside the dearest and nothing is said; at the default cap the
+    /// kinds of at most 1,600,000 trade and the line names exactly the others.
+    #[test]
+    fn a_dex_lanes_cap_says_what_it_leaves_out() {
+        assert_eq!(ordinary_taker(MAX_TX_GAS), (5_950_000, 9_827_216));
+        assert_eq!(kinds_left_out(MAX_TX_GAS), None);
+        assert_eq!(ordinary_taker(3_000_000), (400_000, 1_600_000));
+        let line = kinds_left_out(3_000_000).unwrap();
+        assert!(
+            line.contains("no resting order of mldsa65, mldsa44, fndsa512;"),
+            "{line}"
+        );
+        assert!(
+            line.ends_with("no order at all of mldsa65, mldsa44, fndsa512"),
+            "{line}"
+        );
+        for gas in [1_600_001, 2_500_000, 5_950_000, 9_827_216] {
+            let cap = cap_with_room(gas, 3_000_000).unwrap();
+            assert!(cap > 3_000_000 && ordinary_taker(cap).1 >= gas, "{cap}");
+            let less = (3_000_001..cap).step_by(997).chain([cap - 1]);
+            assert!(less.into_iter().all(|c| ordinary_taker(c).1 < gas), "{cap}");
+        }
+        assert_eq!(cap_with_room(9_827_217, 3_000_000), None);
+        // one gas below what two of a kind need, the next kind is the ordinary one
+        let caps = SINGLE_KEY_KINDS.map(|(_, k)| verify_cap(k).unwrap());
+        for w in caps.windows(2) {
+            let cap = SETTLEMENT_BASE_GAS + 2 * w[0];
+            assert_eq!(ordinary_taker(cap), (w[0], w[0]));
+            assert_eq!(ordinary_taker(cap - 1).0, w[1]);
+        }
+        // below two of the cheapest no kind fits: the room is under every kind's check, and the line names them all
+        let least = SETTLEMENT_BASE_GAS + 100_000;
+        assert_eq!(ordinary_taker(least), (50_000, 50_000));
+        assert!(!kinds_left_out(least).unwrap().contains("secp256k1"));
+        for (cap, room) in [(least - 1, 49_999), (SETTLEMENT_BASE_GAS, 0), (0, 0)] {
+            assert_eq!(ordinary_taker(cap), (50_000, room));
+            let line = kinds_left_out(cap).unwrap();
+            assert_eq!(line.matches("ed25519, secp256k1").count(), 2, "{line}");
+        }
     }
 
     /// Spec 2026-11-10-dex-liquidity.md §11: the liquidity mark, the verify budget (three mldsa65-signed SCaaS inputs do not fit

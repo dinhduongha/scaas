@@ -296,11 +296,11 @@ impl Field {
     pub fn opaque(&self) -> bool {
         matches!(self.value, Val::Opaque)
     }
-    /// An edit form's prefill (a secret one read from its buffer in place): whole, or the field keeps what is stored.
+    /// An edit form's prefill: a plain one whole, or the field keeps what is stored; a secret one stands behind its field.
     pub fn prefill(&self, x: &mut crate::input::secret::Field) {
         match &self.value {
             Val::Plain(_, t) => x.fill(t.as_bytes()),
-            Val::Secret(b) => b.with(|v| x.fill(v)),
+            Val::Secret(b) => b.with(|v| x.stand(v)),
             Val::Opaque => x.kept = Some(0),
         }
     }
