@@ -1861,7 +1861,9 @@ mod tests {
                     let (variants, len) = ([v.to_owned()], Calldata::Unsigned(0));
                     let op = OpGas::PLAIN;
                     let f = quoted_over(&chain, &opt_in, t, None, key, &variants, len, &op);
-                    let f = f.unwrap().map(|f| f.whole >= row && f.whole < row + 500_000);
+                    let f = f
+                        .unwrap()
+                        .map(|f| f.whole >= row && f.whole < row + 500_000);
                     assert_eq!(f, want.map(|_| true), "{entry} {v}");
                 }
                 assert!(seen.insert(row), "{entry} {v}: its own figure");

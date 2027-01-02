@@ -302,7 +302,11 @@ async fn a_transfers_measured_row_is_its_tokens() {
             for (has, block, want) in [
                 (true, 200_000_000, "Ok"),
                 (false, 200_000_000, "GasUnquoted"),
-                (true, 40_000_000, if opening { "GasAboveTxCap" } else { "Ok" }),
+                (
+                    true,
+                    40_000_000,
+                    if opening { "GasAboveTxCap" } else { "Ok" },
+                ),
             ] {
                 let (c, mut pr) = debit_chain(true, None).await;
                 c.lock().unwrap().block_gas_limit = block;

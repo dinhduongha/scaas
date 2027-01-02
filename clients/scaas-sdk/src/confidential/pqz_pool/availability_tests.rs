@@ -784,7 +784,8 @@ async fn a_debit_is_its_paths_row_and_its_verifiers_check() {
             .per_item
             .as_ref()
             .map_or((0, 0), |p| (p.gas * 2, p.regular.unwrap() * 2));
-        let more = row.ua_extra.unwrap_or(0) + 2 * (delta + sig * byte) + 21_000 + (1_000 + 96) * byte;
+        let more =
+            row.ua_extra.unwrap_or(0) + 2 * (delta + sig * byte) + 21_000 + (1_000 + 96) * byte;
         let base = of(figure(&c, e, eoa));
         assert_eq!(
             base,
