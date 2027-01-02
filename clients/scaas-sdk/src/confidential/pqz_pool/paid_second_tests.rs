@@ -27,7 +27,7 @@ fn code<T>(r: Result<T, SdkError>) -> &'static str {
     r.err().map_or("ok", |e| e.code())
 }
 
-/// `g` with a row of the payout with a second auditor for each of the same payout without one, at `regular` gas.
+/// `g` with a row of the payout with a second auditor for each of the same payout without one, at `regular` gas, in place of any it has.
 pub(in super::super) fn with_second(mut g: GasRows, regular: u64) -> GasRows {
     let entries = [
         "mtxPoolWithdrawHidden",
@@ -35,6 +35,7 @@ pub(in super::super) fn with_second(mut g: GasRows, regular: u64) -> GasRows {
         "mtxPoolWithdrawStepB",
         "mtxPoolPayWithTax",
     ];
+    g.base.retain(|b| !b.entry.ends_with("SecondAuditor"));
     let rows = g.base.iter().filter(|b| entries.contains(&&*b.entry));
     let twins = rows.cloned().map(|mut b| {
         b.entry += "SecondAuditor";
@@ -46,6 +47,14 @@ pub(in super::super) fn with_second(mut g: GasRows, regular: u64) -> GasRows {
     });
     let twins: Vec<_> = twins.collect();
     g.base.extend(twins);
+    g
+}
+
+/// The rows of the SDK's reference table, without those of the entry `but`.
+pub(in super::super) fn measured(but: &str) -> GasRows {
+    let t = crate::op::gas::reference_file();
+    let mut g = crate::GasTable::parse_own(t).unwrap().rows;
+    g.base.retain(|b| b.entry != but);
     g
 }
 
@@ -367,6 +376,26 @@ async fn a_payout_without_a_row_has_no_figure() {
     let r = w.told_of(&w.to_second(id)).await;
     assert_eq!(code(r), "AnonContinuationUnfit");
     assert_eq!(w.made(), 0);
+}
+
+/// The reference table's measured rows price the merged payout and both steps of the other one, below the chain's two limits; without the
+/// rows of one of them the payout that needs it is `GasUnquoted`, and the others are not.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_payout_is_quoted_by_its_measured_rows() {
+    let [hidden, a, b] =
+        ["Hidden", "StepA", "StepB"].map(|e| format!("mtxPoolWithdraw{e}SecondAuditor"));
+    for merged in [true, false] {
+        let (mut w, id) = held(merged).await;
+        w.node.c.lock().unwrap().block_gas_limit = 60_000_000;
+        for but in ["", &hidden, &a, &b] {
+            w.over_at(&[], measured(but)).await;
+            let needs = !but.is_empty() && merged == (but == hidden);
+            let want = if needs { "GasUnquoted" } else { "ok" };
+            let r = w.told_of(&w.to_second(id)).await;
+            assert_eq!(code(r), want, "merged {merged}, without {but}");
+        }
+        assert_eq!(w.made(), 0);
+    }
 }
 
 /// SAU-0033, SAU-0039: what a step A with a second auditor owes is the step B with the same one, its UA and the reference out of state

@@ -1,0 +1,82 @@
+# Gas rows of the forms with a second auditor C and of OFFCHAIN debits: one measuring with Forge, local, 2027-01-02. UNAUDITED.
+# Set n2304-kmax4096, `isolate`. The other sets' pins are CI's. The rows: smartcontracts/evm/test/vectors/sdk_gas/, from there by
+# clients/scaas-sdk/gas/generate.py to gas/reference/. "cf3bf7167+" is that commit with the tests of fc8356852 not committed yet.
+# No form at this set needs two blobs, so there is no such row. No cap, ceiling or pin is raised.
+
+step | commit | rc | counts
+sdk_gas.py check | 143bad8d2, then with the two later rows | 0 | 21,048 keys, then 21,056, in 9 files
+SdkGasConfPqz.t.sol | 6feef0848 | 0 | 31 passed
+SdkGasConfPqzSecond.t.sol | 6feef0848 | 0 | 22 passed
+PoolWithdrawTaxGas.t.sol | 6feef0848 | 0 | 8 passed, 3 skipped
+SdkGasConfPqzTax.t.sol | cf3bf7167+ | 0 | 22 passed
+SdkGasConfPqzOffchain.t.sol | cf3bf7167+ | 0 | 56 passed
+PqzPoolSyntheticRows.t.sol | cf3bf7167+ | 0 | 40 passed
+PoolSecondAuditorGas.t.sol | cf3bf7167+ | 0 | 10 passed
+ZetherSecondTaxGas.t.sol | cf3bf7167+ | 0 | 6 passed
+ZetherTaxGas.t.sol | cf3bf7167+ | 0 | 9 passed, 3 skipped
+SdkGasConfZetherSecond.t.sol | 143bad8d2 | 0 | 28 passed
+# before the last change of sgPinKey and sgReadKey (memory only); repeated on the merged tree, at the end of this file:
+SdkGasConfPqzSecondTax.t.sol | cf3bf7167+ | 0 | 22 passed
+SdkGasPoolPqzTax.t.sol | cf3bf7167+ | 0 | 10 passed
+SdkGasPoolPqzSecondTax.t.sol | cf3bf7167+ | 0 | 10 passed
+SdkGasConfZether.t.sol | cf3bf7167+ | 0 | 16 passed
+PoolSecondAuditor.t.sol | cf3bf7167+ | 0 | 23 passed
+ZetherSecondAuditorTaxed.t.sol | cf3bf7167+ | 0 | 32 passed
+PqzSecondAuditorTax.t.sol | cf3bf7167+ | 0 | 46 passed
+# the SDK over the new table
+scaas-sdk library tests, every feature of the confidential kinds | 45ad97a2b | 0 | 970 passed, 1 ignored; dev e3ab86520 was merged into the tree while they ran
+gas-own-table mutants | 83834058b | 0 | 4 killed of 4
+gasW3 mutants, the bounds of a table from outside | 83834058b | 0 | 6 killed of 6
+sdk-gas-states DEBIT, the row whose text moved | 83834058b | 0 | 1 killed of 1
+pqz-pool-l4 36b, the three rows whose text moved | 4ac8c7323 | 0 | 3 killed of 3
+release libraries, dev's table -> this one | 4ac8c7323 | 0 | wasm32 48,214,169 -> 49,951,788 B; native 112,505,608 -> 114,242,312 B
+scaas-sdk library, filters gas pool fit tax quote | 370bece44 | 101 | 700 passed, 1 failed (the count of the pool's rows, 21 -> 22), 1 ignored
+reference_pool_rows_are_variants_that_run | 83834058b | 0 | 1 passed
+confidential_pqz_pool, confidential_pqz, confidential_tax, confidential, pqz_pool_surface | 370bece44 | 0 | 11, 92, 45, 55, 3 passed
+
+# Forms over 2^24 regular or over 60 M regular + state; whole transactions, calldata and the intrinsic gas included.
+# Zether transfer with C, the SDK's figure: payees | both: regular | both: regular + state | C alone: regular | C alone: regular + state
+13 | 16,147,960 | 63,443,960 | fits | fits
+14 | 17,297,352 | 68,117,352 | 16,560,352 | 61,701,352
+15 | 18,457,744 | 72,802,744 | 17,668,744 | 65,942,744
+16 | 19,630,136 | 77,500,136 | 18,788,136 | 70,196,136
+# with a fee paid to each payee: both, 12 payees 15,280,137 and 60,323,097; C alone, 14 payees 16,866,382 and 63,476,182
+# Largest payee count that fits 2^24 / a 60 M block: both 13 / 12 (13 / 11 with that fee); C alone 14 / 13 (13 / 13 with it)
+
+# PQZ, every calldata byte at the non-zero price, 15,000 intrinsic: form | C alone: regular; regular + state | both: the same
+transfer, 8 payees | 15,471,436; 83,375,417 | outside the cap of 4
+taxed transfer, opening | 7,406,488; 58,243,798 (63.6 M with two envelopes) | 7,570,328; 61,222,838
+taxed transfer, opening, hidden fee | 9,642,904; 83,820,364 | 9,946,008; 89,613,108
+step B, opening token | 14,404,504; 61,918,654 | 14,515,096; 64,801,606
+taxed step B, hidden fee | fits | 18,579,083; 62,750,183
+taxed step B, opening, hidden fee | 18,340,760; 72,150,860 | 18,568,088; 77,867,828
+
+# The hidden withdraw from the Zether pool, two forms the owner allowed later the same day. Tree: 42c010968 with the test, committed after.
+PoolWithdrawHidden.t.sol, PoolHiddenFixture.t.sol | 42c010968+ | 0 | 17 passed
+zether-pool-vectors hiddens-gas --check | 42c010968+ | 0 | 2 rows current
+# form, pending untouched | execution: regular; state | transaction, 21,000 and 16 a byte of calldata: regular; regular + state
+bundle, auditor link | 4,349,601; 4,787,370 | 4,458,217; 9,245,587
+compact, auditor copy | 3,836,287; 3,024,810 | 3,944,391; 6,969,201
+# Both fit 2^24 and 60 M. The row all.lineage.link.no-delivery.bundle.first held the compact form's 8,002,028 before.
+# Not measured, no row: bundle with the link, compact with the link, compact without it, each to a pending with its first point or both.
+
+# On 9f03ffdea (#278 and #281 merged), after CI's two reds. Each file on its own.
+# 1. SdkGasConfPqzSecondTax: nine `ua_` rows of the opening forms 20 gas under. They were measured before the opening token of
+#    SdkGasConfPqzTaxBase got an id of its own, and only the base's file was measured again after it. The id is in the token's address and
+#    so in what the UA signs; Secp256k1Verifier's `v != 27 && v != 28` costs 20 gas more for a `v` of 28. One run, both ids, inline proof:
+#    form | v, regular at the id before | v, regular at the id now
+S1F0A0 | 27, 2,059,353 | 28, 2,059,373
+S1F0A1 | 27, 2,143,027 | 27, 2,143,027
+S1F1A0 | 27, 2,700,389 | 28, 2,700,409
+S1F1A1 | 27, 2,823,718 | 28, 2,823,738
+# 2. ZetherDeploy: the deploy's fit check named the taxed pool payment without a second auditor as the largest entry.
+step | commit | rc | counts
+SdkGasConfPqzSecondTax.t.sol, before | 9f03ffdea | 1 | the four forms' tests of the opening token failed
+SdkGasConfPqzSecondTax.t.sol, measured again, then held | 9f03ffdea+ | 0 | 22 passed; SDK reference table byte-identical
+SdkGasPoolPqzTax.t.sol, SdkGasPoolPqzSecondTax.t.sol | 9f03ffdea+ | 0 | 10, 10 passed
+SdkGasConfPqzTax.t.sol, SdkGasConfZether.t.sol | 9f03ffdea+ | 0 | 22, 16 passed
+PoolSecondAuditor.t.sol, ZetherSecondAuditorTaxed.t.sol | 9f03ffdea+ | 0 | 23, 32 passed
+PqzSecondAuditorTax.t.sol | 9f03ffdea+ | 0 | 46 passed
+ZetherDeploy.t.sol, PublicWrapsDeploy.t.sol | 9f03ffdea+ | 0 | 14, 4 passed
+PqzPoolGas.t.sol, its tests over the whole file; PqzPoolRelease.t.sol test_deployChecksTheCreationFit | 9f03ffdea+ | 0 | 3, 1 passed
+deploy.sh evm on a local anvil, release build, DEPLOY_ZETHER=1 | 9f03ffdea+ | 0 | 163 transactions, kinds 10 and 11 have code

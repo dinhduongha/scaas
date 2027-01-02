@@ -499,7 +499,7 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
     /// The 13 pairs of legs and bounds the tax modes and the fee floors make (T1 of 0 % among them; T2 above a fee floor has the
     /// bounds of T3 or T2 above a fee rate, which cost more), each with 0, 1 and 2 envelopes and a reference
     /// (`ZetherTaxGas.t.sol`'s rows).
-    function _sdkForms(string memory c, address t) private {
+    function _sdkForms(string memory c, address t) internal {
         for (uint8 n; n < 3; ++n) {
             uint32 i;
             for (uint8 m; m < 5; ++m) {

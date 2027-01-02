@@ -19,6 +19,7 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {IPqzTaxedPayment} from "../../src/pqz/IPqzTaxedPayment.sol";
+import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 
 /// What the rows of the two taxed payments of the kinds 12 and 13 share, the balance's here and the pool's
@@ -139,7 +140,6 @@ abstract contract SdkGasPqzTaxRows is PqzTaxFixture, SdkGasPqzFix, SdkGasMetered
 /// asked for), `memo` the memo of a token whose every payment is compact, `version` a first debit at key version 1 (its record's second
 /// word), `credit` a pending credit of another's transfer folded, `materialised` an `acc` in state words, no hint.
 abstract contract SdkGasConfPqzTaxBase is SdkGasPqzTaxRows {
-    string internal constant ENTRY = "pqz_mtxConfidentialPayWithTax_";
     address internal constant LISTER = address(0xA0D);
     uint256 internal constant MAX_PROOF = 98_304;
 
@@ -159,11 +159,17 @@ abstract contract SdkGasConfPqzTaxBase is SdkGasPqzTaxRows {
     uint256 internal sCredits;
     bool internal sList;
 
-    function _entry() internal pure override returns (string memory) {
-        return ENTRY;
+    /// The token in force is `OFFCHAIN`, and what its forms' names end in (`offchain`, `offchainhash` where its record keeps the proof's
+    /// hash alone and the call carries no proof); empty on a token without openings that asks the precompile, and on an opening
+    /// token whose call carries the proof, which is `OFFCHAIN` always.
+    bool internal tOff;
+    string internal tTag;
+
+    function _entry() internal pure virtual override returns (string memory) {
+        return "pqz_mtxConfidentialPayWithTax_";
     }
 
-    function _taxCfg() internal view override returns (IFactoryToken.TokenConfig memory c) {
+    function _taxCfg() internal view virtual override returns (IFactoryToken.TokenConfig memory c) {
         c = super._taxCfg();
         if (sList) c.features |= uint256(1) << GovernanceBits.AUDITOR;
     }
@@ -189,25 +195,41 @@ abstract contract SdkGasConfPqzTaxBase is SdkGasPqzTaxRows {
     /// the token carries openings
     bool internal tokOpens;
 
-    function _proofLen(Form memory x) internal pure returns (uint256) {
+    function _proofLen(Form memory x) internal pure virtual returns (uint256) {
         uint256[8] memory plen = [uint256(50_018), 50_679, 66_713, 67_935, 64_718, 65_467, 79_549, 80_602];
         return plen[(x.s ? 4 : 0) + (x.f ? 2 : 0) + (x.a ? 1 : 0)];
     }
 
-    function _calldata(Form memory x, With memory k) internal returns (bytes memory) {
+    /// The proof of the call, none where the token's record keeps its hash alone.
+    function _proofOf(Form memory x, With memory k) internal view returns (bytes memory) {
+        if (pCarry == PqzCore.CARRY_HASH) return "";
+        return new bytes(k.proof == 0 ? _proofLen(x) : k.proof);
+    }
+
+    /// The verdict of an `OFFCHAIN` token's verifier over `st` under `psid`.
+    function _verdictT(bytes memory st, bytes memory proof, bytes32 psid)
+        internal
+        view
+        returns (IPqzToken.PqzSignedVerdict memory)
+    {
+        IPqzToken.PqzVerdict memory y =
+            _verdict(tok, st, proof.length == 0 ? bytes("the proof the verifier had") : proof);
+        y.proofSystemId = psid;
+        return _sign(tok, VKEY, y);
+    }
+
+    function _calldata(Form memory x, With memory k) internal virtual returns (bytes memory) {
         IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(x.s, x.f, x.a, 1);
         if (k.envelopes != 0) _envelopes(t, true, k.envelopes == 2);
         if (k.withRef) t.sealedRef = _blob(77, 80);
         if (k.kv != 0) (t.keyVersion, t.p) = (k.kv, tok.pqzAccount(alice, k.kv).pendingCount);
-        bytes memory proof = new bytes(k.proof == 0 ? _proofLen(x) : k.proof);
+        bytes memory proof = _proofOf(x, k);
         MetaTxLib.UAEnvelope memory u = _sgE(0);
         bytes32 named = k.auditor == 0 ? PqzNamed.aud(address(tok), t) : k.auditor;
         IPqzToken.PqzSignedVerdict memory v = noVerdict();
-        if (x.s) {
+        if (tOff) {
             bytes memory st = _tax().taxStatement(t, named, 0, k.check, _uaBindingOf(tok, u));
-            IPqzToken.PqzVerdict memory y = _verdict(tok, st, proof);
-            y.proofSystemId = PqzSet.PQZL_TAX_SPLIT_ID;
-            v = _sign(tok, VKEY, y);
+            v = _verdictT(st, proof, x.s ? PqzSet.PQZL_TAX_SPLIT_ID : PqzSet.PQZL_TAX_ID);
         }
         string memory who = string.concat(
             '"auditorUA":"', vm.toString(named), '","auditorKeyVersion":0,"auditorCheck":', vm.toString(k.check), ","
@@ -229,12 +251,13 @@ abstract contract SdkGasConfPqzTaxBase is SdkGasPqzTaxRows {
         vm.clearMockedCalls();
         if (k.envelopes != 0) _kem(bob, 3, keccak256("kem0"));
         if (k.envelopes == 2) _kem(carol, 4, keccak256("kem1"));
-        if (!x.s) vm.etch(PQZ, address(new RowBurner(_price(x.f, x.a))).code);
+        // an `OFFCHAIN` token never calls it
+        vm.etch(PQZ, tOff ? bytes(hex"fe") : address(new RowBurner(_price(x.f, x.a))).code);
         vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
     }
 
     /// Op 16's price of the form with `S` = 0.
-    function _price(bool f, bool a_) internal view returns (uint256) {
+    function _price(bool f, bool a_) internal view virtual returns (uint256) {
         uint256 len = f
             ? (a_ ? PqzSet.STMT_TRANSFER_TAX_011 : PqzSet.STMT_TRANSFER_TAX_010)
             : (a_ ? PqzSet.STMT_TRANSFER_TAX_001 : PqzSet.STMT_TRANSFER_TAX_000);
@@ -266,25 +289,25 @@ abstract contract SdkGasConfPqzTaxBase is SdkGasPqzTaxRows {
         With memory k;
         for (uint256 i; i < 4; ++i) {
             Form memory x = Form(s, i & 2 != 0, i & 1 != 0);
-            string memory v = string.concat(_name(x), _variant());
+            string memory v = string.concat(_name(x), tTag, _variant());
             Gas memory first = _exec(x, k);
             sState = 1;
             Gas memory g = _exec(x, k);
             sState = 0;
             _raise(g, first.regular, first.state);
-            _pinGas(string.concat(ENTRY, "fresh_", v), g.regular, g.state);
+            _pinGas(string.concat(_entry(), "fresh_", v), g.regular, g.state);
             if (!x.f) {
                 sgFee = 1;
                 Gas memory fee = _exec(x, k);
                 sgFee = 0;
-                _pinMore(string.concat(ENTRY, "fee_", v), g, fee, first);
+                _pinMore(string.concat(_entry(), "fee_", v), g, fee, first);
             }
             uint256 snap = vm.snapshotState();
             _sgUaFund(address(tok), vm.addr(sgPk), type(uint256).max);
             (sgKind, sgKeyData, sgSk) = (sgUaKind, sgUaKey, sgUaSk);
             Gas memory ua = _exec(x, k);
             vm.revertToState(snap);
-            _pinMore(string.concat(ENTRY, "ua_", v), g, ua, first);
+            _pinMore(string.concat(_entry(), "ua_", v), g, ua, first);
         }
     }
 
@@ -306,9 +329,36 @@ abstract contract SdkGasConfPqzTaxBase is SdkGasPqzTaxRows {
     }
 
     function _opens() internal {
-        _useOffchain(true, "gas-opening");
-        tokOpens = true;
+        _offs(true);
+    }
+
+    /// A fresh `OFFCHAIN` token, with openings or without.
+    ///
+    /// Its id is in its address and so in what a signer signs: the secp256k1 verifier takes 20 gas more for a `v` of 28 than of 27, and
+    /// another id moves about half of the `ua_` rows by it, in the files of this contract's children too.
+    function _offs(bool open) internal {
+        _useOffchain(open, open ? bytes32("gas-opening") : bytes32("gas-offchain"));
+        (tOff, tokOpens) = (true, open);
         _units();
+    }
+
+    /// Without openings, the verdict in the precompile's place.
+    function test_sdkGas_pqzTaxFormsOffchain() public {
+        tTag = "offchain";
+        _offs(false);
+        _forms(false);
+    }
+
+    function test_sdkGas_pqzTaxFormsOffchainHash() public {
+        (pCarry, tTag) = (PqzCore.CARRY_HASH, "offchainhash");
+        _offs(false);
+        _forms(false);
+    }
+
+    function test_sdkGas_pqzTaxFormsOpeningHash() public {
+        (pCarry, tTag) = (PqzCore.CARRY_HASH, "offchainhash");
+        _opens();
+        _forms(true);
     }
 
     // ------------------------------------------------------------------ the parts

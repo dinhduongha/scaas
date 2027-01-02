@@ -140,7 +140,7 @@ const DISCLOSE_SECOND: &str = "verifyTransferAmountSecondAuditor";
 /// The disclosures, which name an amount: no store carries one (VS-0031).
 pub const DISCLOSURES: [&str; 2] = [DISCLOSE, DISCLOSE_SECOND];
 
-fn entry_of(name: &str) -> Result<&'static str, Refusal> {
+pub(crate) fn entry_of(name: &str) -> Result<&'static str, Refusal> {
     let known = ENTRIES.into_iter().find(|e| *e == name);
     known.ok_or_else(|| refuse("UNKNOWN_ENTRY", name.chars().take(64).collect::<String>()))
 }
@@ -798,7 +798,39 @@ impl Operation {
     }
 }
 
+/// What a signer checks a proof against, by either route, and keeps of it.
+pub(crate) struct Call<'a> {
+    pub chain_id: U256,
+    pub token: Address,
+    pub op: &'a Operation,
+    pub statement: &'a Bytes,
+    pub proof: &'a Bytes,
+}
+
+impl Call<'_> {
+    /// What a signer keeps of it once answered valid (VS-0027): `abi.encode(chainId, token, op, proof)`, `op` as the request has it. No
+    /// party, authentication, id or time beside what the operation itself spells.
+    pub fn kept(&self) -> Vec<u8> {
+        tuple(&[
+            wide(self.chain_id),
+            fixed(self.token.into_word()),
+            self.op.part(),
+            dynamic(self.proof),
+        ])
+    }
+}
+
 impl Request {
+    pub(crate) fn call(&self) -> Call<'_> {
+        Call {
+            chain_id: self.chain_id,
+            token: self.token,
+            op: &self.op,
+            statement: &self.statement,
+            proof: &self.proof,
+        }
+    }
+
     fn tuple(&self, auth: bool) -> Vec<u8> {
         let sig = |slot| {
             if auth && self.op.plan.auth() == slot {
@@ -828,17 +860,6 @@ impl Request {
     /// `abi.encode(PqzVerifyRequestWire)`.
     pub fn abi(&self) -> Vec<u8> {
         tuple(&[Part::Dynamic(self.tuple(true))])
-    }
-
-    /// What a signer keeps of it once answered valid (VS-0027): `abi.encode(chainId, token, op, proof)`, `op` as the request has it. No
-    /// party, authentication, id or time beside what the operation itself spells.
-    pub(crate) fn kept(&self) -> Vec<u8> {
-        tuple(&[
-            wide(self.chain_id),
-            fixed(self.token.into_word()),
-            self.op.part(),
-            dynamic(&self.proof),
-        ])
     }
 
     /// VS-0002's id: the hash of the same bytes, the authentication empty.
@@ -880,6 +901,11 @@ alloy::sol! {
     struct ResultWire {
         uint8 v; bytes32 requestId; bytes32 writer; uint8 outcome; PqzVerdict pqzVerdict; UASig pqzVerdictSig; MemberSig part;
         RefusalWire refusal;
+    }
+    /// Of a token whose transactions may carry the proof's hash alone (VS-0081).
+    struct HeldResultWire {
+        uint8 v; bytes32 requestId; bytes32 writer; uint8 outcome; PqzVerdict pqzVerdict; UASig pqzVerdictSig; MemberSig part;
+        RefusalWire refusal; bool kept; string keptReason;
     }
 }
 
@@ -945,6 +971,32 @@ pub fn read_row(row: &[u8], encoding: Encoding, sig_max: usize) -> Option<Reques
 
 // ------------------------------------------------------------------ a result
 
+/// Whether the proof behind a verdict is kept (VS-0081), or why not: said where the token's transactions may carry the hash alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Held {
+    Yes,
+    No(&'static str),
+}
+
+impl Held {
+    /// No room is left for it.
+    pub const FULL: Self = Self::No("PROOF_STORE_FULL");
+    /// The signer keeps none, or never one of this entry: a disclosure's.
+    pub const OFF: Self = Self::No("PROOFS_NOT_KEPT");
+
+    fn json(self) -> String {
+        match self {
+            Self::Yes => r#""kept": true"#.into(),
+            Self::No(why) => format!(r#""kept": false, "keptReason": "{why}""#),
+        }
+    }
+}
+
+/// The answer to a proof handed over again.
+pub(crate) fn held_json(h: Held) -> String {
+    format!("{{{}}}", h.json())
+}
+
 /// VS-0010's outcomes.
 #[derive(Clone, Debug)]
 pub enum Outcome {
@@ -952,11 +1004,14 @@ pub enum Outcome {
         verdict: PqzVerdict,
         key_data: Bytes,
         signature: Bytes,
+        /// `None`: the chain carries the token's proofs, and the result says nothing of it
+        held: Option<Held>,
     },
     Part {
         verdict: PqzVerdict,
         index: u16,
         sig: Bytes,
+        held: Option<Held>,
     },
     Refusal {
         code: String,
@@ -970,6 +1025,13 @@ impl Outcome {
         Outcome::Refusal {
             code: code.into(),
             detail: stated(detail),
+        }
+    }
+
+    pub(crate) fn held(&self) -> Option<Held> {
+        match self {
+            Outcome::Verdict { held, .. } | Outcome::Part { held, .. } => *held,
+            Outcome::Refusal { .. } => None,
         }
     }
 }
@@ -1010,6 +1072,7 @@ pub fn result_json(id: B256, writer: B256, o: &Outcome) -> String {
             verdict,
             key_data,
             signature,
+            ..
         } => {
             let sig = format!(
                 r#"{{"keyData": "{key_data}", "signature": "{signature}", "members": []}}"#
@@ -1024,6 +1087,7 @@ pub fn result_json(id: B256, writer: B256, o: &Outcome) -> String {
             verdict,
             index,
             sig,
+            ..
         } => {
             let part = format!(r#"{{"index": {index}, "members": [], "sig": "{sig}"}}"#);
             (
@@ -1036,10 +1100,15 @@ pub fn result_json(id: B256, writer: B256, o: &Outcome) -> String {
             ("refusal", format!(r#""refusal": {r}"#))
         }
     };
+    let rest = match o.held() {
+        Some(h) => format!("{rest}, {}", h.json()),
+        None => rest,
+    };
     format!(r#"{{"v": 1, "requestId": "{id}", "writer": "{writer}", "outcome": "{name}", {rest}}}"#)
 }
 
-/// The same result as `abi.encode(PqzVerifyResultWire)`: a field the outcome does not name is zero or empty.
+/// The same result as `abi.encode(PqzVerifyResultWire)`: a field the outcome does not name is zero or empty. One that says whether the
+/// proof is kept is the longer struct, with the two fields of it at its end.
 pub fn result_abi(id: B256, writer: B256, o: &Outcome) -> Vec<u8> {
     let mut w = ResultWire {
         v: 1,
@@ -1060,6 +1129,7 @@ pub fn result_abi(id: B256, writer: B256, o: &Outcome) -> Vec<u8> {
             verdict,
             key_data,
             signature,
+            ..
         } => {
             (w.outcome, w.pqzVerdict) = (1, verdict.clone());
             (w.pqzVerdictSig.keyData, w.pqzVerdictSig.signature) =
@@ -1069,6 +1139,7 @@ pub fn result_abi(id: B256, writer: B256, o: &Outcome) -> Vec<u8> {
             verdict,
             index,
             sig,
+            ..
         } => {
             (w.outcome, w.pqzVerdict) = (2, verdict.clone());
             (w.part.index, w.part.sig) = (*index, sig.clone());
@@ -1082,12 +1153,34 @@ pub fn result_abi(id: B256, writer: B256, o: &Outcome) -> Vec<u8> {
             };
         }
     }
-    w.abi_encode()
+    let Some(h) = o.held() else {
+        return w.abi_encode();
+    };
+    HeldResultWire {
+        v: w.v,
+        requestId: w.requestId,
+        writer: w.writer,
+        outcome: w.outcome,
+        pqzVerdict: w.pqzVerdict,
+        pqzVerdictSig: w.pqzVerdictSig,
+        part: w.part,
+        refusal: w.refusal,
+        kept: h == Held::Yes,
+        keptReason: match h {
+            Held::Yes => String::new(),
+            Held::No(why) => why.into(),
+        },
+    }
+    .abi_encode()
 }
 
 const LEAN: &[&str] = &["/v1/pqz-verify"];
 const OLD: &[&str] = &["/v1/pqz-verdict"];
 const BOTH: &[&str] = &["/v1/pqz-verify", "/v1/pqz-verdict"];
+/// The route of the kept proofs (VS-0081), which takes one handed over again and answers one kept; with the routes before it.
+const KEPT: &[&str] = &["/v1/pqz-kept-proof"];
+const OLD_KEPT: &[&str] = &["/v1/pqz-verdict", "/v1/pqz-kept-proof"];
+const ALL: &[&str] = &["/v1/pqz-verify", "/v1/pqz-verdict", "/v1/pqz-kept-proof"];
 
 /// VS-0034's row of the result `result`, bytes as its record keeps them, in the record's encoding.
 pub fn result_row(e: Encoding, id: B256, writer: B256, expires_at: u64, result: &[u8]) -> Vec<u8> {
@@ -1113,49 +1206,54 @@ pub fn result_row(e: Encoding, id: B256, writer: B256, expires_at: u64, result: 
 /// ends in a record: `/v1/pqz-verify` answers it inside a `200` result, the old route alone as an error body. 404: an id the signer
 /// does not hold. The two of a second auditor are in no error body: the lean route ends them in a record, and the old one has no such
 /// entry.
-pub const CODES: [(&str, u16, &[&str]); 42] = [
+pub const CODES: [(&str, u16, &[&str]); 47] = [
     ("AUDITOR_KEY_MOVED", 422, OLD),
     ("AUDITOR_REFUSED", 422, OLD),
-    ("BAD_REQUEST", 400, BOTH),
-    ("BODY_TIMEOUT", 408, BOTH),
-    ("BODY_TOO_LARGE", 413, BOTH),
-    ("BUSY", 503, BOTH),
-    ("CHAIN_MISMATCH", 422, BOTH),
-    ("FOREIGN_CHAIN_UID", 422, BOTH),
-    ("FOREIGN_REGISTRY", 422, BOTH),
-    ("JSON_TOO_DEEP", 400, BOTH),
+    ("BAD_REQUEST", 400, ALL),
+    ("BODY_TIMEOUT", 408, ALL),
+    ("BODY_TOO_LARGE", 413, ALL),
+    ("BUSY", 503, ALL),
+    ("CHAIN_MISMATCH", 422, ALL),
+    ("FOREIGN_CHAIN_UID", 422, ALL),
+    ("FOREIGN_REGISTRY", 422, ALL),
+    ("HAND_OVER_LIMITED", 429, KEPT),
+    ("JSON_TOO_DEEP", 400, ALL),
     ("KEY_MISMATCH", 422, OLD),
     ("KEY_NOT_STORED", 422, OLD),
     ("KEY_OWNED_ELSEWHERE", 422, OLD),
     ("KEY_RECORD_FULL", 503, OLD),
     ("KEY_SINK_MISMATCH", 422, OLD),
-    ("NOT_A_TOKEN", 422, BOTH),
-    ("NOT_THIS_VERIFIER", 422, BOTH),
-    ("OP_NOT_SERVED", 422, BOTH),
+    ("NOT_A_TOKEN", 422, ALL),
+    ("NOT_THIS_VERIFIER", 422, ALL),
+    ("OP_NOT_SERVED", 422, ALL),
     ("POP_HASH", 422, OLD),
     ("POP_INVALID", 422, OLD),
     ("POP_NOT_STORED", 422, OLD),
-    ("PROOF_SYSTEM", 422, BOTH),
-    ("PROOF_TOO_LARGE", 422, BOTH),
-    ("RATE_LIMITED", 429, BOTH),
+    ("PROOF_NOT_LANDED", 422, KEPT),
+    ("PROOF_ON_CHAIN", 422, KEPT),
+    ("PROOF_SYSTEM", 422, ALL),
+    ("PROOF_TOO_LARGE", 422, ALL),
+    ("RATE_LIMITED", 429, ALL),
     ("REQUEST_EXPIRED", 422, BOTH),
     ("RESULT_TOO_LARGE", 422, OLD),
-    ("RPC_NO_MAJORITY", 503, BOTH),
-    ("RPC_UNAVAILABLE", 503, BOTH),
+    ("RPC_NO_MAJORITY", 503, ALL),
+    ("RPC_UNAVAILABLE", 503, ALL),
     ("SECOND_AUDITOR_KEY_MOVED", 422, &[]),
     ("SECOND_AUDITOR_REFUSED", 422, &[]),
-    ("STATEMENT_LENGTH", 422, BOTH),
-    ("STATEMENT_MISMATCH", 422, OLD),
-    ("STATEMENT_PROOF_SYSTEM", 422, BOTH),
-    ("STATEMENT_VIEW_REVERTED", 422, OLD),
+    ("STATEMENT_BLOCK", 422, KEPT),
+    ("STATEMENT_LENGTH", 422, ALL),
+    ("STATEMENT_MISMATCH", 422, OLD_KEPT),
+    ("STATEMENT_PROOF_SYSTEM", 422, ALL),
+    ("STATEMENT_VIEW_REVERTED", 422, OLD_KEPT),
     ("SUBJECT_MISMATCH", 422, BOTH),
     ("SUBJECT_SIG_INVALID", 422, BOTH),
-    ("UNKNOWN_ENTRY", 400, BOTH),
-    ("UNKNOWN_RELEASE", 422, BOTH),
+    ("UNKNOWN_ENTRY", 400, ALL),
+    ("UNKNOWN_KEPT_PROOF", 404, KEPT),
+    ("UNKNOWN_RELEASE", 422, ALL),
     ("UNKNOWN_REQUEST", 404, LEAN),
     ("VALID_UNTIL_RANGE", 422, BOTH),
-    ("VERDICT_ZERO", 422, OLD),
-    ("VERIFIER_FAULT", 503, BOTH),
+    ("VERDICT_ZERO", 422, OLD_KEPT),
+    ("VERIFIER_FAULT", 503, ALL),
 ];
 
 /// A pending record's answer, whatever the request's encoding.

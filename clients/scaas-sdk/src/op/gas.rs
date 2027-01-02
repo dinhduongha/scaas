@@ -884,7 +884,8 @@ fn base_part(
         let mut regular = b.regular.unwrap_or(b.gas).saturating_add(bytes.1);
         // a fee paid to every leg, which a row without its figure says nothing of
         let named = |p: &Option<GasPerItem>| p.as_ref().is_some_and(|p| p.item == PAID_LEGS);
-        if (op.count)(PAID_LEGS).is_some_and(|n| n > 0) && !named(&b.per_item_also) {
+        let named = named(&b.per_item) || named(&b.per_item_also);
+        if (op.count)(PAID_LEGS).is_some_and(|n| n > 0) && !named {
             uncounted.set(true);
             return None;
         }
@@ -1831,6 +1832,45 @@ mod tests {
         }
     }
 
+    /// Over the compiled table: an `OFFCHAIN` token's transfer to one payee, whole or by its hash, with the sealed opening or without, takes
+    /// its own row, by the sum its fit reads and by the quote's own lookup; without that row neither has a figure, whatever the other
+    /// three say.
+    #[cfg(feature = "pqz")]
+    #[test]
+    fn an_offchain_debit_takes_its_own_compiled_row() {
+        let whole = GasTable::parse_own(reference_file()).unwrap();
+        let (chain, opt_in) = (GasRows::default(), all(&[REFERENCE]));
+        let shape = serde_json::Value::Null;
+        for entry in [
+            "mtxConfidentialTransferSingle",
+            "mtxConfidentialTransferSingleCompact",
+        ] {
+            let mut seen = std::collections::BTreeSet::new();
+            for (proof, opening) in [(true, false), (false, false), (true, true), (false, true)] {
+                let v = offchain(proof, opening);
+                let key = (entry, "pqz", NATIVE_EVM, true);
+                let of = |b: &GasBase| b.key() == (entry, "pqz", true);
+                let own = |b: &GasBase| of(b) && b.variant.as_deref() == Some(v);
+                let row = whole.rows.base.iter().find(|b| own(b)).unwrap().gas;
+                let mut none = whole.clone();
+                none.rows.base.retain(|b| !own(b));
+                for (t, want) in [(&whole, Some(row)), (&none, None)] {
+                    let t = std::slice::from_ref(t);
+                    let sum = debit_sum((&chain, &opt_in, t), key, Some(v), (&shape, false), &[]);
+                    assert_eq!(sum.unwrap().map(|s| s.0 .1), want, "{entry} {v}");
+                    let (variants, len) = ([v.to_owned()], Calldata::Unsigned(0));
+                    let op = OpGas::PLAIN;
+                    let f = quoted_over(&chain, &opt_in, t, None, key, &variants, len, &op);
+                    let f = f
+                        .unwrap()
+                        .map(|f| f.whole >= row && f.whole < row + 500_000);
+                    assert_eq!(f, want.map(|_| true), "{entry} {v}");
+                }
+                assert!(seen.insert(row), "{entry} {v}: its own figure");
+            }
+        }
+    }
+
     fn table(name: &str, rows: GasRows) -> GasTable {
         GasTable {
             name: name.into(),
@@ -1926,7 +1966,7 @@ mod tests {
     /// with the margin under 2^24, the whole with every wrap above it, and 65 refused (never extrapolated).
     #[test]
     fn rekey_quote_takes_the_rows_regular_part() {
-        let t = GasTable::parse(reference_file()).unwrap();
+        let t = GasTable::parse_own(reference_file()).unwrap();
         let b = t
             .rows
             .base
@@ -1986,7 +2026,7 @@ mod tests {
     /// whole slope counted as regular does not (the control); above the largest length measured `GasCountUnknown`.
     #[test]
     fn store_message_quoted_to_its_pins() {
-        let mut t = GasTable::parse(reference_file()).unwrap();
+        let mut t = GasTable::parse_own(reference_file()).unwrap();
         let reference = [REFERENCE.to_string()];
         let empty = GasRows::default();
         let pins = sdk_gas_pins();
@@ -2527,8 +2567,9 @@ mod tests {
         for bad in bad {
             assert!(GasTable::parse(&bad).is_err(), "{bad}");
         }
-        // 1,000 distinct base rows and 24 or 25 verify rows: the bound counts both (control: 1,024 parse)
-        let many = (0..1_000)
+        // 4,000 distinct base rows and 96 or 97 verify rows: the bound counts both (controls: 4,096 parse, and no bound on the
+        // compiled table)
+        let many = (0..4_000)
             .map(|i| b(98_000, 97_947).replace("mtxPay", &format!("e{i}")))
             .collect::<Vec<_>>()
             .join(",");
@@ -2538,16 +2579,18 @@ mod tests {
                 .collect::<Vec<_>>()
                 .join(",")
         };
-        assert!(GasTable::parse(&file(&many, &verify(24))).is_ok());
+        assert!(GasTable::parse(&file(&many, &verify(96))).is_ok());
+        let over = file(&many, &verify(97));
         assert!(
-            GasTable::parse(&file(&many, &verify(25))).is_err(),
-            "more than 1,024 rows, base and verify together"
+            GasTable::parse(&over).is_err(),
+            "more than 4,096 rows, base and verify together"
         );
-        // W3: a sound table padded to exactly 1 MiB parses; one byte more is refused
+        assert!(GasTable::parse_own(&over).is_ok());
+        // a sound table padded to exactly 4 MiB parses; one byte more is refused
         let one = file(&b(98_000, 97_947), "");
-        let at = format!("{one}{}", " ".repeat(1024 * 1024 - one.len()));
-        assert!(GasTable::parse(&at).is_ok(), "a table of exactly 1 MiB");
-        assert!(GasTable::parse(&format!("{at} ")).is_err(), "above 1 MiB");
+        let at = format!("{one}{}", " ".repeat(4 * 1024 * 1024 - one.len()));
+        assert!(GasTable::parse(&at).is_ok(), "a table of exactly 4 MiB");
+        assert!(GasTable::parse(&format!("{at} ")).is_err(), "above 4 MiB");
     }
 
     /// Wave-2 review B-2: a base row's second count (`item_also`, `per_item_also`) is read beside a first; alone, with its
@@ -2668,7 +2711,7 @@ mod tests {
     /// The SCaaS reference table parses, is named `reference`, and is EVM.
     #[test]
     fn reference_file_parses() {
-        let t = GasTable::parse(reference_file()).unwrap();
+        let t = GasTable::parse_own(reference_file()).unwrap();
         assert_eq!((t.name.as_str(), t.family.as_str()), (REFERENCE, "evm"));
         assert!(!t.rows.base.is_empty() && !t.rows.verify.is_empty());
     }
@@ -2966,11 +3009,13 @@ mod tests {
             .iter()
             .find(|v| v["signer"] == 0x0131 && v.get("depth").is_none());
         let check = check.unwrap()["gas"].as_u64().unwrap();
-        // beside the entries of a statement, the pool's three with one signature, measured with the same holder
+        // beside the entries of a statement, the pool's three and a scoped key's registration with one signature, measured with the same
+        // holder
         let one = [
             "mtxPoolDepositPublic",
             "mtxPoolRagequit",
             "mtxPoolPostAspRoot",
+            "setPqzScopedKey",
         ];
         let mut entries = std::collections::BTreeSet::new();
         for r in t["base"].as_array().unwrap() {
@@ -2997,8 +3042,8 @@ mod tests {
                 assert!(sum >= was && sum - was < 2_000, "{sum} for {was}: {r}");
             }
         }
-        // every entry of a statement, and the three
-        assert_eq!(entries.len(), 8 + one.len(), "{entries:?}");
+        // every entry of a statement, and the four
+        assert_eq!(entries.len(), 11 + one.len(), "{entries:?}");
     }
 
     /// The counts of a transfer to `legs` that pays them nothing (`decoyFee` 0), as [`item_count`] reads them from its message.
@@ -3028,7 +3073,7 @@ mod tests {
         use crate::tax::fit::{execution, TaxForm};
         const MLDSA65: u16 = 0x0131;
         const SOFT: u64 = 19_000_000;
-        let tables = [GasTable::parse(reference_file()).unwrap()];
+        let tables = [GasTable::parse_own(reference_file()).unwrap()];
         let opt_in = all(&[REFERENCE]);
         let hard = &tables[0].rows.verify;
         let hard = hard
@@ -3082,7 +3127,7 @@ mod tests {
     #[test]
     fn a_multi_transfers_figure_is_its_measurement_at_each_count() {
         const DEAREST: u16 = 0x0135;
-        let tables = [GasTable::parse(reference_file()).unwrap()];
+        let tables = [GasTable::parse_own(reference_file()).unwrap()];
         let opt_in = all(&[REFERENCE]);
         let m = sdk_gas_pins();
         let check = m["verify_0x0131_delta"].as_u64().unwrap();
@@ -3131,7 +3176,7 @@ mod tests {
     #[cfg(feature = "pqz")]
     #[test]
     fn a_pqz_debit_is_quoted_by_the_state_of_its_account() {
-        let tables = [GasTable::parse(reference_file()).unwrap()];
+        let tables = [GasTable::parse_own(reference_file()).unwrap()];
         let opt_in = all(&[REFERENCE]);
         let (chain, m) = (GasRows::default(), sdk_gas_pins());
         let of = (&chain, &opt_in[..], &tables[..]);
@@ -3198,6 +3243,47 @@ mod tests {
             }
         }
         assert_eq!(seen, 6 * 5 + 4 + 5 + 5 + 2);
+        // the forms with a second auditor add the same parts to a row of their own
+        let second = "mtxConfidentialTransferSecondAuditor";
+        for (form, tag) in [
+            ("legs-4.audited.inline", "legs4_audited_inline"),
+            ("legs-8.no-copy.inline", "legs8_nocopy_inline"),
+            ("legs-4.audited.commit", "legs4_audited_commit"),
+        ] {
+            let states: [(&str, &[(&str, u64)]); 9] = [
+                ("n0", &[(credit, 0)]),
+                ("n1", &[(credit, 1)]),
+                ("n16", &[(credit, 16)]),
+                ("blob", &[(credit, 1)]),
+                ("words", &[(words, 1)]),
+                ("log", &[("pqz.log", 1)]),
+                ("version", &[("pqz.version", 1)]),
+                ("shared", &[(epoch, 1)]),
+                ("listed", &[(epoch, 1)]),
+            ];
+            let n = match form {
+                "legs-4.audited.inline" => 9,
+                "legs-8.no-copy.inline" => 7,
+                _ => 5,
+            };
+            for (state, parts) in &states[..n] {
+                let key = (second, "pqz", NATIVE_EVM, true);
+                let sum = debit_sum(of, key, Some(form), (&shape, false), parts).unwrap();
+                let ((regular, whole), _) = sum.unwrap();
+                let pin = |p: &str| {
+                    let k = format!("pqz_{second}_{tag}_state_{state}{p}");
+                    m[&k].as_u64().unwrap_or_else(|| panic!("{k}"))
+                };
+                // the recipients' check reads the group of each payee, as above
+                let flag = if *state == "listed" { 20_000 } else { 0 };
+                let over = (whole + check).checked_sub(pin(""));
+                let part = (regular + check + flag).checked_sub(pin("_regular"));
+                assert!(
+                    over.is_some() && part.is_some(),
+                    "{form} {state}: {over:?} {part:?}"
+                );
+            }
+        }
         // a part the table has no row of is no figure, and no part at all is the row alone
         let mut none = tables[0].clone();
         none.rows.base.retain(|b| b.kind != credit);
@@ -3216,7 +3302,7 @@ mod tests {
     fn an_audited_zether_transfer_has_a_row_of_its_own() {
         const BLOCK: u64 = 60_000_000;
         let kinds = ["normal", "normal_reg", "wrapped", "wrapped_reg"];
-        let tables = [GasTable::parse(reference_file()).unwrap()];
+        let tables = [GasTable::parse_own(reference_file()).unwrap()];
         let opt_in = all(&[REFERENCE]);
         let m = sdk_gas_pins();
         let whole = |entry: &str, audited: bool, legs: u64, bytes: usize| {
@@ -3304,11 +3390,16 @@ mod tests {
     #[cfg(all(feature = "pqz", feature = "zether"))]
     #[test]
     fn a_fee_paid_to_every_leg_is_counted() {
-        let mut tables = [GasTable::parse(reference_file()).unwrap()];
+        let mut tables = [GasTable::parse_own(reference_file()).unwrap()];
         let opt_in = all(&[REFERENCE]);
         let m = sdk_gas_pins();
         let check = m["verify_0x0131_delta"].as_u64().unwrap();
-        let at = |tables: &[GasTable], (kind, entry), variant, legs: usize, fee: &str| {
+        type Key<'a> = (&'a str, &'a str);
+        let at = |tables: &[GasTable],
+                  (kind, entry): Key,
+                  variant: Option<&str>,
+                  legs: usize,
+                  fee: &str| {
             let message = serde_json::json!({"args": {"legs": vec![(); legs], "decoyFee": fee}});
             let none = serde_json::Value::Null;
             let op = OpGas {
@@ -3352,6 +3443,28 @@ mod tests {
             }
         }
         assert_eq!(seen, 2 * 4 * 2 * 2);
+        // the forms with a second auditor: a row a count of payees, so its one count is the credits'
+        let second = "mtxConfidentialTransferSecondAuditor";
+        let forms = (2..=16).flat_map(|n| [("zether", n, true), ("zether", n, false)]);
+        let pqz = [(2, true), (4, true), (2, false), (4, false), (8, false)];
+        let forms = forms.chain(pqz.map(|(n, both)| ("pqz", n, both)));
+        for ((kind, legs, both), how) in forms.flat_map(|f| [(f, "inline"), (f, "commit")]) {
+            let (copy, tag) = [("no-copy", "nocopy"), ("audited", "audited")][usize::from(both)];
+            let variant = format!("legs-{legs}.{copy}.{how}");
+            let held = if kind == "pqz" { check } else { 0 };
+            let of = |fee| at(&tables, (kind, second), Some(&variant), legs, fee).unwrap();
+            for (fee, credits) in [("0", 0), ("1", legs + 1)] {
+                let pre = format!("{kind}_{second}_legs{legs}_{tag}_{how}_n{credits}_fresh");
+                let of_kind = ["normal", "wrapped", "normal_reg", "wrapped_reg"];
+                let pin = |p| worst(&m, &pre, &of_kind, p).unwrap() - held;
+                assert!(
+                    of(fee).0 >= pin("") && of(fee).1 >= pin("_regular"),
+                    "{pre}: {:?}",
+                    of(fee)
+                );
+                assert_eq!(of("0").0 < pin(""), fee == "1", "{pre}: the control");
+            }
+        }
         for b in &mut tables[0].rows.base {
             b.per_item_also = None;
         }
@@ -3636,6 +3749,27 @@ mod tests {
         assert_eq!(ours, names);
     }
 
+    /// A chain's own table with every form measured, the compiled table's text given from outside, is taken. The bounds of a table's
+    /// size and rows hold what comes from outside alone: the compiled table over them opens, and every other check holds it too.
+    #[test]
+    fn the_compiled_table_is_not_held_to_the_bounds_of_one_from_outside() {
+        assert!(GasTable::parse_own(reference_file()).is_ok());
+        assert!(GasTable::parse(reference_file()).is_ok());
+        let long = format!("{}{}", reference_file(), " ".repeat(4 * 1024 * 1024));
+        assert!(GasTable::parse_own(&long).is_ok());
+        assert_eq!(GasTable::parse(&long).unwrap_err().code(), "Argument");
+        let fault = |edit: &dyn Fn(&mut serde_json::Value)| {
+            let mut t: serde_json::Value = serde_json::from_str(reference_file()).unwrap();
+            edit(&mut t["base"][0]);
+            GasTable::parse_own(&t.to_string()).map_or_else(|e| e.code(), |_| "Ok")
+        };
+        assert_eq!(fault(&|_| ()), "Ok", "the control");
+        assert_eq!(fault(&|r| r["note"] = 1.into()), "GasFieldUnknown");
+        let off =
+            |r: &mut serde_json::Value| r["gas"] = (r["gas"].as_u64().unwrap() + 1_000).into();
+        assert_eq!(fault(&off), "Argument", "not its measurement rounded up");
+    }
+
     /// Review X-9 (ARCH-POS-0041): a contract file holds `base` and `verify` row lists only; a list of another type or any
     /// other key leaves the merged table empty, which `GasTable::parse` refuses (the control: the two lists merge).
     #[test]
@@ -3687,7 +3821,7 @@ mod tests {
     fn sampled_end_to_end_check() {
         let m = sdk_gas_pins();
         let key = |k: &str| m[k].as_u64().unwrap_or_else(|| panic!("{k}"));
-        let t = GasTable::parse(reference_file()).unwrap();
+        let t = GasTable::parse_own(reference_file()).unwrap();
         let mut out = vec![];
         for signer in [NATIVE_EVM, 0x0101, 0x0102, 0x0108] {
             let s = format!("sample_{signer:04x}");
@@ -4321,7 +4455,7 @@ mod tests {
             assert!(GasTable::parse(&t).is_ok(), "control: {what}");
         }
         assert!(
-            GasTable::parse(reference_file()).is_ok(),
+            GasTable::parse_own(reference_file()).is_ok(),
             "control: the reference table"
         );
         for t in [
@@ -4960,7 +5094,7 @@ mod tests {
         use super::super::prepared::signed_rows;
         use super::super::prepared::{BY_FORM, BY_VARIANT, QUOTABLE, UNMEASURED};
         use scaas_ua::wallet::entries::unsigned_rows;
-        let t = GasTable::parse(reference_file()).unwrap();
+        let t = GasTable::parse_own(reference_file()).unwrap();
         let mut preparable: Vec<(String, String)> = signed_rows()
             .filter(|r| !r.entry.is_empty()) // a struct without an entry of its own
             .flat_map(|r| r.kinds.iter().map(|k| (r.entry.to_string(), k.to_string())))
@@ -5038,7 +5172,7 @@ mod tests {
     /// (`GasCountUnknown`), never a figure at a count of 0.
     #[test]
     fn gas_bls_multi_rows_quote_by_members() {
-        let t = GasTable::parse(reference_file()).unwrap();
+        let t = GasTable::parse_own(reference_file()).unwrap();
         let b = t
             .rows
             .base
@@ -5153,7 +5287,7 @@ mod tests {
             (MSIG_MEMBER_BYTES, MSIG_MEMORY_DIVISOR),
             (pin("member_bytes"), pin("memory_divisor"))
         );
-        let t = GasTable::parse(reference_file()).unwrap();
+        let t = GasTable::parse_own(reference_file()).unwrap();
         let empty = GasRows {
             base: vec![],
             verify: vec![],
@@ -5232,7 +5366,7 @@ mod tests {
     /// takes above them is added after signing (G3), once.
     #[test]
     fn msig_quote_counts_its_slots_bytes() {
-        let t = GasTable::parse(reference_file()).unwrap();
+        let t = GasTable::parse_own(reference_file()).unwrap();
         let empty = GasRows {
             base: vec![],
             verify: vec![],
@@ -5591,7 +5725,7 @@ mod tests {
     /// (the cheaper); a chain's own row of no path and a row keyed by the bound registry answer first, as measured there.
     #[test]
     fn a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row() {
-        let t = GasTable::parse(reference_file()).unwrap();
+        let t = GasTable::parse_own(reference_file()).unwrap();
         for k in crate::line::P256 {
             let at = |path: Option<&str>| {
                 let mut of = t.rows.verify.iter().filter(|v| v.signer == k);
@@ -5639,7 +5773,7 @@ mod tests {
             (0x0134, CACHE_PATH),
             (0x0132, crate::config::GAS_SOLIDITY_PATH),
         ] {
-            let reference = GasTable::parse(reference_file()).unwrap();
+            let reference = GasTable::parse_own(reference_file()).unwrap();
             let of = |own: &GasRows, reg, pre: bool| {
                 let on: &[u16] = if pre { &[k] } else { &[] };
                 let t = std::slice::from_ref(&reference);
@@ -5687,7 +5821,7 @@ mod tests {
     /// never the precompile's (the cheaper) and never the `uncached` one, which no registry accepts, not even as the only row left.
     #[test]
     fn a_software_check_is_quoted_by_its_cached_row_alone() {
-        let mut rows = GasTable::parse(reference_file()).unwrap().rows;
+        let mut rows = GasTable::parse_own(reference_file()).unwrap().rows;
         for k in [0x0130u16, 0x0131, 0x0134] {
             let at = |path: Option<&str>| {
                 let mut of = rows.verify.iter().filter(|v| v.signer == k);

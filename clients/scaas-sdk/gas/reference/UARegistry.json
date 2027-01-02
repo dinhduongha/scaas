@@ -1346,6 +1346,49 @@
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, REGISTER raised 2026-12-13: REGISTER 2,232,000 + 3 a word of its 48,919-byte input = 2,236,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof the set's self-test R_REG vector (30,386 bytes)"
     },
     {
+      "entry": "setPqzScopedKey",
+      "kind": "pqz",
+      "fresh": true,
+      "gas": 29180000,
+      "measured": 29179637,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_setPqzScopedKey_fresh_normal-verify_0x0131_delta",
+      "regular": {
+        "gas": 402000,
+        "measured": 401867,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_setPqzScopedKey_fresh_normal_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the holder's first key for a token; its signature is checked by a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile) at ML-DSA-65's price; measured by the meter (test/gas/SdkGasMeter.sol); the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "setPqzScopedKey",
+      "kind": "pqz",
+      "fresh": true,
+      "gas": 32043000,
+      "measured": 32042176,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_setPqzScopedKey_opening_fresh_normal-verify_0x0131_delta",
+      "regular": {
+        "gas": 532000,
+        "measured": 531826,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_setPqzScopedKey_opening_fresh_normal_regular-verify_0x0131_delta"
+      },
+      "stand_in": "the holder's first key for a token, with the opening's KEM key; its signature is checked by a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile) at ML-DSA-65's price; measured by the meter (test/gas/SdkGasMeter.sol); the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind",
+      "variant": "opening=1"
+    },
+    {
+      "entry": "storePqzScopedPop",
+      "kind": "pqz",
+      "fresh": true,
+      "gas": 50184000,
+      "measured": 50183352,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_storePqzScopedPop_fresh_normal,pqz_storePqzScopedPop_fresh_normal_opening",
+      "regular": {
+        "gas": 2921000,
+        "measured": 2920122,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_storePqzScopedPop_fresh_normal_regular,pqz_storePqzScopedPop_fresh_normal_opening_regular"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, REGISTER raised 2026-12-13: REGISTER 2,232,000 + 3 a word of its 48,919-byte input = 2,236,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof fillers of the set's lengths, the proof's the calibrated row's"
+    },
+    {
       "entry": "registerMsig",
       "kind": "msig-inner",
       "fresh": true,

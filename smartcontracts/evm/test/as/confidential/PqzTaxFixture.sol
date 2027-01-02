@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {PqzRegFixture} from "./PqzRegFixture.sol";
 import {PqzOffchainBase} from "../../pqz/helpers/PqzOffchainBase.sol";
+import {schedulePrice} from "../../pqz/helpers/PqzPrices.sol";
 import {PqzNamedBase} from "../../merge/PqzPairs.t.sol";
 import {noVerdict} from "../../pqz/helpers/PqzVerdicts.sol";
 import {PQZ_UID} from "../../pqz/helpers/PqzRegistryBase.sol";
@@ -65,7 +66,7 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
         c.reg.taxRecipient = nid(address(0x7A0));
     }
 
-    function _make(bytes32 s) internal returns (address t) {
+    function _make(bytes32 s) internal virtual returns (address t) {
         t = factory.createToken(_kind(), 1, abi.encode(_taxCfg()), s);
         if (vMode == PqzCore.OFFCHAIN) {
             bytes32[5] memory us = [alice, bob, carol, aud, feeUA];
@@ -446,26 +447,7 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
         assertEq(_slice(d, 288, d.length - 288), body, "key, u, v");
     }
 
-    /// The price of the row `(op, id, stmtLen)` in the schedule in force last of the node's own file, whose rows are the committed set's.
     function _schedulePrice(uint256 op, bytes32 id, uint256 stmtLen) internal view returns (uint256) {
-        string memory j = vm.readFile("../../pqz-core/nethermind/chain/engine-pqz.json");
-        uint256 last;
-        while (vm.keyExistsJson(j, string.concat(".schedules[", vm.toString(last + 1), "]"))) ++last;
-        string memory rows = string.concat(".schedules[", vm.toString(last), "].pqz[");
-        for (uint256 i;; ++i) {
-            string memory r = string.concat(rows, vm.toString(i), "]");
-            try vm.parseJsonUint(j, string.concat(r, ".op")) returns (uint256 o) {
-                if (o != op) continue;
-            } catch {
-                revert(
-                    string.concat(
-                        "engine-pqz.json: no price of op ", vm.toString(op), " at ", vm.toString(stmtLen), " bytes"
-                    )
-                );
-            }
-            if (vm.parseJsonUint(j, string.concat(r, ".stmtLen")) != stmtLen) continue;
-            if (vm.parseJsonBytes32(j, string.concat(r, ".id")) != id) continue;
-            return vm.parseJsonUint(j, string.concat(r, ".gas"));
-        }
+        return schedulePrice(op, id, stmtLen);
     }
 }

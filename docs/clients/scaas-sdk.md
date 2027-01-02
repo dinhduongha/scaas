@@ -292,9 +292,9 @@ the verdict: the verify row of the verifier's kind, of an `msig` its row at the 
 verdict the verifier's signers may give; the `PRECOMPILE` row never answers. No row of the path, or none of the check, is
 `GasUnquoted`, and a roll-over adds no check, since it asks no verdict. A debit's row is named by its token and by what it carries,
 and none stands in for another: `path=offchain` with the proof, `path=offchain,carry=hash` without it (a `HASH` token's alone; no debit of
-this SDK leaves it out), and each with `,opening=1` on a token with the sealed opening (`an_opening_debit_is_priced_by_its_own_row`). **The reference table has the path's rows for the pool's measured
-entries alone:** until the plain debits' are measured (the landing plan's Task 15), a self-relay of one on an `OFFCHAIN`
-token is `GasUnquoted` there, and a gateway takes it with the gas reported as unquoted. By default the total cap is the block gas limit as the
+this SDK leaves it out), and each with `,opening=1` on a token with the sealed opening (`an_opening_debit_is_priced_by_its_own_row`).
+**The reference table has the path's rows** for the pool's measured entries, the plain debits and the taxed payment from the balance, a
+token that carries the proof's hash its own (the landing plan's Task 15), each with the one native verdict check in it. By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
 `Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
 `max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a user profile's settings open (review E-1: a user profile's cap
@@ -322,6 +322,13 @@ self-relay path. The job API is server-side only, never in an end-user build ([N
 gateway for the entry and no payer: `SubmitPathNone`. **Write ahead:** sign, write the operation with its signed body (public data) to
 the SDK's state, then simulate and send (a refused simulation is tracked as `SimRefused`, never an error; that simulation carries the signed calldata, and it runs after the user's confirmation, before which no signed calldata leaves the device: SPECIFIED for a registration's writes, [CLI-SDK-0030](../decisions/CLI-SDK-0030.md)'s Changes of 2026-12-13); from the signature on the send completes whatever happens to the caller; a row written but not sent is sent
 at restart, a row sent is never sent again automatically, only by the user's `resend` of the same bytes. **`submit` returns the operation's id once its row is written; every send result after that is an event, never an error of `submit`** (owner 2026-11-17), so no caller reads a send error as "not paid".
+
+**Bounds of the SDK's parse.** A gas table given as text from outside (`GasTable::parse`: an opt-in data file, one an app or a module
+hands in) is refused above 4,096 rows over both arrays or above 4 MiB (owner 2027-01-02, [CLI-SDK-0030](../decisions/CLI-SDK-0030.md); BUILT,
+UNAUDITED; 1,024 rows and 1 MiB before): a chain's own table with every form measured, 1,858 rows, is taken. The table compiled into
+the SDK goes through the same checks, every one of them, without these two bounds (`GasTable::parse_own`; controller call 2027-01-02,
+owner: no, the owner may override; BUILT, UNAUDITED): it is the release's own data, generated, compared with the measurement in CI,
+and no input. The generator prints the compiled table's rows and bytes.
 
 <a id="sdk-bls-multi"></a>**`bls12381-multi` groups (`0x0121`; BUILT `6e16ea8d3`, `ed0b3ab37`; UNAUDITED).** A group is a signer
 `KeyRef::BlsMulti {seed, account, index, key_data}`: one member key of an open seed (`ua_key(0x0121, account, 0)`,
@@ -731,7 +738,7 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   refusal does not say which leg. Name another one. The token's refusals come before anything is signed or proved:
   `SecondAuditorRequired`, `SecondAuditorKeyMissing`, `SecondAuditorAsParty`; every other payment asked for one is
   `SecondAuditorFormUnsupported` with nothing read.
-  - **The fit.** A chain without a measured gas row of the form is `GasUnquoted` and no figure is guessed: no chain has one yet. A
+  - **The fit.** A chain without a measured gas row of the form is `GasUnquoted` and no figure is guessed. A
     payment from a balance above a limit is `TX_EXCEEDS_CHAIN_LIMIT`, a pool payout the pool's own refusal. A hidden fee that does
     not fit where a public one does is `HiddenFeeUnfit` with both figures; the payment with the public fee, which the review says is
     visible, is built only when the caller asks for that one.
@@ -766,8 +773,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
     payee, a tax account or a hidden fee's payee without a key the token reads is `ReceiverUnregistered`, in the review already.
   - **A token of an off-chain verifier** refuses each of them, and C's two calls with a key, as `PoolReleaseUnsupported`: one function,
     `verdict_form`, until the verifier's service takes these forms.
-  - **The fit.** As for the Zether payments above: no chain has a measured row of these forms, so each is `GasUnquoted`, and no row of
-    another form stands in. Before a pool's step A both ways out of its record are priced; where none fits, step A is refused
+  - **The fit.** As for the Zether payments above. The reference table has measured rows of these forms at `n2304-kmax4096`; a form without
+    one (eight payees with both auditors, the merged pool payout under Poseidon2) is `GasUnquoted`, as each is on a chain
+    whose tables have no row of it, and no row of another form stands in. Before a pool's step A both ways out of its record are priced; where none fits, step A is refused
     (`AnonContinuationUnfit`), and where one fits the confirmation says that only that one finishes the payment. The reference is fixed and public from
     step A on, and a step A without one says that none can be added.
   - **Step B** takes C and the reference from the record on chain, never from the caller, and C's key at the head. Where this install
@@ -816,7 +824,8 @@ more than 256 credits is taken up to that many. `prepare_pqz_owner_roll_over` is
 (`mtxRollOverSigned`): it folds up to `n` checked credits and marks the failing ones, shown in the review. A mark is for good, so it is made
 only on what a strict majority of at least three nodes said (`PolicyRefused` otherwise). The two public halves of a roll-over
 (`mtxPrepareAcc`) and the age the contract asks are not checked beforehand; the simulation shows them. No payment to several
-recipients exists on such a token (`PqzOpeningUnsupported`). A hidden deposit from it is `GasUnquoted` until its gas row is measured.
+recipients exists on such a token (`PqzOpeningUnsupported`). A hidden deposit from it has gas
+rows of its own (`op1=pqzl-split`); a chain without them is `GasUnquoted`.
 The PQZ debit e2e (`tests/e2e.rs` `e2e_pqz_debit_on_a_node`, ignored by default) ran on a local Nethermind copy with the
 precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`); anvil has no precompile.
 
@@ -965,8 +974,8 @@ check again.
 **The PQZ pool's pricing and its client of a token's verifier** (BUILT, UNAUDITED; internal, under the pool's calls).
 `src/confidential/pqz_pool/gas.rs`: the measured row of a pool
 entry by its `variant` ([PQP-0118](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0118)), a column the quote may
-not read taking the dearest row (none where one of its values is not measured), an unmeasured variant (a populated delivery, an
-opening payout) the app's figure by name, each part of a quote its own source.
+not read taking the dearest row (none where one of its values is not measured), an unmeasured variant
+the app's figure by name, each part of a quote its own source.
 `price.rs`: every transaction still to come priced before the first one is sent, at its relation's longest proof and at
 the dearest list of signers the registry accepts, on both gas sides and against the block with the slots it may create;
 only signers this configuration reaches count

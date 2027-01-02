@@ -263,6 +263,92 @@ async fn an_opening_debit_is_priced_by_its_own_row() {
     }
 }
 
+/// The rows of the SDK's reference table a debit here reads, as the chain's own.
+fn compiled_rows() -> scaas_sdk::GasRows {
+    let mut g = scaas_sdk::GasRows::default();
+    for f in ["PqzToken", "Transaction", "UARegistry"] {
+        let p = format!("{}/gas/reference/{f}.json", env!("CARGO_MANIFEST_DIR"));
+        let of: Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+        let rows = |k: &str| of.get(k).cloned().unwrap_or(serde_json::json!([]));
+        let t = serde_json::json!({"format": "scaas.gas-table", "v": 2, "name": f, "family": "evm",
+            "base": rows("base"), "verify": rows("verify")});
+        let rows = scaas_sdk::GasTable::parse(&t.to_string()).unwrap().rows;
+        g.base.extend(rows.base);
+        g.verify.extend(rows.verify);
+    }
+    g
+}
+
+/// The review of the gas rows, P2-1: over the measured rows a transfer on an `OFFCHAIN` token takes the row of its token, with the sealed
+/// opening or without, inline and compact: in its quote, and in its fit, where a block with room for the one alone refuses the other. Without
+/// its own row it has no figure, though the other's is there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_transfers_measured_row_is_its_tokens() {
+    for opening in [false, true] {
+        let variant = match opening {
+            true => "path=offchain,opening=1",
+            false => "path=offchain",
+        };
+        for (op, entry) in [
+            (1, "mtxConfidentialTransferSingle"),
+            (11, "mtxConfidentialTransferSingleCompact"),
+        ] {
+            let own = |b: &scaas_sdk::GasBase| {
+                b.entry == entry && b.kind == "pqz" && b.variant.as_deref() == Some(variant)
+            };
+            let all = compiled_rows();
+            let mine = all.base.iter().filter(|b| own(b)).map(|b| b.gas);
+            let row = mine.min().unwrap();
+            for (has, block, want) in [
+                (true, 200_000_000, "Ok"),
+                (false, 200_000_000, "GasUnquoted"),
+                (
+                    true,
+                    40_000_000,
+                    if opening { "GasAboveTxCap" } else { "Ok" },
+                ),
+            ] {
+                let (c, mut pr) = debit_chain(true, None).await;
+                c.lock().unwrap().block_gas_limit = block;
+                pr.gas = compiled_rows();
+                pr.gas.base.retain(|b| has || !own(b));
+                let (s, seed, to) = match opening {
+                    true => {
+                        let o = opened_over(false, (c, pr)).await;
+                        (o.s, o.seed, o.a)
+                    }
+                    false => {
+                        let (s, seed, _, a, _, _) = debit_on(c, pr, true).await;
+                        (s, seed, a)
+                    }
+                };
+                let what = format!("{entry} {variant}, its row {has}, block {block}");
+                let p = match debit(&s, &seed, &to, op, "100").await {
+                    Ok(p) => p,
+                    Err(e) => {
+                        assert_eq!(e.code(), want, "{what}");
+                        continue;
+                    }
+                };
+                let payer = KeyRef::Native {
+                    seed: seed.clone(),
+                    network: "evm".into(),
+                    index: 0,
+                };
+                let path = scaas_sdk::op::SubmitPath::SelfRelay { payer };
+                let q = s.op().quote(p, path).await;
+                if let Ok(q) = &q {
+                    let g = q.gas.unwrap();
+                    // the margin is half of the whole, the calldata and the two checks are under 15 M
+                    let fits = g >= row * 3 / 2 && g < (row + 15_000_000) * 3 / 2;
+                    assert!(fits, "{what}: {g} by {row}");
+                }
+                assert_eq!(code(q), want, "{what}");
+            }
+        }
+    }
+}
+
 /// ARCH-POS-0013, K3-0007, CTR-PQZ-0041: a credit that fails the holder's check ends the sum before it and is listed as not opened; a debit takes what
 /// stands before it. The holder's roll-over marks it for good, named in the review, only where a strict majority of three nodes said
 /// what it is; the signed counters are the account's. A row in flight stops holding a debit once `rollSeq` moved.

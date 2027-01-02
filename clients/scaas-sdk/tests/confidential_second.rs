@@ -628,6 +628,60 @@ async fn a_form_without_a_row_has_no_figure() {
     assert!(review(&room, &r).await.is_ok(), "control");
 }
 
+/// A chain on the SDK's reference table whose limits are above every form here, its holder's two checks run in software; the token's view says
+/// `cap`.
+async fn measured(cap: u64) -> World {
+    let named = scaas_rpc::Class::Named;
+    let w = world_with(1, named, scaas_rpc::Policy::Failover, |p| {
+        p.gas = Default::default();
+        p.gas_opt_in = vec!["reference".into()];
+        p.tx_gas_cap = Some(1 << 27);
+    })
+    .await;
+    w.all(|c| {
+        c.lock().unwrap().block_gas_limit = 200_000_000;
+        for i in [1].into_iter().chain(5..14) {
+            set_party(c, &ua(i), KIND, i, 1);
+        }
+        let max = U256::from(cap).abi_encode();
+        answer(c, TOKEN, secondAuditorBothMaxPayeesCall {}, max);
+    });
+    w
+}
+
+/// The reference table's measured rows price every form of the transfer, inline and compact, and of the taxed payment; the one form nobody
+/// measured, eight payees with both auditors, is `GasUnquoted` on a token whose view would take it.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_measured_form_is_quoted() {
+    let c = |w: &World| w.s.confidential();
+    for both in [false, true] {
+        let w = measured(8).await;
+        if both {
+            w.all(|c| set_auditor(c, &ua(4), 1));
+        }
+        for m in [1, 2, 4, 8u64] {
+            let amounts: Vec<u64> = (1..=m).collect();
+            let want = if both && m == 8 { "GasUnquoted" } else { "Ok" };
+            for compact in [false, true] {
+                let r = transfer(&w, &amounts, &ua(C));
+                let got = c(&w).pqz_transfer_second_auditor_review(r, compact).await;
+                assert_eq!(code(got), want, "{m} payees, both {both}, {compact}");
+            }
+        }
+        let hidden = PqzTaxPayment {
+            hidden_fee: Some(PqzHiddenFee {
+                payee: hx(&ua(3)),
+                amount: "3".into(),
+            }),
+            ..taxed(&w, "b")
+        };
+        // each payment its own id: a kept tax read serves the review that asked for it
+        for r in [taxed(&w, "a"), hidden] {
+            assert_eq!(code(taxed_review(&w, &r).await), "Ok", "both {both}");
+        }
+    }
+}
+
 /// A token whose verdicts are its verifier's: refused by one name until the request of a payment with a second auditor is built; the same
 /// payment without one is not.
 #[tokio::test(flavor = "multi_thread")]

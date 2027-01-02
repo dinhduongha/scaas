@@ -1,0 +1,21 @@
+# 28 mutants at commit 2c0ee3c98 (name | outcome | test)
+a-failed-store-is-a-full-one | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens no_verdict_is_signed_over_a_proof_the_store_did_not_take
+any-way-to-carry-is-the-hash | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens an_unknown_way_to_carry_a_proof_is_refused
+payout-by-the-nullifiers-record | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens every_landing_is_named_by_its_record
+no-share-of-the-unlanded | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens a_flood_pushes_out_neither_the_unlanded_nor_the_landed
+no-share-of-a-token | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens one_tokens_landings_leave_the_others_their_room
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 28 mutants at commit 2c0ee3c98 (name | outcome | test)
+a-landed-one-is-not-held | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens a_flood_pushes_out_neither_the_unlanded_nor_the_landed
+an-unlanded-one-is-not-held | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens a_flood_pushes_out_neither_the_unlanded_nor_the_landed
+gone-while-its-verdict-stands | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens a_flood_pushes_out_neither_the_unlanded_nor_the_landed
+plain-proofs-over-the-bound | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens a_proof_on_the_chain_makes_room_and_takes_none
+state-read-with-no-time-stated | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens with_no_time_stated_nothing_is_held
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 28 mutants at commit 2c0ee3c98 (name | outcome | test)
+state-read-at-every-pass | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens a_failed_read_of_state_ends_no_item
+any-revert-is-no-record | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens a_failed_read_of_state_ends_no_item
+warning-from-over-80 | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_log_says_each_hour_how_full_the_shares_are
+any-hash-is-the-landed-one | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens a_flood_of_wrong_hashes_causes_no_check
+any-arguments-are-the-checked-ones | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens a_proof_checked_here_is_taken_after_its_landing_with_its_own_arguments
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

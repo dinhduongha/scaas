@@ -550,7 +550,7 @@ EVM_UNREAD = [
     ),
     ("smartcontracts/evm/test/as/confidential/", EVM_CLIENTS, ("ZetherRegFixture.sol",)),
     ("smartcontracts/evm/test/governance/", EVM_CLIENTS, ("GovRouterTypehash.t.sol",)),
-    ("smartcontracts/evm/test/zether/pool/", EVM_CLIENTS, ("PoolWithdrawTaxGas.t.sol",)),
+    ("smartcontracts/evm/test/zether/pool/", EVM_CLIENTS, ("PoolSecondAuditorGas.t.sol", "PoolWithdrawTaxGas.t.sol")),
     ("smartcontracts/evm/test/vectors/pqz-pool-gas/", _NO_DEPLOY, ()),
     ("smartcontracts/evm/test/vectors/sdk_gas/", _NO_DEPLOY, ()),
     ("smartcontracts/evm/test/vectors/sdk_gas/", _DEPLOYS, ("ZetherToken.json",)),
@@ -1398,6 +1398,7 @@ if __name__ == "__main__":
     for p in (
         "test/new-dir/A.t.sol",
         "test/vectors/new.json",
+        "test/zether/pool/PoolSecondAuditorGas.t.sol",
         "test/zether/pool/PoolWithdrawTaxGas.t.sol",
         "test/gasx/A.sol",
     ):

@@ -166,10 +166,40 @@ TASKS["P14"] = [
         f"{_EQ}: mtx",
     ),
     (
+        "an-opening-debit-by-the-plain-measured-row",
+        [(f"{_SDK14}/src/op/prepared.rs", "offchain(true, self.sealed)", "offchain(true, false)")],
+        _sdk14("--test confidential_pqz", "opening_holder::a_transfers_measured_row_is_its_tokens"),
+        "mtxConfidentialTransferSingle path=offchain,opening=1, its row true, block 200000000",
+    ),
+    (
+        "an-opening-by-hash-by-the-row-of-none",
+        [(f"{_SDK14}/src/op/gas.rs", "(false, true) => OFFCHAIN_HASH_OPENING,", "(false, true) => OFFCHAIN_HASH,")],
+        _sdk14("--lib", "op::gas::tests::an_offchain_debit_takes_its_own_compiled_row"),
+        "its own figure",
+    ),
+    (
         "an-absent-opening-row-falls-back",
         [(f"{_SDK14}/src/op/prepared.rs", "if row != entry || self.sealed =>", "if row != entry =>")],
         _opening,
         f"{_EQ}: mtx",
+    ),
+    (
+        "a-transfer-without-the-auditors-copy-by-the-other-row",
+        [(_OF, 'if self.audited { "audited" } else { "no-copy" },', 'if true { "audited" } else { "no-copy" },')],
+        _sdk14("--test confidential_second", "every_measured_form_is_quoted"),
+        f"{_EQ}: 8 payees, both false",
+    ),
+    (
+        "a-step-b-with-a-second-auditor-by-its-twins-row",
+        [
+            (
+                f"{_POOL14}/gas.rs",
+                'Entry::StepB if m.second => "mtxPoolWithdrawStepBSecondAuditor",',
+                'Entry::StepB if m.second => "mtxPoolWithdrawStepB",',
+            )
+        ],
+        _world14("gas::tests::a_payout_with_a_second_auditor_has_its_own_rows"),
+        "panicked at",
     ),
     (
         "a-payee-without-a-key-shown",

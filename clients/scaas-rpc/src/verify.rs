@@ -75,11 +75,33 @@ pub enum PqzOutcome {
     Refusal { code: String },
 }
 
+/// Whether the signer kept the proof behind its verdict (VS-0081). No promise, and no word of it is signed: an endpoint or a store that
+/// carries the result can change it. `GET /v1/pqz-kept-proof/…` answers the proof itself, or none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PqzKept {
+    Kept,
+    /// the named reason, `PROOF_STORE_FULL` or `PROOFS_NOT_KEPT`: whoever needs the proof keeps its own copy
+    NotKept(String),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PqzResult {
     pub request_id: W,
     pub writer: W,
     pub outcome: PqzOutcome,
+    /// `None`: a refusal, or a token whose transactions carry their proofs
+    pub kept: Option<PqzKept>,
+}
+
+/// The two fields that say it, as a result has them: a reason where the proof is not kept and nowhere else, a name of 1 to 64 characters
+/// of `A`-`Z`, `0`-`9` and `_`; `None`: neither form.
+fn kept_of(kept: bool, reason: String) -> Option<PqzKept> {
+    let name = |b: u8| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_';
+    match (kept, reason.len()) {
+        (true, 0) => Some(PqzKept::Kept),
+        (false, 1..=64) if reason.bytes().all(name) => Some(PqzKept::NotKept(reason)),
+        _ => None,
+    }
 }
 
 /// An endpoint's answer.
@@ -191,6 +213,8 @@ mod json {
         pqz_verdict_sig: Option<Sig>,
         part: Option<Part>,
         refusal: Option<Refusal>,
+        kept: Option<bool>,
+        kept_reason: Option<String>,
     }
 
     /// VS-0034's row.
@@ -277,10 +301,18 @@ mod json {
                 ("refusal", (None, None, None, Some(r))) => PqzOutcome::Refusal { code: r.code()? },
                 _ => return None,
             };
+            let kept = match (self.kept, self.kept_reason) {
+                (None, None) => None,
+                (Some(_), _) if matches!(outcome, PqzOutcome::Refusal { .. }) => return None,
+                (Some(true), None) => Some(PqzKept::Kept),
+                (Some(false), Some(why)) => Some(kept_of(false, why)?),
+                _ => return None,
+            };
             (self.v == 1).then_some(PqzResult {
                 request_id: self.request_id,
                 writer: self.writer,
                 outcome,
+                kept,
             })
         }
     }
@@ -311,21 +343,54 @@ mod abi {
             Refusal refusal;
         }
         struct Row { uint8 v; bytes32 requestId; bytes32 writer; uint64 expiresAt; Wire result; }
+        // of a token whose transactions may carry the proof's hash alone (VS-0081)
+        struct KeptWire {
+            uint8 v; bytes32 requestId; bytes32 writer; uint8 outcome; Verdict pqzVerdict; Sig pqzVerdictSig; Member part;
+            Refusal refusal; bool kept; string keptReason;
+        }
+        struct KeptRow { uint8 v; bytes32 requestId; bytes32 writer; uint64 expiresAt; KeptWire result; }
+    }
+
+    /// `T` of `b`, if `b` is its own encoding of what it holds.
+    fn whole<T: SolValue + From<<T::SolType as alloy::sol_types::SolType>::RustType>>(
+        b: &[u8],
+    ) -> Option<T> {
+        T::abi_decode(b).ok().filter(|w| w.abi_encode() == b)
     }
 
     /// `None`: bytes that are not the encoding of what they decode to, or a field set the outcome does not name.
     pub fn result(b: &[u8]) -> Option<PqzResult> {
-        let w = Wire::abi_decode(b).ok()?;
-        (w.abi_encode() == b).then(|| read(w))?
+        match whole::<Wire>(b) {
+            Some(w) => read(w, None),
+            None => kept(whole::<KeptWire>(b)?),
+        }
+    }
+
+    /// The longer result: the shorter one's fields, and whether the proof is kept, which a refusal does not say.
+    fn kept(w: KeptWire) -> Option<PqzResult> {
+        let kept = kept_of(w.kept, w.keptReason)?;
+        let w = Wire {
+            v: w.v,
+            requestId: w.requestId,
+            writer: w.writer,
+            outcome: w.outcome,
+            pqzVerdict: w.pqzVerdict,
+            pqzVerdictSig: w.pqzVerdictSig,
+            part: w.part,
+            refusal: w.refusal,
+        };
+        read(w, Some(kept)).filter(|r| !matches!(r.outcome, PqzOutcome::Refusal { .. }))
     }
 
     pub fn row(b: &[u8]) -> Option<(u8, W, W, PqzResult)> {
-        let r = Row::abi_decode(b).ok()?;
-        let whole = r.abi_encode() == b;
-        whole.then_some((r.v, r.requestId.0, r.writer.0, read(r.result)?))
+        if let Some(r) = whole::<Row>(b) {
+            return Some((r.v, r.requestId.0, r.writer.0, read(r.result, None)?));
+        }
+        let r = whole::<KeptRow>(b)?;
+        Some((r.v, r.requestId.0, r.writer.0, kept(r.result)?))
     }
 
-    fn read(w: Wire) -> Option<PqzResult> {
+    fn read(w: Wire, kept: Option<PqzKept>) -> Option<PqzResult> {
         let v = &w.pqzVerdict;
         let verdict = || {
             Some(PqzVerdictFields {
@@ -371,6 +436,7 @@ mod abi {
             request_id: w.requestId.0,
             writer: w.writer.0,
             outcome,
+            kept,
         })
     }
 }

@@ -684,9 +684,9 @@ pub struct GasTable {
 }
 
 /// Bounds of a gas table's parse.
-/// W3 (owner 2026-11-19): 1 MiB, headroom over the full reference table (about 0.2 MB) and its growth.
-const GAS_TABLE_MAX_BYTES: usize = 1024 * 1024;
-const GAS_TABLE_MAX_ROWS: usize = 1_024;
+/// Owner 2027-01-02 (1 MiB and 1,024 rows before): a chain's own table with every form measured, about 2.3 MB, and its growth.
+const GAS_TABLE_MAX_BYTES: usize = 4 * 1024 * 1024;
+const GAS_TABLE_MAX_ROWS: usize = 4_096;
 const GAS_NAME_MAX: usize = 64;
 /// A per-byte part's inputs and bound (of its regular part, where it has one: calldata, memory and hashing).
 const GAS_PER_BYTE_INPUTS: [&str; 4] = ["meta.body", "data", "calldata", "args.env"];
@@ -819,7 +819,7 @@ fn rounded(gas: u64, measured: u64) -> bool {
 }
 
 impl GasTable {
-    /// Parses and checks a gas table file: at most 1 MiB and 1,024 rows (base and verify together); the format and version
+    /// Parses and checks a gas table file: at most 4 MiB and 4,096 rows (base and verify together); the format and version
     /// 2; `name`, `entry`, `kind` and a base row's optional `variant` (ZAP-0078: a part of its key) 1–64 characters of
     /// `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
     /// with `measured <= gas < measured + 1000` (owner 2026-11-19: rounded up to the next 1,000), a base row's positive (a
@@ -840,7 +840,18 @@ impl GasTable {
     /// on a base or verify row, or inside a row's `per_byte`, `per_item`, `save`, `fee_extra`, `ua_extra` or its
     /// `second_party`; PR A review, finding 1); `Argument` on any other failure.
     pub fn parse(text: &str) -> Result<GasTable, crate::SdkError> {
-        match Self::parse_inner(text) {
+        Self::parse_by(text, true)
+    }
+
+    /// The table compiled into the SDK: every check of [`Self::parse`] but the bounds on its size and its rows, which hold what comes
+    /// from outside.
+    #[cfg(feature = "evm")]
+    pub(crate) fn parse_own(text: &str) -> Result<GasTable, crate::SdkError> {
+        Self::parse_by(text, false)
+    }
+
+    fn parse_by(text: &str, bounded: bool) -> Result<GasTable, crate::SdkError> {
+        match Self::parse_inner(text, bounded) {
             Some((t, None)) => Ok(t),
             Some((_, Some(named))) => Err(named),
             None => Err(crate::SdkError::Argument),
@@ -848,8 +859,9 @@ impl GasTable {
     }
 
     /// The table, and the first fault refused by name (the row read on so the rest is still checked).
-    fn parse_inner(text: &str) -> Option<(GasTable, Option<crate::SdkError>)> {
-        if text.len() > GAS_TABLE_MAX_BYTES {
+    fn parse_inner(text: &str, bounded: bool) -> Option<(GasTable, Option<crate::SdkError>)> {
+        // before the parse, which it bounds with serde_json's own depth; the rows are counted after it
+        if bounded && text.len() > GAS_TABLE_MAX_BYTES {
             return None;
         }
         let v: serde_json::Value = serde_json::from_str(text).ok()?;
@@ -875,7 +887,7 @@ impl GasTable {
             rounded(gas, measured).then_some(gas)
         };
         let (base, verify) = (v.get("base")?.as_array()?, v.get("verify")?.as_array()?);
-        if base.len().saturating_add(verify.len()) > GAS_TABLE_MAX_ROWS {
+        if bounded && base.len().saturating_add(verify.len()) > GAS_TABLE_MAX_ROWS {
             return None;
         }
         let mut rows = GasRows::default();

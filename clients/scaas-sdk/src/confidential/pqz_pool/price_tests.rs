@@ -663,7 +663,7 @@ fn signer_capped_at_240_not_counted() {
 /// The figures come from the chain's rows: the reference table's, and none without the standard side's row.
 #[test]
 fn chain_figures_are_the_tables() {
-    let mut t = crate::GasTable::parse(gas::reference_file()).unwrap();
+    let mut t = crate::GasTable::parse_own(gas::reference_file()).unwrap();
     let of = |t: &crate::GasTable| {
         let t = Tables {
             rows: &t.rows,

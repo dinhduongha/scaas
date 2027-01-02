@@ -170,10 +170,12 @@ mode, so on an `OFFCHAIN` token it is quoted with the precompile's cost and with
 
 **Required:**
 
-- **A row is the entry without its verdict's check, plus the check of the verifier's own kind** (controller call): the
-  entry's `path=offchain` row is taken with the verdict's check subtracted or measured apart, and the check is the
-  registry's row of the verifier's kind, for an `msig` its own row and its slots' rows, cached or not as the registry
-  holds the key. One composition for pool entries and plain debits.
+- **A row holds one native verdict check, and the quote adds the verifier's kind's delta once** (controller call;
+  corrected 2027-01-01: the first text, "the row taken with the verdict's check subtracted or measured apart", was
+  wrong). The SDK's verify rows are differences to the native key (`verify_<kind>_delta`), so the entry's
+  `path=offchain` row is measured with its verdict checked by a native key and is taken as it is; the quote adds the
+  delta of the verifier's kind once, for an `msig` its own row and its slots' rows, cached or not as the registry
+  holds the key. Nothing is subtracted. One composition for pool entries and plain debits.
 - **Rows that are missing and are measured** (Task 15; the list as the record's §5 found it, nothing measured for
   it): the link; the ragequit; the taxed pool payment; a withdraw with the auditor's copy; steps A and B with the
   association root, with the link or with the second hash matrix (`p2`); step 2 with `p2`, with the creator's exit

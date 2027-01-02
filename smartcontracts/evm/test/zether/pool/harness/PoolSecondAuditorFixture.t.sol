@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {IZetherToken} from "../../../../src/zether/IZetherToken.sol";
 import {IZetherSecondAuditor, IZetherSecondAuditorTax} from "../../../../src/zether/IZetherSecondAuditor.sol";
 import {ZetherPoolTypes} from "../../../../src/zether/pool/ZetherPoolTypes.sol";
 import {PoolHiddenBase} from "./PoolHiddenFixture.t.sol";
@@ -15,6 +16,8 @@ abstract contract PoolSecondHiddenBase is PoolHiddenBase {
     bytes32 internal constant PAY = keccak256("the reference's commitment");
     string internal constant SFIX = "/../vectors/zether-pool/aud2-hidden-fixture.json";
     string internal constant SECONDS = "/../vectors/zether-pool/aud2-hidden-entries.json";
+    string internal constant SGFIX = "/../vectors/zether-pool/aud2-hidden-gas-fixture.json";
+    string internal constant SGASES = "/../vectors/zether-pool/aud2-hidden-gas-entries.json";
 
     struct SCase {
         string name;
@@ -46,10 +49,17 @@ abstract contract PoolSecondHiddenBase is PoolHiddenBase {
         return SCase("second_wrapped_regulated", 9, X_C, 0, "");
     }
 
-    function _sfixtureRow(uint256 i) internal view returns (string memory r) {
-        SCase memory c = _scase(i);
+    /// The gas rows (`aud2-hidden-gas-entries.json`): each record mode with the token's auditor's copy, without the link and with it.
+    function _gcase(uint256 i) internal pure returns (SCase memory) {
+        if (i == 0) return SCase("bundle", 2, X_C, PAY, "");
+        if (i == 1) return SCase("compact", 11, X_C, PAY, "");
+        if (i == 2) return SCase("bundle_link", 10, X_C, PAY, "");
+        return SCase("compact_link", 4, X_C, PAY, "");
+    }
+
+    function _sfixtureRow(SCase memory c, uint256 seed) internal view returns (string memory r) {
         r = vm.replace(_hfixtureRow(c.base), _q(_hcase(c.base).name), _q(c.name));
-        r = vm.replace(r, _kv("seed", vm.toString(160 + c.base)), _kv("seed", vm.toString(180 + i)));
+        r = vm.replace(r, _kv("seed", vm.toString(160 + c.base)), _kv("seed", vm.toString(seed)));
         string memory own =
             string.concat("{", _kv("x", vm.toString(c.x)), ", ", _kv("payId", _q(vm.toString(c.payId))), "}");
         if (bytes(c.forge).length != 0) own = string.concat(own, ", ", _kv("forge", c.forge));
@@ -62,12 +72,15 @@ abstract contract PoolSecondHiddenBase is PoolHiddenBase {
     }
 
     /// Row `i` of `aud2-hidden-entries.json`; the token's statement view gives its digest.
-    function _srow(uint256 i) internal view returns (SRow memory s) {
-        SCase memory c = _scase(i);
+    function _srow(uint256 i) internal view returns (SRow memory) {
+        return _srow(i, _scase(i));
+    }
+
+    function _srow(uint256 i, SCase memory c) internal view returns (SRow memory s) {
         HCase memory h = _hcase(c.base);
         assertEq(vm.parseJsonString(hrows, _k(i, "name")), c.name, "row order");
         ZetherPoolTypes.ZetherPoolDelivery memory none;
-        s.r = _hread(i, _tokenOf(h), h.tokenIx == 3, none);
+        s.r = _hread(i, _tokenOf(h), _linked(h), none);
         (s.a.secondAuditorUA, s.a.payId) = (_b(i, "second.secondAuditorUA"), _b(i, "second.payId"));
         (s.a.cWa2, s.a.a6) = (_pt(i, "second.cWa2"), _pt(i, "second.a6"));
         assertEq(s.a.secondAuditorUA, _uaOfKey(c.x));
@@ -90,6 +103,8 @@ abstract contract PoolSecondTaxBase is PoolTaxEntryBase {
     uint256 internal constant X_C = 0xC410E;
     string internal constant STFIX = "/../vectors/zether-pool/aud2-tax-fixture.json";
     string internal constant STAXES = "/../vectors/zether-pool/aud2-tax-entries.json";
+    string internal constant STGFIX = "/../vectors/zether-pool/aud2-tax-gas-fixture.json";
+    string internal constant STGASES = "/../vectors/zether-pool/aud2-tax-gas-entries.json";
 
     User internal chloe;
     /// The row whose C is the token's shared auditor.
@@ -123,6 +138,17 @@ abstract contract PoolSecondTaxBase is PoolTaxEntryBase {
         _add("second_long", t10, 3, 3, 2, 3); // the same on the cheapest
     }
 
+    /// The SDK's 78 rows with C (`_sdkForms`), on the twin's two tokens.
+    function _secondGasScenario() internal {
+        _taxStack();
+        address cheap = _ttoken(10, 1, false, false, 0x300, 13);
+        address dear = _ttoken(10, 1, false, true, 0x340, 13);
+        chloe = _user(X_C, address(0xC4));
+        tFile = STGASES;
+        _sdkForms("c8", cheap);
+        _sdkForms("c15", dear);
+    }
+
     function _xOf(uint256 i) internal view returns (uint256) {
         return keccak256(bytes(trows[i].name)) == keccak256(bytes(SHARED)) ? X_AUD : X_C;
     }
@@ -147,10 +173,13 @@ abstract contract PoolSecondTaxBase is PoolTaxEntryBase {
         external
         returns (IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs memory a, bytes32 digest)
     {
-        hrows = vm.readFile(_path(tFile));
-        a.secondAuditorUA = _b(i, "second.secondAuditorUA");
-        (a.cA2, a.a7, digest) = (_pt(i, "second.cA2"), _pt(i, "second.a7"), _b(i, "digest"));
-        delete hrows;
+        vm.pauseGasMetering(); // as `load`: the file is read into memory, and no measured call
+        string memory j = vm.readFile(_path(tFile));
+        a.secondAuditorUA = vm.parseJsonBytes32(j, _k(i, "second.secondAuditorUA"));
+        a.cA2 = abi.decode(vm.parseJsonBytes(j, _k(i, "second.cA2")), (IZetherToken.G1));
+        a.a7 = abi.decode(vm.parseJsonBytes(j, _k(i, "second.a7")), (IZetherToken.G1));
+        digest = vm.parseJsonBytes32(j, _k(i, "digest"));
+        vm.resumeGasMetering();
     }
 
     function _statementOf(STCall memory s) internal view returns (bytes32) {
@@ -177,43 +206,67 @@ abstract contract PoolSecondTaxBase is PoolTaxEntryBase {
     }
 }
 
-/// @notice Writes the two fixtures with `AUD2_FIXTURE=1`, else checks them. Two steps, from `smartcontracts/evm` (each in
+/// @notice Writes the four fixtures with `AUD2_FIXTURE=1`, else checks them. Two steps, from `smartcontracts/evm` (each in
 ///         `scripts/capped`): 1. `AUD2_FIXTURE=1 forge test --match-path
-///         test/zether/pool/harness/PoolSecondAuditorFixture.t.sol`; 2. `zether-pool-vectors aud2-hiddens write` and
-///         `aud2-taxes write` (the proofs). UNAUDITED.
+///         test/zether/pool/harness/PoolSecondAuditorFixture.t.sol`; 2. `zether-pool-vectors aud2-hiddens write` `aud2-taxes write`,
+///         `aud2-hiddens-gas write` and `aud2-taxes-gas write` (the proofs). UNAUDITED.
 contract PoolSecondHiddenFixtureTest is PoolSecondHiddenBase {
     function test_writeSecondHiddenFixture() public {
         _secondScenario();
         string memory rows;
         for (uint256 i; i < SROWS; ++i) {
-            rows = string.concat(rows, i == 0 ? "" : ",\n    ", _sfixtureRow(i));
+            rows = string.concat(rows, i == 0 ? "" : ",\n    ", _sfixtureRow(_scase(i), 180 + i));
         }
+        _file(SFIX, "the state of each hidden withdraw with a second auditor", rows);
+    }
+
+    function test_writeSecondHiddenGasFixture() public {
+        _secondScenario();
+        _gasTokens();
+        string memory rows;
+        for (uint256 i; i < 4; ++i) {
+            rows = string.concat(rows, i == 0 ? "" : ",\n    ", _sfixtureRow(_gcase(i), 200 + i));
+        }
+        _file(SGFIX, "the state of each hidden withdraw with a second auditor whose gas the SDK's rows hold", rows);
+    }
+
+    function _file(string memory f, string memory what, string memory rows) private {
         string memory out = string.concat(
             "{\n  ",
             _kv(
                 "comment",
                 _q(
-                    "Written by test/zether/pool/harness/PoolSecondAuditorFixture.t.sol (AUD2_FIXTURE=1), do not edit: the state of each hidden withdraw with a second auditor. Test keys only. UNAUDITED."
+                    string.concat(
+                        "Written by test/zether/pool/harness/PoolSecondAuditorFixture.t.sol (AUD2_FIXTURE=1), do not edit: ",
+                        what,
+                        ". Test keys only. UNAUDITED."
+                    )
                 )
             ),
             ",\n  ",
             _kv("rows", string.concat("[\n    ", rows, "\n  ]")),
             "\n}\n"
         );
-        if (vm.envOr("AUD2_FIXTURE", false)) {
-            vm.writeFile(_path(SFIX), out);
-        } else {
-            assertEq(out, vm.readFile(_path(SFIX)), "aud2-hidden-fixture.json is current (AUD2_FIXTURE=1 rewrites it)");
-        }
+        if (vm.envOr("AUD2_FIXTURE", false)) vm.writeFile(_path(f), out);
+        else assertEq(out, vm.readFile(_path(f)), string.concat(f, " is current (AUD2_FIXTURE=1 rewrites it)"));
     }
 }
 
 contract PoolSecondTaxFixtureTest is PoolSecondTaxBase {
     function test_writeSecondTaxFixture() public {
         _secondTaxScenario();
+        _file(STFIX, 80);
+    }
+
+    function test_writeSecondTaxGasFixture() public {
+        _secondGasScenario();
+        _file(STGFIX, 400);
+    }
+
+    function _file(string memory f, uint256 seed) private {
         string memory rows;
         for (uint256 i; i < trows.length; ++i) {
-            string memory s = _tfixtureRow(i, 80 + i);
+            string memory s = _tfixtureRow(i, seed + i);
             string memory own = string.concat(
                 "{", _kv("x", vm.toString(_xOf(i))), ", ", _kv("payId", _q(vm.toString(bytes32(0)))), "}"
             );
@@ -221,6 +274,6 @@ contract PoolSecondTaxFixtureTest is PoolSecondTaxBase {
             s = vm.replace(s, name, string.concat(name, ", ", _kv("second", own)));
             rows = string.concat(rows, i == 0 ? "" : ",\n    ", s);
         }
-        _writeOrCheck(STFIX, "AUD2_FIXTURE", rows);
+        _writeOrCheck(f, "AUD2_FIXTURE", rows);
     }
 }

@@ -2127,7 +2127,7 @@ async fn own_account_gas() {
 
 /// The gas rows of the hidden payout under the name of the one with a second auditor: figures of this file, for no chain has any yet.
 fn second_rows(p: &mut crate::ChainProfile) {
-    let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
+    let t = crate::GasTable::parse_own(crate::op::gas::reference_file()).unwrap();
     let rows = t.rows.base.into_iter();
     let rows = rows.filter(|r| r.entry == "mtxPoolWithdrawHidden" && r.kind == "zether");
     p.gas.base.extend(rows.map(|r| crate::GasBase {
@@ -2390,7 +2390,13 @@ async fn second_hidden_withdraw_shown_built_and_read() {
     assert_eq!([&*token, other].map(|t| holds(&two, t, 30)), [false, true]);
 
     // the control on a chain without a row of this form: nothing is guessed. The key gone: named, nothing proved
-    let bare = Pass::alone("lineage_bundle", |_| ()).await;
+    let bare = Pass::alone("lineage_bundle", |p| {
+        let t = crate::GasTable::parse_own(crate::op::gas::reference_file()).unwrap();
+        (p.gas, p.gas_opt_in) = (t.rows, vec![]);
+        let form = "mtxPoolWithdrawHiddenSecondAuditor";
+        p.gas.base.retain(|b| b.entry != form);
+    })
+    .await;
     let ua = second_auditor(&bare);
     let before = bare.now().await;
     let r = bare.second_review(&bare.to_second(&ua)).await;

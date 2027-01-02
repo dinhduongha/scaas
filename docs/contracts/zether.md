@@ -2286,10 +2286,10 @@ no rule.
   of ZAP-0080's table, regular and state apart, in `test/vectors/sdk_gas/ZetherToken.json` (`zether_mtxPool*`,
   `zether_poolExclude_direct`, `zether_createToken_fresh_pool`, each with its `_calldata` byte count;
   `runs/2026-12-05-zether-pool-l2-gas.txt`). The deploy's fit check is on the whole transaction: regular + the intrinsic
-  15,000 + 64 a calldata byte within 2^24, and that + state within the block gas limit, on the creation row (1,903,191
-  regular + 166,808 for 2,372 bytes = 2,069,999, + 3,390,480 state = 5,460,479) and the largest entry row (the token's
-  first hidden `CREATOR` deposit with a delivery: 8,683,833 regular + 824,216 for 12,644 bytes = 9,508,049, + 11,762,640
-  state = 21,270,689); `ZetherDeploy.t.sol` checks every pool row on its own and that this row is the largest of both sums.
+  15,000 + 64 a calldata byte within 2^24, and that + state within the block gas limit, on the creation row (1,918,960
+  regular + 168,856 for 2,404 bytes = 2,087,816, + 3,390,480 state = 5,478,296) and the largest entry row (the taxed
+  payment with a second auditor, circuit 15, class T2 with a maximum rate, a hidden fee, both envelopes: 10,304,647 regular
+  + 1,819,544 for 28,196 bytes = 12,124,191, + 17,679,150 state = 29,803,341); `ZetherDeploy.t.sol` checks every pool row on its own and that this row is the largest of both sums.
 - **Not built here:** the release's anvil e2e (Task 31 Steps 2–4); the integrated-maximum row ([ZAP-0048](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0048),
   `circuitId` 15: no proof table yet), the `pendC`-only credit and the worst root scan rows, the relayed
   `mtxZetherPoolExclude` on a real token, and the SDK reference rows (no SDK entry point yet); the on-chain group (Task 36), the

@@ -46,7 +46,7 @@ async fn unfit_exit_refused_for_every_row_of_the_record() {
             ..Modes::default()
         };
         let mut c = chain_profile.clone();
-        c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+        c.gas = with_tx(GasTable::parse_own(reference_file()).unwrap().rows);
         c.gas.verify.retain(|v| v.signer == *kind);
         c.gas.verify.truncate(1);
         for v in &mut c.gas.verify {
@@ -232,7 +232,7 @@ async fn a_verdict_is_priced_as_the_registry_checks_it() {
     use super::super::price::Verifier;
     let w = World::owner(false).await;
     let (mut c, ..) = evm(&w.sdk, "local").unwrap();
-    c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+    c.gas = with_tx(GasTable::parse_own(reference_file()).unwrap().rows);
     let of = |v: Verifier| offchain(v, 1 << 27).verdict((&w.sdk, &c));
     let msig = |kinds: &[u16], threshold| Verifier::Msig {
         version: 0,
@@ -323,7 +323,7 @@ async fn a_list_the_chain_refuses_is_named_for_every_entry() {
     };
     let priced = |check: u64| {
         let mut c = chain_profile.clone();
-        c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+        c.gas = with_tx(GasTable::parse_own(reference_file()).unwrap().rows);
         c.gas.verify.retain(|v| [MLDSA65, MSIG].contains(&v.signer));
         for v in c.gas.verify.iter_mut().filter(|v| v.signer == MLDSA65) {
             (v.gas, v.margin, v.line) = (check, 0, Default::default());
@@ -422,7 +422,7 @@ async fn a_word_that_no_landing_creates_refuses_nothing() {
     let w = World::owner(false).await;
     let (chain_profile, ..) = evm(&w.sdk, "local").unwrap();
     let mut c = chain_profile.clone();
-    c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+    c.gas = with_tx(GasTable::parse_own(reference_file()).unwrap().rows);
     // one measured figure of each entry, whatever the token: what differs is the slots alone
     let shape = |audited, assoc_step| Modes {
         audited,
@@ -518,7 +518,7 @@ async fn a_payers_l1_gas_is_in_its_step_two() {
     w.node.c.lock().unwrap().answers.push(answer);
     for (model, l1) in [(None, 0), (Some(crate::L1Fee::InEstimate), L1)] {
         w.node.c.lock().unwrap().block_gas_limit = 200_000_000;
-        let gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+        let gas = with_tx(GasTable::parse_own(reference_file()).unwrap().rows);
         let (mem, urls) = (crate::vault::MemoryStore::new(), [&w.node.url[..]]);
         let named = [scaas_rpc::Class::Named];
         let sdk = sdk_edited(
@@ -613,7 +613,7 @@ async fn a_payers_linea_raise_is_in_its_step_two() {
 async fn every_measured_withdraw_and_exit_fits_a_cap_of_two_to_the_24() {
     let w = World::owner(false).await;
     let (mut c, ..) = evm(&w.sdk, "local").unwrap();
-    c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+    c.gas = with_tx(GasTable::parse_own(reference_file()).unwrap().rows);
     c.tx_gas_cap = Some(1 << 24);
     let d = Some(false);
     let (mut over, mut n) = (vec![], [0; 4]);
@@ -718,7 +718,7 @@ async fn a_debit_is_its_paths_row_and_its_verifiers_check() {
     use crate::op::gas::{self, Calldata, Figure, OFFCHAIN};
     let w = World::owner(false).await;
     let (mut c, ..) = evm(&w.sdk, "local").unwrap();
-    c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+    c.gas = with_tx(GasTable::parse_own(reference_file()).unwrap().rows);
     const DEBITS: [&str; 6] = [
         "mtxConfidentialTransferSingle",
         "mtxConfidentialTransferSingleCompact",
@@ -753,37 +753,47 @@ async fn a_debit_is_its_paths_row_and_its_verifiers_check() {
     let check = |c: &ChainProfile, v| offchain(v, 1 << 27).check((&w.sdk, c)).unwrap();
     let eoa = check(&c, one(0));
     assert_eq!(eoa, Check::Of { gas: 0, bytes: 96 });
+    let mut one_path = c.clone();
+    let off = |b: &crate::GasBase| b.variant.as_deref() == Some(OFFCHAIN);
+    one_path.gas.base.retain(|b| !off(b));
     for e in DEBITS {
         assert!(
-            figure(&c, e, Check::None).is_some(),
+            figure(&one_path, e, Check::None).is_some(),
             "{e}: its PRECOMPILE row"
         );
-        assert_eq!(figure(&c, e, eoa), None, "{e}: another path's row");
+        assert_eq!(figure(&one_path, e, eoa), None, "{e}: another path's row");
     }
-    // rows of this test's own, each a little under the measured one of the other path
-    let more: Vec<_> = c
-        .gas
-        .base
-        .iter()
-        .filter(|b| DEBITS.contains(&&*b.entry))
-        .cloned()
-        .collect();
-    c.gas.base.extend(more.into_iter().map(|b| crate::GasBase {
-        variant: Some(OFFCHAIN.into()),
-        gas: b.gas - 1_000_000,
-        regular: b.regular.map(|r| r - 1_000_000),
-        ..b
-    }));
     let of = |f: Option<Figure>| f.map(|f| (f.regular, f.whole)).unwrap();
     let byte = gas::tx_gas(&c.gas, &[], &[]).unwrap().standard_byte;
+    let holder = c.gas.verify.iter().find(|v| v.signer == MLDSA65).unwrap();
+    let (delta, sig) = (holder.gas + holder.margin, holder.sig_bytes);
+    assert_eq!(
+        check(&c, one(MLDSA65)),
+        Check::Of {
+            gas: delta,
+            bytes: sig
+        },
+        "the kind's own row, a difference to the native check"
+    );
     for e in DEBITS {
-        let (r, t) = of(figure(&c, e, Check::None));
+        // the measured row of an `OFFCHAIN` token: its verdict was checked once, by a native key
+        let mut rows = c.gas.base.iter();
+        let row = rows.find(|b| b.key() == (e, "pqz", false) && off(b));
+        let row = row.unwrap_or_else(|| panic!("{e}: no row"));
+        let legs = row
+            .per_item
+            .as_ref()
+            .map_or((0, 0), |p| (p.gas * 2, p.regular.unwrap() * 2));
+        let more =
+            row.ua_extra.unwrap_or(0) + 2 * (delta + sig * byte) + 21_000 + (1_000 + 96) * byte;
         let base = of(figure(&c, e, eoa));
-        let less = 1_000_000 - 96 * byte;
         assert_eq!(
             base,
-            (r - less, t - less),
-            "{e}: an EOA's check is in the row"
+            (
+                row.regular.unwrap() + legs.1 + more,
+                row.gas + legs.0 + more
+            ),
+            "{e}: an EOA's check is in the row, and only there"
         );
         let msig = |n| Verifier::Msig {
             version: 0,

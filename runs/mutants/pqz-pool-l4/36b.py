@@ -23,10 +23,12 @@ _COVER = "op::gas::tests::reference_table_covers_every_quotable_key"
 _WHOLE = "tax::fit::tests::tax_fit_is_a_transactions"
 _FORMS = "tax_quote_is_over_the_forms_rows"
 _F36B = SDK_FEATURES + ",zether-anon,user-profile"
+# POOL_FEATURES: fewer of them, for rows of the gas table's own tests where every one is more than the build's 3 GB
+_M36B = os.environ.get("POOL_FEATURES", _F36B + ",vectors,test-hooks")
 
 
 def _m36b(name, file, old, new, test):
-    return (name, [(file, old, new)], sdk_test(f"--offline --lib {test}", _F36B + ",vectors,test-hooks"), test.rsplit("::", 1)[1])
+    return (name, [(file, old, new)], sdk_test(f"--offline --lib {test}", _M36B), test.rsplit("::", 1)[1])
 
 
 def _paid36(name, file, old, new, test=_FORMS):
@@ -47,8 +49,8 @@ TASKS["36b"] = [
     _m36b("a-transfers-statement-left-out", _G36, "        \"mtxConfidentialTransfer\"\n        | \"mtxConfidentialTransferCompact\"\n", "        \"mtxConfidentialTransferCompact\"\n", _LAST),
     _m36b("a-taxed-payments-statement-left-out", _G36, "        | \"mtxUnshieldUnwrap\"\n        | \"mtxConfidentialPayWithTax\"\n", "        | \"mtxUnshieldUnwrap\"\n", _LAST),
     _m36b("the-two-figures-of-a-sum-exchanged", _G36, "Some(((regular, total), from)) => Some(((*total, *regular), from.clone())),", "Some(((regular, total), from)) => Some(((*regular, *total), from.clone())),", _LAST),
-    _m36b("an-entry-left-on-the-unmeasured-list", _P36, "    (\"mtxRollOverSigned\", &[\"pqz\"]),\n", "    (\"mtxRollOverSigned\", &[\"pqz\"]),\n    (\"mtxConfidentialTransfer\", &[\"pqz\"]),\n", _COVER),
-    _m36b("a-forms-row-missing", _T36, "\"entry\": \"mtxPoolPayWithTax\",\n      \"kind\": \"pqz.110\"", "\"entry\": \"mtxPoolPayWithTax\",\n      \"kind\": \"pqz.112\"", _COVER),
+    _m36b("an-entry-left-on-the-unmeasured-list", _P36, "    (\"mtxEnrolAuditorUA\", &[\"gov_router\"]),\n];", "    (\"mtxEnrolAuditorUA\", &[\"gov_router\"]),\n    (\"mtxConfidentialTransfer\", &[\"pqz\"]),\n];", _COVER),
+    _m36b("a-forms-row-missing", _T36, "\"entry\": \"mtxPoolPayWithTax\",\n      \"kind\": \"pqz.110\",\n      \"fresh\": true,\n      \"gas\": 53211000,", "\"entry\": \"mtxPoolPayWithTax\",\n      \"kind\": \"pqz.112\",\n      \"fresh\": true,\n      \"gas\": 53211000,", _COVER),
     _m36b("a-verdicts-checks-left-out-of-the-fit", _F36, "            let v = v.saturating_add(self.verdict.0);\n", "", _WHOLE),
     _m36b("a-verdicts-bytes-left-out-of-the-fit", _F36, ".saturating_add(self.verdict.1)", "", _WHOLE),
     _paid36("the-sum-not-kept-for-the-quote", _P36, ".ok_or(SdkError::Internal)?.sum = sum;", ".ok_or(SdkError::Internal)?.sum = sum.filter(|_| false);"),

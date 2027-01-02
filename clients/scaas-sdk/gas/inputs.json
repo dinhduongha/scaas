@@ -815,6 +815,996 @@
       "test/zether/pool/PoolCreate.t.sol",
       "PoolCreateTest",
       "test_sdkGas_createWithPool"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxTest",
+      "test_sdkGas_pqzTaxFormsOffchain"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxTest",
+      "test_sdkGas_pqzTaxFormsOffchainHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxTest",
+      "test_sdkGas_pqzTaxFormsOpeningHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxWrappedTest",
+      "test_sdkGas_pqzTaxFormsOffchain"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxWrappedTest",
+      "test_sdkGas_pqzTaxFormsOffchainHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzTax.t.sol",
+      "SdkGasConfPqzTaxWrappedTest",
+      "test_sdkGas_pqzTaxFormsOpeningHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondBoth"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondBothWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondBothRegulated"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondBothRegulatedWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondAlone"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondAloneWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondAloneRegulated"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondAloneRegulatedWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondCommitBoth"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondCommitBothWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondCommitBothRegulated"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondCommitBothRegulatedWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondCommitAlone"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondCommitAloneWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondCommitAloneRegulated"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondCommitAloneRegulatedWrapped"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondStatesBoth"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondStatesAlone"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondStatesCommit"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondStatesLog"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondStatesVersion"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecond.t.sol",
+      "SdkGasConfPqzSecondTest",
+      "test_sdkGas_pqzSecondStatesListed"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxTest",
+      "test_sdkGas_pqzTaxForms"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxTest",
+      "test_sdkGas_pqzTaxFormsOpening"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxTest",
+      "test_sdkGas_pqzTaxFormsOffchain"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxTest",
+      "test_sdkGas_pqzTaxFormsOffchainHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxTest",
+      "test_sdkGas_pqzTaxFormsOpeningHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxTest",
+      "test_sdkGas_pqzTaxParts"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxTest",
+      "test_sdkGas_pqzTaxPartsOpening"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxTest",
+      "test_sdkGas_pqzTaxPartLog"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxTest",
+      "test_sdkGas_pqzTaxPartMemo"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxTest",
+      "test_sdkGas_pqzTaxPartVersion"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxTest",
+      "test_sdkGas_pqzTaxPartAuditorList"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzTaxForms"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzTaxFormsOpening"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzTaxFormsOffchain"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzTaxFormsOffchainHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzTaxFormsOpeningHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzTaxParts"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzTaxPartsOpening"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzTaxPartLog"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzTaxPartMemo"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzTaxPartVersion"
+    ],
+    [
+      "test/gas/SdkGasConfPqzSecondTax.t.sol",
+      "SdkGasConfPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzTaxPartAuditorList"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzSecondTax.t.sol",
+      "SdkGasPoolPqzSecondTaxTest",
+      "test_sdkGas_pqzPoolTaxForms"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzSecondTax.t.sol",
+      "SdkGasPoolPqzSecondTaxTest",
+      "test_sdkGas_pqzPoolTaxFormsOpening"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzSecondTax.t.sol",
+      "SdkGasPoolPqzSecondTaxTest",
+      "test_sdkGas_pqzPoolTaxParts"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzSecondTax.t.sol",
+      "SdkGasPoolPqzSecondTaxTest",
+      "test_sdkGas_pqzPoolTaxPartAuditorList"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzSecondTax.t.sol",
+      "SdkGasPoolPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzPoolTaxForms"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzSecondTax.t.sol",
+      "SdkGasPoolPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzPoolTaxFormsOpening"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzSecondTax.t.sol",
+      "SdkGasPoolPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzPoolTaxParts"
+    ],
+    [
+      "test/gas/SdkGasPoolPqzSecondTax.t.sol",
+      "SdkGasPoolPqzSecondTaxWrappedTest",
+      "test_sdkGas_pqzPoolTaxPartAuditorList"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainDebit"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainOpening"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainMulti"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainMultiCompact"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainDebitDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainOpeningDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainMultiDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainMultiCompactDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainPaidLegs"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainPaidLegsCompact"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainDebitHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainOpeningHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainMultiHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainMultiCompactHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainDebitHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainOpeningHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainMultiHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainMultiCompactHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainPaidLegsHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzOffchainTest",
+      "test_sdkGas_pqzOffchainPaidLegsCompactHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainBoth"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainBothDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainAlone"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainAloneDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainCommitBoth"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainCommitBothDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainCommitAlone"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainCommitAloneDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningBoth"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningBothDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningAlone"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningAloneDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningCommitBoth"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningCommitBothDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningCommitAlone"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningCommitAloneDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainBothHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainBothHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainAloneHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainAloneHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainCommitBothHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainCommitBothHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainCommitAloneHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainCommitAloneHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningBothHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningBothHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningAloneHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningAloneHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningCommitBothHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningCommitBothHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningCommitAloneHash"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasConfPqzSecondOffchainTest",
+      "test_sdkGas_pqzSecondOffchainOpeningCommitAloneHashDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasPqzRollSignedTest",
+      "test_sdkGas_pqzRollSigned"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasPqzRollSignedTest",
+      "test_sdkGas_pqzRollSignedDearest"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasPqzScopedKeyTest",
+      "test_sdkGas_pqzScopedKey"
+    ],
+    [
+      "test/gas/SdkGasConfPqzOffchain.t.sol",
+      "SdkGasPqzScopedKeyTest",
+      "test_sdkGas_pqzScopedKeyOpening"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolSecond_merged"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolSecond_merged_regulated"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolSecond_stepA_mds"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolSecond_stepA_mds_regulated"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolSecond_stepA_p2"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolSecond_stepA_p2_regulated"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolSecond_stepB_mds"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolSecond_stepB_mds_regulated"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolSecond_stepB_p2"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolSecond_stepB_p2_regulated"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_depositHidden"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_depositHidden_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_depositComplete"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_depositComplete_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_depositPublic"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_depositPublic_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_withdraw"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_withdraw_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_stepA"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_stepA_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_stepB"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_stepB_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_link"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_link_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_ragequitPublic"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_ragequitPublic_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_ragequitHidden"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_ragequitHidden_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_depositHidden_opening"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_depositHidden_opening_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_stepB_opening"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_stepB_opening_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_ragequitHidden_opening"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_ragequitHidden_opening_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_second_stepA"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_second_stepA_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_second_stepB"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_second_stepB_hash"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_second_stepB_opening"
+    ],
+    [
+      "test/pqz/pool/PqzPoolSyntheticRows.t.sol",
+      "PqzPoolSyntheticRowsTest",
+      "test_sdkGas_poolOffchain_second_stepB_opening_hash"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondBothPlain"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondBothTo5"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondBothTo8"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondBothTo11"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondBothTo13"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondBothTo15"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondBothTo16"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitBothPlain"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitBothTo5"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitBothTo8"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitBothTo11"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitBothTo13"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitBothTo15"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitBothTo16"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondAlonePlain"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondAloneTo5"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondAloneTo8"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondAloneTo11"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondAloneTo13"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondAloneTo15"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondAloneTo16"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitAlonePlain"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitAloneTo5"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitAloneTo8"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitAloneTo11"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitAloneTo13"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitAloneTo15"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitAloneTo16"
+    ],
+    [
+      "test/zether/ZetherSecondTaxGas.t.sol",
+      "ZetherSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_listed_env0"
+    ],
+    [
+      "test/zether/ZetherSecondTaxGas.t.sol",
+      "ZetherSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_listed_env1"
+    ],
+    [
+      "test/zether/ZetherSecondTaxGas.t.sol",
+      "ZetherSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_listed_env2"
+    ],
+    [
+      "test/zether/ZetherSecondTaxGas.t.sol",
+      "ZetherSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_noCopy_env0"
+    ],
+    [
+      "test/zether/ZetherSecondTaxGas.t.sol",
+      "ZetherSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_noCopy_env1"
+    ],
+    [
+      "test/zether/ZetherSecondTaxGas.t.sol",
+      "ZetherSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_noCopy_env2"
+    ],
+    [
+      "test/zether/pool/PoolSecondAuditorGas.t.sol",
+      "PoolSecondHiddenGasTest",
+      "test_sdkGas_secondWithdrawHidden_bundle"
+    ],
+    [
+      "test/zether/pool/PoolSecondAuditorGas.t.sol",
+      "PoolSecondHiddenGasTest",
+      "test_sdkGas_secondWithdrawHidden_compact"
+    ],
+    [
+      "test/zether/pool/PoolSecondAuditorGas.t.sol",
+      "PoolSecondHiddenGasTest",
+      "test_sdkGas_secondWithdrawHidden_bundleLink"
+    ],
+    [
+      "test/zether/pool/PoolSecondAuditorGas.t.sol",
+      "PoolSecondHiddenGasTest",
+      "test_sdkGas_secondWithdrawHidden_compactLink"
+    ],
+    [
+      "test/zether/pool/PoolSecondAuditorGas.t.sol",
+      "PoolSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_c8_env0"
+    ],
+    [
+      "test/zether/pool/PoolSecondAuditorGas.t.sol",
+      "PoolSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_c8_env1"
+    ],
+    [
+      "test/zether/pool/PoolSecondAuditorGas.t.sol",
+      "PoolSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_c8_env2"
+    ],
+    [
+      "test/zether/pool/PoolSecondAuditorGas.t.sol",
+      "PoolSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_c15_env0"
+    ],
+    [
+      "test/zether/pool/PoolSecondAuditorGas.t.sol",
+      "PoolSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_c15_env1"
+    ],
+    [
+      "test/zether/pool/PoolSecondAuditorGas.t.sol",
+      "PoolSecondTaxGasTest",
+      "test_sdkGas_secondPayWithTax_c15_env2"
     ]
   ],
   "base": [
@@ -1000,7 +1990,71 @@
         "mtxRollOverBatch",
         "mtxConfidentialTransferSingle_audited",
         "mtxConfidentialTransfer_audited",
-        "mtxConfidentialTransferCompact_audited"
+        "mtxConfidentialTransferCompact_audited",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs2_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs2_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs3_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs3_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs3_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs3_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs4_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs4_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs5_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs5_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs5_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs5_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs6_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs6_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs6_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs6_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs7_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs7_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs7_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs7_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs8_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs8_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs9_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs9_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs9_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs9_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs10_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs10_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs10_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs10_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs11_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs11_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs11_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs11_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs12_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs12_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs12_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs12_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs13_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs13_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs13_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs13_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs14_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs14_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs14_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs14_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs15_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs15_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs15_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs15_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs16_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs16_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs16_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs16_nocopy_commit"
       ]
     },
     {
@@ -1019,7 +2073,78 @@
         "mtxConfidentialTransferSingle",
         "mtxConfidentialTransferSingleCompact",
         "mtxUnshield",
-        "mtxUnshieldUnwrap"
+        "mtxUnshieldUnwrap",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs2_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs2_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs4_audited_inline",
+        "mtxConfidentialTransferSecondAuditor_legs4_audited_commit",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline",
+        "mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs2_audited_inline_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs2_audited_commit_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs4_audited_inline_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs4_audited_commit_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit_offchain",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_opening",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_opening",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_opening",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_opening",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs2_audited_inline_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs2_audited_commit_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs4_audited_inline_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs4_audited_commit_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit_offchain_hash",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_hash_opening",
+        "mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_hash_opening",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_hash_opening",
+        "mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_hash_opening",
+        "mtxConfidentialTransferSingle_offchain",
+        "mtxConfidentialTransferSingleCompact_offchain",
+        "mtxUnshield_offchain",
+        "mtxUnshieldUnwrap_offchain",
+        "mtxConfidentialTransferSingle_offchain_opening",
+        "mtxConfidentialTransferSingleCompact_offchain_opening",
+        "mtxConfidentialTransfer_offchain_le2",
+        "mtxConfidentialTransfer_offchain_le8",
+        "mtxConfidentialTransferCompact_offchain_le2",
+        "mtxConfidentialTransferCompact_offchain_le8",
+        "mtxConfidentialTransferSingle_offchain_hash",
+        "mtxConfidentialTransferSingleCompact_offchain_hash",
+        "mtxUnshield_offchain_hash",
+        "mtxUnshieldUnwrap_offchain_hash",
+        "mtxConfidentialTransferSingle_offchain_hash_opening",
+        "mtxConfidentialTransferSingleCompact_offchain_hash_opening",
+        "mtxConfidentialTransfer_offchain_hash_le2",
+        "mtxConfidentialTransfer_offchain_hash_le8",
+        "mtxConfidentialTransferCompact_offchain_hash_le2",
+        "mtxConfidentialTransferCompact_offchain_hash_le8",
+        "mtxRollOverSigned"
       ]
     },
     {
@@ -1216,7 +2341,10 @@
         "pqz"
       ],
       "entries": [
-        "storePqzPop"
+        "storePqzPop",
+        "setPqzScopedKey",
+        "setPqzScopedKey_opening",
+        "storePqzScopedPop"
       ],
       "fresh_only": true
     },
@@ -1789,9 +2917,13 @@
         "pending_full"
       ],
       "all.lineage.no-link.no-delivery.compact.first": [
-        "compact"
+        "compact",
+        "compact_copy"
       ],
       "all.lineage.link.no-delivery.bundle.first": [
+        "bundle_link"
+      ],
+      "all.lineage.link.no-delivery.compact.first": [
         "link"
       ],
       "derived.creator.link.delivery-memo.bundle.first": [
@@ -1812,6 +2944,516 @@
       "": [
         "first",
         "next"
+      ]
+    },
+    "mtxConfidentialPayWithTaxSecondAuditor": {
+      "legs-2.bounds-0-0.audited.envelopes-0": [
+        "t3_env0_listed"
+      ],
+      "legs-2.bounds-0-0.no-copy.envelopes-0": [
+        "t3_env0_nocopy"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-0": [
+        "t3_c_env0_listed"
+      ],
+      "legs-3.bounds-0-0.no-copy.envelopes-0": [
+        "t3_c_env0_nocopy"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-0": [
+        "t3_d_env0_listed"
+      ],
+      "legs-3.bounds-0-1.no-copy.envelopes-0": [
+        "t3_d_env0_nocopy"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-0": [
+        "t2_env0_listed"
+      ],
+      "legs-2.bounds-0-1.no-copy.envelopes-0": [
+        "t2_env0_nocopy"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-0": [
+        "t2_d_env0_listed"
+      ],
+      "legs-3.bounds-0-2.no-copy.envelopes-0": [
+        "t2_d_env0_nocopy"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-0": [
+        "t1_env0_listed"
+      ],
+      "legs-2.bounds-2-0.no-copy.envelopes-0": [
+        "t1_env0_nocopy"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-0": [
+        "t1_c_env0_listed"
+      ],
+      "legs-3.bounds-2-0.no-copy.envelopes-0": [
+        "t1_c_env0_nocopy"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-0": [
+        "t1_d_env0_listed"
+      ],
+      "legs-3.bounds-2-1.no-copy.envelopes-0": [
+        "t1_d_env0_nocopy"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-0": [
+        "t2_bounds_env0_listed"
+      ],
+      "legs-2.bounds-0-2.no-copy.envelopes-0": [
+        "t2_bounds_env0_nocopy"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-0": [
+        "t2_bounds_d_env0_listed"
+      ],
+      "legs-3.bounds-0-3.no-copy.envelopes-0": [
+        "t2_bounds_d_env0_nocopy"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-0": [
+        "t1_zero_env0_listed"
+      ],
+      "legs-2.bounds-1-0.no-copy.envelopes-0": [
+        "t1_zero_env0_nocopy"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-0": [
+        "t1_zero_c_env0_listed"
+      ],
+      "legs-3.bounds-1-0.no-copy.envelopes-0": [
+        "t1_zero_c_env0_nocopy"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-0": [
+        "t1_zero_d_env0_listed"
+      ],
+      "legs-3.bounds-1-1.no-copy.envelopes-0": [
+        "t1_zero_d_env0_nocopy"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-1": [
+        "t3_env1_listed"
+      ],
+      "legs-2.bounds-0-0.no-copy.envelopes-1": [
+        "t3_env1_nocopy"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-1": [
+        "t3_c_env1_listed"
+      ],
+      "legs-3.bounds-0-0.no-copy.envelopes-1": [
+        "t3_c_env1_nocopy"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-1": [
+        "t3_d_env1_listed"
+      ],
+      "legs-3.bounds-0-1.no-copy.envelopes-1": [
+        "t3_d_env1_nocopy"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-1": [
+        "t2_env1_listed"
+      ],
+      "legs-2.bounds-0-1.no-copy.envelopes-1": [
+        "t2_env1_nocopy"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-1": [
+        "t2_d_env1_listed"
+      ],
+      "legs-3.bounds-0-2.no-copy.envelopes-1": [
+        "t2_d_env1_nocopy"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-1": [
+        "t1_env1_listed"
+      ],
+      "legs-2.bounds-2-0.no-copy.envelopes-1": [
+        "t1_env1_nocopy"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-1": [
+        "t1_c_env1_listed"
+      ],
+      "legs-3.bounds-2-0.no-copy.envelopes-1": [
+        "t1_c_env1_nocopy"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-1": [
+        "t1_d_env1_listed"
+      ],
+      "legs-3.bounds-2-1.no-copy.envelopes-1": [
+        "t1_d_env1_nocopy"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-1": [
+        "t2_bounds_env1_listed"
+      ],
+      "legs-2.bounds-0-2.no-copy.envelopes-1": [
+        "t2_bounds_env1_nocopy"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-1": [
+        "t2_bounds_d_env1_listed"
+      ],
+      "legs-3.bounds-0-3.no-copy.envelopes-1": [
+        "t2_bounds_d_env1_nocopy"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-1": [
+        "t1_zero_env1_listed"
+      ],
+      "legs-2.bounds-1-0.no-copy.envelopes-1": [
+        "t1_zero_env1_nocopy"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-1": [
+        "t1_zero_c_env1_listed"
+      ],
+      "legs-3.bounds-1-0.no-copy.envelopes-1": [
+        "t1_zero_c_env1_nocopy"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-1": [
+        "t1_zero_d_env1_listed"
+      ],
+      "legs-3.bounds-1-1.no-copy.envelopes-1": [
+        "t1_zero_d_env1_nocopy"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-2": [
+        "t3_env2_listed"
+      ],
+      "legs-2.bounds-0-0.no-copy.envelopes-2": [
+        "t3_env2_nocopy"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-2": [
+        "t3_c_env2_listed"
+      ],
+      "legs-3.bounds-0-0.no-copy.envelopes-2": [
+        "t3_c_env2_nocopy"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-2": [
+        "t3_d_env2_listed"
+      ],
+      "legs-3.bounds-0-1.no-copy.envelopes-2": [
+        "t3_d_env2_nocopy"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-2": [
+        "t2_env2_listed"
+      ],
+      "legs-2.bounds-0-1.no-copy.envelopes-2": [
+        "t2_env2_nocopy"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-2": [
+        "t2_d_env2_listed"
+      ],
+      "legs-3.bounds-0-2.no-copy.envelopes-2": [
+        "t2_d_env2_nocopy"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-2": [
+        "t1_env2_listed"
+      ],
+      "legs-2.bounds-2-0.no-copy.envelopes-2": [
+        "t1_env2_nocopy"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-2": [
+        "t1_c_env2_listed"
+      ],
+      "legs-3.bounds-2-0.no-copy.envelopes-2": [
+        "t1_c_env2_nocopy"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-2": [
+        "t1_d_env2_listed"
+      ],
+      "legs-3.bounds-2-1.no-copy.envelopes-2": [
+        "t1_d_env2_nocopy"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-2": [
+        "t2_bounds_env2_listed"
+      ],
+      "legs-2.bounds-0-2.no-copy.envelopes-2": [
+        "t2_bounds_env2_nocopy"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-2": [
+        "t2_bounds_d_env2_listed"
+      ],
+      "legs-3.bounds-0-3.no-copy.envelopes-2": [
+        "t2_bounds_d_env2_nocopy"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-2": [
+        "t1_zero_env2_listed"
+      ],
+      "legs-2.bounds-1-0.no-copy.envelopes-2": [
+        "t1_zero_env2_nocopy"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-2": [
+        "t1_zero_c_env2_listed"
+      ],
+      "legs-3.bounds-1-0.no-copy.envelopes-2": [
+        "t1_zero_c_env2_nocopy"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-2": [
+        "t1_zero_d_env2_listed"
+      ],
+      "legs-3.bounds-1-1.no-copy.envelopes-2": [
+        "t1_zero_d_env2_nocopy"
+      ]
+    },
+    "mtxPoolPayWithTaxSecondAuditor": {
+      "legs-2.bounds-0-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_ref0"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_c_ref0"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_d_ref0"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_ref0"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_d_ref0"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_ref0"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_c_ref0"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_d_ref0"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_ref0"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_d_ref0"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_ref0"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_c_ref0"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_d_ref0"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_ref1"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_c_ref1"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_d_ref1"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_ref1"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_d_ref1"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_ref1"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_c_ref1"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_d_ref1"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_ref1"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_d_ref1"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_ref1"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_c_ref1"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-1.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_d_ref1"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_ref2"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_c_ref2"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t3_d_ref2"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_ref2"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_d_ref2"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_ref2"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_c_ref2"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_d_ref2"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_ref2"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t2_bounds_d_ref2"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_ref2"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_c_ref2"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-2.all.lineage.no-link.no-delivery.bundle": [
+        "c8_t1_zero_d_ref2"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_ref0"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_c_ref0"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_d_ref0"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_ref0"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_d_ref0"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_ref0"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_c_ref0"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_d_ref0"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_bounds_ref0"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_bounds_d_ref0"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_ref0"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_c_ref0"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-0.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_d_ref0"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_ref1"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_c_ref1"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_d_ref1"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_ref1"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_d_ref1"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_ref1"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_c_ref1"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_d_ref1"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_bounds_ref1"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_bounds_d_ref1"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_ref1"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_c_ref1"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-1.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_d_ref1"
+      ],
+      "legs-2.bounds-0-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_ref2"
+      ],
+      "legs-3.bounds-0-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_c_ref2"
+      ],
+      "legs-3.bounds-0-1.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t3_d_ref2"
+      ],
+      "legs-2.bounds-0-1.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_ref2"
+      ],
+      "legs-3.bounds-0-2.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_d_ref2"
+      ],
+      "legs-2.bounds-2-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_ref2"
+      ],
+      "legs-3.bounds-2-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_c_ref2"
+      ],
+      "legs-3.bounds-2-1.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_d_ref2"
+      ],
+      "legs-2.bounds-0-2.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_bounds_ref2"
+      ],
+      "legs-3.bounds-0-3.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t2_bounds_d_ref2"
+      ],
+      "legs-2.bounds-1-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_ref2"
+      ],
+      "legs-3.bounds-1-0.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_c_ref2"
+      ],
+      "legs-3.bounds-1-1.audited.envelopes-2.derived.creator.link.delivery-memo.bundle": [
+        "c15_t1_zero_d_ref2"
+      ]
+    },
+    "mtxPoolWithdrawHiddenSecondAuditor": {
+      "all.lineage.no-link.no-delivery.bundle.first": [
+        "bundle_first"
+      ],
+      "all.lineage.no-link.no-delivery.bundle.pendc": [
+        "bundle_pendc"
+      ],
+      "all.lineage.no-link.no-delivery.bundle.full": [
+        "bundle_full"
+      ],
+      "all.lineage.link.no-delivery.bundle.first": [
+        "bundle_link_first"
+      ],
+      "all.lineage.link.no-delivery.bundle.pendc": [
+        "bundle_link_pendc"
+      ],
+      "all.lineage.link.no-delivery.bundle.full": [
+        "bundle_link_full"
+      ],
+      "all.lineage.no-link.no-delivery.compact.first": [
+        "compact_first"
+      ],
+      "all.lineage.no-link.no-delivery.compact.pendc": [
+        "compact_pendc"
+      ],
+      "all.lineage.no-link.no-delivery.compact.full": [
+        "compact_full"
+      ],
+      "all.lineage.link.no-delivery.compact.first": [
+        "compact_link_first"
+      ],
+      "all.lineage.link.no-delivery.compact.pendc": [
+        "compact_link_pendc"
+      ],
+      "all.lineage.link.no-delivery.compact.full": [
+        "compact_link_full"
       ]
     }
   },
@@ -1837,7 +3479,10 @@
       "registerMsig",
       "acceptMembership",
       "updateMsig",
-      "mtxZetherPoolExclude"
+      "mtxZetherPoolExclude",
+      "setPqzScopedKey",
+      "setPqzScopedKey_opening",
+      "storePqzScopedPop"
     ]
   },
   "margin": {
@@ -1857,16 +3502,19 @@
       "mtxPoolLink": ["A", "C", "L", "U", "hashMatrix", "path"],
       "mtxPoolRagequit": ["payout", "C", "U", "hashMatrix", "path"],
       "mtxPoolPostAspRoot": ["step"],
-      "poolExclude": ["step"]
+      "poolExclude": ["step"],
+      "mtxPoolWithdrawHiddenSecondAuditor": ["C", "U", "hashMatrix", "delivery", "path"],
+      "mtxPoolWithdrawStepASecondAuditor": ["A", "C", "L", "U", "hashMatrix", "path", "delivery"],
+      "mtxPoolWithdrawStepBSecondAuditor": ["A", "C", "L", "U", "hashMatrix", "path"]
     },
     "measured_as": {"mtxPoolDepositHidden": "mtxPoolDepositHidden_UAEnvelope"},
     "ragequit": {"k4_precompile_mds_all_A0C0L0U1": "hidden", "k4_precompile_mds_all_A0C1L0U0": "public", "k4_precompile_p2_all_A0C0L0U1": "public", "k4_precompile_p2_all_A0C1L0U1": "hidden"},
-    "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
+    "stand_in": "test/pqz/pool/PqzPoolGas.t.sol and PqzPoolSyntheticRows.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; a populated delivery, an opening payout, a split value proof and a token that keeps the proof's hash are measured on an OFFCHAIN token alone, a populated delivery with a second auditor on both. Each row holds the dearest case its key can meet: the token's auditor replaced once (the epoch word beside an audited entry is not zero), a memo, a public deposit's salt, the depositor's first public deposit, a completion's log word of a deposit above number 0, and the first insert into a stored-node association tree, so a later deposit on such a token (poolAssocStep 2) is quoted at the first one's price"
   },
   "taxed": {
     "mtxConfidentialPayWithTax": {
       "envelope": true,
-      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form",
+      "stand_in": "the PQZ precompile a RowBurner at op 16's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form",
       "parts": [
         "envelope",
         "reference",
@@ -1880,7 +3528,30 @@
     },
     "mtxPoolPayWithTax": {
       "envelope": false,
-      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on a form with openings, whose off-chain verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it",
+      "stand_in": "the PQZ precompile a RowBurner at op 17's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 17's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it",
+      "parts": [
+        "envelope",
+        "reference",
+        "epoch"
+      ]
+    },
+    "mtxConfidentialPayWithTaxSecondAuditor": {
+      "envelope": true,
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form",
+      "parts": [
+        "envelope",
+        "reference",
+        "log",
+        "epoch",
+        "credit",
+        "materialised",
+        "memo",
+        "version"
+      ]
+    },
+    "mtxPoolPayWithTaxSecondAuditor": {
+      "envelope": false,
+      "stand_in": "the PQZ precompile a RowBurner at op 22's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, the dearer of the two hash matrices, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the proof a filler of op 22's greatest length for the form; every slot the landing can create is new in the figure (each party's first credit, the spend log's next word, the obligation's word where step A left it 0); permissionless, so no holder's check is in the figure or beside it",
       "parts": [
         "envelope",
         "reference",
@@ -1970,7 +3641,8 @@
     "payment-request-family1 / payment-request-family2 setPaymentRequest (ZAP-54 / PQP-80, plan 2026-12-05-pqz-anonymity-l2 Task 25b; test/gas/SdkGasRegistry.t.sol): a published payment request of family 1 (aK 32 B) and 2 (aK 64 B), the worst of the same two holder key classes (mldsa87: its 4,627-byte signature in one SSTORE2 blob; zether-bls12381: 64 B); fresh the first request of a (ua, family, token) (the list's length slot new), used the next. Task 25d: each variant measured with kemPkHash zero (named as the variant) and set (`<variant>-kemhash`, one storage word more), the row the worst of them. A larger signature (an msig's members, at most 65,534 B) adds about 1,530 gas a stored byte; the SDK prices the signer's verify apart.",
     "msig-inner registerMsig / acceptMembership / updateMsig (test_sdkGas_msigInner): what a signing slot that is an msig itself adds over the same slot held by an EOA, its 16 members (the most the SDK quotes) EOAs all signing; a derived leaf's check is its verify row's, added by the SDK.",
     "msig verify row (signer 288, 0x0120; test/gas/SdkGasVerify.t.sol test_sdkGas_verifyMsig): `members` is the number of slots that SIGN, not the structure's. Measured at 2, 4, 8 and 16 EOA signers of a 16-slot structure never updated, which is at or above every smaller structure and at or above an updated one (its version tag, 32 calldata bytes, is the row's sig_bytes) of 16 and of 256 slots, 16 of them enabled, the most the registry allows of each: the row answers for every structure, a disabled slot costing the read of its 36 bytes alone. A member's slope holds one native check. The SDK adds each signing slot's own verify row (its kind's excess over the native check; an inner msig: this row again at its own signers, with their rows) and, for the memory, B^2 / 32,768 with B the calldata bytes of all the members' signatures: 192 a member beside its signature's own bytes (pins verify_0x0120_member_bytes, verify_0x0120_memory_divisor). That term is the EVM's own law: memory costs words^2 / 512 beside its linear part, B^2 / 524,288 for one copy of the signatures, sixteen times that for about four copies in memory at once (the forwarder's and the registry's decoded signatures, each verifier call's input with the member's key); the measured checks fit about 13.5 of the 16. Without it the sum falls short of two inner msigs of fifteen ML-DSA-87 slots each. The sum is held at or above the measured check for one slot of each kind, for as many slots of one kind and for the most signature bytes as the registry's budget admits, for inner msigs, and for every order of a mixed structure (test_sdkGas_verifyMsigSum_*). Not covered: a slot that is an ERC-1271 wallet (no row: no figure), and a slot held by an earlier registry of the line, for which the slot's own row must be the line's row at that depth.",
-    "msig rows (registerMsig, acceptMembership, updateMsig): counted by members (2, 4, 8, 16 EOA members, weight 1, threshold all; the update signed by every member, so a member's slope holds one native signature check); the SDK adds each signing slot's verify row (its kind's excess over the native reference; an msig PoP slot's own native check within the margin). A larger count is refused (measured_max), a slot of a kind without a verify row on the chain's path takes the regular part of its kind's register row (one check in it); a kind with neither has no figure, and a signed write is then not quoted (GasUnquoted: no signature leaves before its confirmation).", "app (controller call 2026-11-30, owner: no; PqChat's createSession and storeMessage, test/pqchat/PqChatSdkGas.t.sol): the calls of an app's own contract, keyed by the contract's factory class (kind app_<class>, wave-2 review B-3: never by the entry's name alone; PqChat's class 3), no lane (quoted not fresh, the `used` rows only) and no ledger debit (no ua_extra: listed in ua_native); each measured inside the transaction by the meter (its 3,038) as the order entries are (the calls sit on EIP-7976's calldata floor). createSession: a flat session (groupMode 0) counted by its members (2, 3, 4, 8, 16, 32 and 64, one wrap; each count's new members indexed for the first time) and, apart, by the wraps it carries (wave-2 review B-2: 1, 2, 4, 8, 16, 32 and 64 at 64 members; a split creation sends fewer wraps than members), one ML-KEM-1024 wrap (1,568 B, the largest) a member, sealedInfo 3 B, the record verified by the stand-in verifier; the intercept fitted over both lines and seven points of the diagonal ((2, 2), (8, 8), (16, 16), (24, 24), (32, 32), (48, 48), (64, 64), each from no member indexed, reviews R2-B-5, R3-B-2: the dearest case; the regular line checked there too); a count above 64 is no row for an app call (the estimate, whole: review C-1). A tree creation (groupMode 1) has no row. storeMessage has no row: its slope a byte, 1,538 gas whole (EIP-8037's state gas of the bytes kept), is above the gas table's per-byte bound (1,000); its estimate is held whole. The row is replaced with round gas-8037's contract release.",
+    "msig rows (registerMsig, acceptMembership, updateMsig): counted by members (2, 4, 8, 16 EOA members, weight 1, threshold all; the update signed by every member, so a member's slope holds one native signature check); the SDK adds each signing slot's verify row (its kind's excess over the native reference; an msig PoP slot's own native check within the margin). A larger count is refused (measured_max), a slot of a kind without a verify row on the chain's path takes the regular part of its kind's register row (one check in it); a kind with neither has no figure, and a signed write is then not quoted (GasUnquoted: no signature leaves before its confirmation).",
+    "app (controller call 2026-11-30, owner: no; PqChat's createSession and storeMessage, test/pqchat/PqChatSdkGas.t.sol): the calls of an app's own contract, keyed by the contract's factory class (kind app_<class>, wave-2 review B-3: never by the entry's name alone; PqChat's class 3), no lane (quoted not fresh, the `used` rows only) and no ledger debit (no ua_extra: listed in ua_native); each measured inside the transaction by the meter (its 3,038) as the order entries are (the calls sit on EIP-7976's calldata floor). createSession: a flat session (groupMode 0) counted by its members (2, 3, 4, 8, 16, 32 and 64, one wrap; each count's new members indexed for the first time) and, apart, by the wraps it carries (wave-2 review B-2: 1, 2, 4, 8, 16, 32 and 64 at 64 members; a split creation sends fewer wraps than members), one ML-KEM-1024 wrap (1,568 B, the largest) a member, sealedInfo 3 B, the record verified by the stand-in verifier; the intercept fitted over both lines and seven points of the diagonal ((2, 2), (8, 8), (16, 16), (24, 24), (32, 32), (48, 48), (64, 64), each from no member indexed, reviews R2-B-5, R3-B-2: the dearest case; the regular line checked there too); a count above 64 is no row for an app call (the estimate, whole: review C-1). A tree creation (groupMode 1) has no row. storeMessage has no row: its slope a byte, 1,538 gas whole (EIP-8037's state gas of the bytes kept), is above the gas table's per-byte bound (1,000); its estimate is held whole. The row is replaced with round gas-8037's contract release.",
     "zether mtxConfidentialPayWithTax (zether-tax Z16, Z24; pool_variants): the relayed taxed payment on kind 10 with a reference, a public outer fee, every credit a first one, so an account credited before costs less; one row a form, all 78 of them (13 pairs of legs and bounds, with the copies, measured for a listed auditor, or without them, 0 to 2 envelopes), its name the SDK's columns (confidential::zether_tax_fit): the legs, the class's and the fee rate's range proofs of 64 and of 128 bits, the auditor's copies, the envelopes. Each figure holds the Zether UA's signature.",
     "zether mtxPoolPayWithTax (zether-pool-tax P9, P18; pool_variants): the taxed payment from a note of kind 10 with a reference, auditor on, a public relayer fee, every credit a first one, so an account credited before costs less; one row a measured form, its name the taxed payment's columns, then the hidden withdraw's circuit, link, delivery and disclosure: the cheapest circuit and the dearest, each with its 39 forms (13 pairs of legs and bounds, 0 to 2 envelopes). No key signs it. A form without a row has no figure: a self-relay of it is GasUnquoted and its fit undecided.",
     "Zether pool entries (ZAP-0078, ZAP-0080; pool_variants): one row a measured variant, its name ZAP-0080's columns by their values in the table's order (note-first / label-first: the first insert of the note or the association tree; zether-first, first, pendc, full: the recipient's account before the credit), the worst of the runs named for it; every row fresh, a pool's nonce being no lane. Each figure holds the signature its test made: the native depositor's (a public deposit, a ragequit), the Zether UA's (a hidden deposit, an ASP root); a withdraw has none. A derived depositor's own debit is not measured. The words the test's call leaves zero and a token in use does not (the auditor's epoch after one setAuditorKey, a BUNDLE's copy to the auditor once confirmed) are in the figures: the difference of two calls that write them and do not, both with the proof and G1MSM answered by stand-ins. A variant with no row has no figure: the association modes of a withdraw, a delivery on a steady deposit and most hidden withdraws among them.",
@@ -1992,12 +3664,137 @@
     "mtxConfidentialTransfer_le2": "mtxConfidentialTransfer",
     "mtxConfidentialTransfer_le8": "mtxConfidentialTransfer",
     "mtxConfidentialTransferCompact_le2": "mtxConfidentialTransferCompact",
-    "mtxConfidentialTransferCompact_le8": "mtxConfidentialTransferCompact"
+    "mtxConfidentialTransferCompact_le8": "mtxConfidentialTransferCompact",
+    "mtxConfidentialTransfer_offchain_le2": "mtxConfidentialTransfer_offchain",
+    "mtxConfidentialTransfer_offchain_le8": "mtxConfidentialTransfer_offchain",
+    "mtxConfidentialTransferCompact_offchain_le2": "mtxConfidentialTransferCompact_offchain",
+    "mtxConfidentialTransferCompact_offchain_le8": "mtxConfidentialTransferCompact_offchain",
+    "mtxConfidentialTransfer_offchain_hash_le2": "mtxConfidentialTransfer_offchain_hash",
+    "mtxConfidentialTransfer_offchain_hash_le8": "mtxConfidentialTransfer_offchain_hash",
+    "mtxConfidentialTransferCompact_offchain_hash_le2": "mtxConfidentialTransferCompact_offchain_hash",
+    "mtxConfidentialTransferCompact_offchain_hash_le8": "mtxConfidentialTransferCompact_offchain_hash"
   },
   "by_variant": {
     "mtxConfidentialTransferSingle_audited": ["mtxConfidentialTransferSingle", "audited"],
     "mtxConfidentialTransfer_audited": ["mtxConfidentialTransfer", "audited"],
-    "mtxConfidentialTransferCompact_audited": ["mtxConfidentialTransferCompact", "audited"]
+    "mtxConfidentialTransferCompact_audited": ["mtxConfidentialTransferCompact", "audited"],
+    "mtxConfidentialTransferSecondAuditor_legs1_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-1.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs1_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-1.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs2_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-2.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs2_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-2.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs4_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-4.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs4_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-4.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-1.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-1.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-2.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-2.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-4.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-4.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-8.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-8.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-1.audited.inline.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-1.audited.commit.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs2_audited_inline_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-2.audited.inline.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs2_audited_commit_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-2.audited.commit.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs4_audited_inline_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-4.audited.inline.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs4_audited_commit_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-4.audited.commit.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-1.no-copy.inline.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-1.no-copy.commit.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-2.no-copy.inline.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-2.no-copy.commit.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-4.no-copy.inline.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-4.no-copy.commit.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-8.no-copy.inline.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit_offchain": ["mtxConfidentialTransferSecondAuditor", "legs-8.no-copy.commit.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_opening": ["mtxConfidentialTransferSecondAuditor", "legs-1.opening.audited.inline.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_opening": ["mtxConfidentialTransferSecondAuditor", "legs-1.opening.audited.commit.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_opening": ["mtxConfidentialTransferSecondAuditor", "legs-1.opening.no-copy.inline.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_opening": ["mtxConfidentialTransferSecondAuditor", "legs-1.opening.no-copy.commit.offchain"],
+    "mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-1.audited.inline.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-1.audited.commit.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs2_audited_inline_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-2.audited.inline.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs2_audited_commit_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-2.audited.commit.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs4_audited_inline_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-4.audited.inline.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs4_audited_commit_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-4.audited.commit.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-1.no-copy.inline.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-1.no-copy.commit.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-2.no-copy.inline.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-2.no-copy.commit.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-4.no-copy.inline.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-4.no-copy.commit.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-8.no-copy.inline.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit_offchain_hash": ["mtxConfidentialTransferSecondAuditor", "legs-8.no-copy.commit.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_hash_opening": ["mtxConfidentialTransferSecondAuditor", "legs-1.opening.audited.inline.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_hash_opening": ["mtxConfidentialTransferSecondAuditor", "legs-1.opening.audited.commit.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_hash_opening": ["mtxConfidentialTransferSecondAuditor", "legs-1.opening.no-copy.inline.offchain-hash"],
+    "mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_hash_opening": ["mtxConfidentialTransferSecondAuditor", "legs-1.opening.no-copy.commit.offchain-hash"],
+    "mtxConfidentialTransferSingle_offchain": ["mtxConfidentialTransferSingle", "path=offchain"],
+    "mtxConfidentialTransferSingleCompact_offchain": ["mtxConfidentialTransferSingleCompact", "path=offchain"],
+    "mtxUnshield_offchain": ["mtxUnshield", "path=offchain"],
+    "mtxUnshieldUnwrap_offchain": ["mtxUnshieldUnwrap", "path=offchain"],
+    "mtxConfidentialTransferSingle_offchain_opening": ["mtxConfidentialTransferSingle", "path=offchain,opening=1"],
+    "mtxConfidentialTransferSingleCompact_offchain_opening": ["mtxConfidentialTransferSingleCompact", "path=offchain,opening=1"],
+    "mtxConfidentialTransfer_offchain": ["mtxConfidentialTransfer", "path=offchain"],
+    "mtxConfidentialTransferCompact_offchain": ["mtxConfidentialTransferCompact", "path=offchain"],
+    "mtxConfidentialTransferSingle_offchain_hash": ["mtxConfidentialTransferSingle", "path=offchain,carry=hash"],
+    "mtxConfidentialTransferSingleCompact_offchain_hash": ["mtxConfidentialTransferSingleCompact", "path=offchain,carry=hash"],
+    "mtxUnshield_offchain_hash": ["mtxUnshield", "path=offchain,carry=hash"],
+    "mtxUnshieldUnwrap_offchain_hash": ["mtxUnshieldUnwrap", "path=offchain,carry=hash"],
+    "mtxConfidentialTransferSingle_offchain_hash_opening": ["mtxConfidentialTransferSingle", "path=offchain,carry=hash,opening=1"],
+    "mtxConfidentialTransferSingleCompact_offchain_hash_opening": ["mtxConfidentialTransferSingleCompact", "path=offchain,carry=hash,opening=1"],
+    "mtxConfidentialTransfer_offchain_hash": ["mtxConfidentialTransfer", "path=offchain,carry=hash"],
+    "mtxConfidentialTransferCompact_offchain_hash": ["mtxConfidentialTransferCompact", "path=offchain,carry=hash"],
+    "setPqzScopedKey_opening": ["setPqzScopedKey", "opening=1"],
+    "mtxConfidentialTransferSecondAuditor_legs3_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-3.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs3_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-3.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs3_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-3.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs3_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-3.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs5_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-5.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs5_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-5.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs5_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-5.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs5_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-5.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs6_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-6.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs6_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-6.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs6_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-6.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs6_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-6.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs7_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-7.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs7_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-7.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs7_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-7.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs7_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-7.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs8_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-8.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs8_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-8.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs9_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-9.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs9_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-9.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs9_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-9.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs9_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-9.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs10_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-10.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs10_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-10.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs10_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-10.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs10_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-10.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs11_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-11.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs11_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-11.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs11_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-11.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs11_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-11.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs12_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-12.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs12_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-12.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs12_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-12.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs12_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-12.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs13_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-13.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs13_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-13.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs13_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-13.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs13_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-13.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs14_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-14.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs14_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-14.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs14_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-14.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs14_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-14.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs15_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-15.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs15_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-15.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs15_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-15.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs15_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-15.no-copy.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs16_audited_inline": ["mtxConfidentialTransferSecondAuditor", "legs-16.audited.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs16_audited_commit": ["mtxConfidentialTransferSecondAuditor", "legs-16.audited.commit"],
+    "mtxConfidentialTransferSecondAuditor_legs16_nocopy_inline": ["mtxConfidentialTransferSecondAuditor", "legs-16.no-copy.inline"],
+    "mtxConfidentialTransferSecondAuditor_legs16_nocopy_commit": ["mtxConfidentialTransferSecondAuditor", "legs-16.no-copy.commit"]
   },
   "per_item": {
     "zether:mtxConfidentialTransfer_audited": "legs",
@@ -2025,7 +3822,106 @@
     "msig:registerMsig": "members",
     "msig:acceptMembership": "members",
     "msig:updateMsig": "members",
-    "app_3:createSession": "members"
+    "app_3:createSession": "members",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_inline": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_commit": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_inline": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_commit": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_inline_offchain": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_commit_offchain": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_inline_offchain": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_commit_offchain": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline_offchain": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit_offchain": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline_offchain": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit_offchain": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline_offchain": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit_offchain": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_inline_offchain_hash": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_commit_offchain_hash": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_inline_offchain_hash": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_commit_offchain_hash": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline_offchain_hash": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit_offchain_hash": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline_offchain_hash": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit_offchain_hash": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline_offchain_hash": "paid_legs",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit_offchain_hash": "paid_legs",
+    "pqz:mtxConfidentialTransfer_offchain_le2": "legs",
+    "pqz:mtxConfidentialTransfer_offchain_le8": "legs",
+    "pqz:mtxConfidentialTransferCompact_offchain_le2": "legs",
+    "pqz:mtxConfidentialTransferCompact_offchain_le8": "legs",
+    "pqz:mtxConfidentialTransfer_offchain_hash_le2": "legs",
+    "pqz:mtxConfidentialTransfer_offchain_hash_le8": "legs",
+    "pqz:mtxConfidentialTransferCompact_offchain_hash_le2": "legs",
+    "pqz:mtxConfidentialTransferCompact_offchain_hash_le8": "legs",
+    "pqz:mtxRollOverSigned": "entries",
+    "zether:mtxConfidentialTransferSecondAuditor_legs2_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs2_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs3_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs3_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs3_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs3_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs4_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs4_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs5_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs5_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs5_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs5_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs6_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs6_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs6_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs6_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs7_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs7_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs7_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs7_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs8_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs8_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs9_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs9_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs9_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs9_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs10_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs10_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs10_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs10_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs11_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs11_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs11_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs11_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs12_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs12_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs12_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs12_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs13_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs13_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs13_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs13_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs14_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs14_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs14_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs14_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs15_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs15_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs15_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs15_nocopy_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs16_audited_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs16_audited_commit": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs16_nocopy_inline": "paid_legs",
+    "zether:mtxConfidentialTransferSecondAuditor_legs16_nocopy_commit": "paid_legs"
   },
   "per_item_also": {
     "app_3:createSession": "wraps",
@@ -2036,7 +3932,15 @@
     "pqz:mtxConfidentialTransfer_le2": "paid_legs",
     "pqz:mtxConfidentialTransfer_le8": "paid_legs",
     "pqz:mtxConfidentialTransferCompact_le2": "paid_legs",
-    "pqz:mtxConfidentialTransferCompact_le8": "paid_legs"
+    "pqz:mtxConfidentialTransferCompact_le8": "paid_legs",
+    "pqz:mtxConfidentialTransfer_offchain_le2": "paid_legs",
+    "pqz:mtxConfidentialTransfer_offchain_le8": "paid_legs",
+    "pqz:mtxConfidentialTransferCompact_offchain_le2": "paid_legs",
+    "pqz:mtxConfidentialTransferCompact_offchain_le8": "paid_legs",
+    "pqz:mtxConfidentialTransfer_offchain_hash_le2": "paid_legs",
+    "pqz:mtxConfidentialTransfer_offchain_hash_le8": "paid_legs",
+    "pqz:mtxConfidentialTransferCompact_offchain_hash_le2": "paid_legs",
+    "pqz:mtxConfidentialTransferCompact_offchain_hash_le8": "paid_legs"
   },
   "base_stand_in": {
     "pqz:mtxConfidentialTransfer_le2": "the PQZ precompile a GasBurner at the set's calibrated row of the count (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows: M1-on 4,190,000 + 3 a word of its 140,018-byte input = 4,203,128, a proof of 46,701 bytes; M2-on 4,477,000 + 3 a word of its 159,505-byte input = 4,491,955, a proof of 47,500 bytes; M4-on 5,864,000 + 3 a word of its 231,700-byte input = 5,885,723, a proof of 63,887 bytes; M8-on 8,838,000 + 3 a word of its 341,318-byte input = 8,870,001, a proof of 80,321 bytes) and the holder's ML-DSA-65 authorization a GasBurner at 151,718 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's length",
@@ -2051,7 +3955,81 @@
     "pqz-pop:register": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, REGISTER raised 2026-12-13: REGISTER 2,232,000 + 3 a word of its 48,919-byte input = 2,236,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof the set's self-test R_REG vector (30,386 bytes); the addition measured on ML-DSA-87, its PoP on its stand-in (cancels in the difference)",
     "pqz:storePqzPop": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, REGISTER raised 2026-12-13: REGISTER 2,232,000 + 3 a word of its 48,919-byte input = 2,236,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof the set's self-test R_REG vector (30,386 bytes)",
     "app_3:createSession": "the record's verifier the stand-in (MockVerifier, test/pqchat/PqChatBase.sol); the quote adds the signer kind's verify row on the chain's verify path; controller call 2026-11-30 (owner: no), the flat session (groupMode 0) of PqChat (factory class 3), counted by its members (2 to 64, one wrap) and by the wraps it carries (1 to 64, at 64 members), one ML-KEM-1024 wrap a member",
-    "gov_router:mtxPqzPoolExclude": "the real token (pqz-pool L2 Task 26, test/pqz/pool/PqzPoolGas.t.sol PqzPoolExcludeGasTest): the merged router into the fixture's PRECOMPILE CHAIN_DERIVED kind 12 token, its exclusion of an inserted leaf (poolAssocStep() 1: a 32-digest path, two op 13 PATH calls; 2: one), the PQZ precompile a priced stand-in at the set's calibrated pool schedule (pqz-core/nethermind/runs/2026-12-13-t13-pool-<set>-engine-pqz.json) less 2,900 when cold, the holder a granted ERC-1271 wallet with an ECDSA owner (pqzpool1271); the router-and-stub rows (test/gas/SdkGasRouter.t.sol) stay as the router's floor"
+    "gov_router:mtxPqzPoolExclude": "the real token (pqz-pool L2 Task 26, test/pqz/pool/PqzPoolGas.t.sol PqzPoolExcludeGasTest): the merged router into the fixture's PRECOMPILE CHAIN_DERIVED kind 12 token, its exclusion of an inserted leaf (poolAssocStep() 1: a 32-digest path, two op 13 PATH calls; 2: one), the PQZ precompile a priced stand-in at the set's calibrated pool schedule (pqz-core/nethermind/runs/2026-12-13-t13-pool-<set>-engine-pqz.json) less 2,900 when cold, the holder a granted ERC-1271 wallet with an ECDSA owner (pqzpool1271); the router-and-stub rows (test/gas/SdkGasRouter.t.sol) stay as the router's floor",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_inline": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_commit": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_inline": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_commit": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_inline": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_commit": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit": "the PQZ precompile a RowBurner at op 18's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_inline_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_commit_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_inline_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_commit_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the greatest length measured for the form; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_inline_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_commit_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_inline_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_commit_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_hash_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_hash_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_hash_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_hash_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSingle_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the calibrated row's length; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSingleCompact_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the calibrated row's length; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxUnshield_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the calibrated row's length; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxUnshieldUnwrap_offchain": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the calibrated row's length; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSingle_offchain_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of 61,276 bytes, op 1's greatest with openings; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSingleCompact_offchain_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of 61,276 bytes, op 1's greatest with openings; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransfer_offchain_le2": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the calibrated row's length of the count; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransfer_offchain_le8": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the calibrated row's length of the count; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferCompact_offchain_le2": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the calibrated row's length of the count; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferCompact_offchain_le8": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the calibrated row's length of the count; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSingle_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSingleCompact_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxUnshield_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxUnshieldUnwrap_offchain_hash": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSingle_offchain_hash_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferSingleCompact_offchain_hash_opening": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransfer_offchain_hash_le2": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransfer_offchain_hash_le8": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferCompact_offchain_hash_le2": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxConfidentialTransferCompact_offchain_hash_le8": "the call's check is the token's verifier's verdict, of one native signature, held by the figure (a verifier of another kind adds its own verify row); the record keeps the proof's hash and the call carries no proof; the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:mtxRollOverSigned": "the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); no proof is in the call; measured through mtxExecute, a superset of the direct call; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:setPqzScopedKey": "the holder's first key for a token; its signature is checked by a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile) at ML-DSA-65's price; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:setPqzScopedKey_opening": "the holder's first key for a token, with the opening's KEM key; its signature is checked by a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile) at ML-DSA-65's price; measured by the meter (test/gas/SdkGasMeter.sol)",
+    "pqz:storePqzScopedPop": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows, REGISTER raised 2026-12-13: REGISTER 2,232,000 + 3 a word of its 48,919-byte input = 2,236,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof fillers of the set's lengths, the proof's the calibrated row's"
   },
   "holder_check": {
     "key": "verify_0x0131_delta",
@@ -2068,6 +4046,14 @@
       "pqz.101:mtxConfidentialPayWithTax",
       "pqz.110:mtxConfidentialPayWithTax",
       "pqz.111:mtxConfidentialPayWithTax",
+      "pqz.000:mtxConfidentialPayWithTaxSecondAuditor",
+      "pqz.001:mtxConfidentialPayWithTaxSecondAuditor",
+      "pqz.010:mtxConfidentialPayWithTaxSecondAuditor",
+      "pqz.011:mtxConfidentialPayWithTaxSecondAuditor",
+      "pqz.100:mtxConfidentialPayWithTaxSecondAuditor",
+      "pqz.101:mtxConfidentialPayWithTaxSecondAuditor",
+      "pqz.110:mtxConfidentialPayWithTaxSecondAuditor",
+      "pqz.111:mtxConfidentialPayWithTaxSecondAuditor",
       "pqz:mtxConfidentialTransferSingle",
       "pqz:mtxConfidentialTransferSingleCompact",
       "pqz:mtxUnshield",
@@ -2075,7 +4061,80 @@
       "pqz:mtxPoolDepositHidden",
       "pqz:mtxPoolDepositPublic",
       "pqz:mtxPoolRagequit",
-      "pqz:mtxPoolPostAspRoot"
+      "pqz:mtxPoolPostAspRoot",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_inline",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_commit",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_inline",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_commit",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_inline",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_commit",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_inline_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_commit_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_inline_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_commit_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit_offchain",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_opening",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_opening",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_opening",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_opening",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_inline_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_audited_commit_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_inline_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_audited_commit_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_inline_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs2_nocopy_commit_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_inline_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs4_nocopy_commit_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_inline_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs8_nocopy_commit_offchain_hash",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_inline_offchain_hash_opening",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_audited_commit_offchain_hash_opening",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_inline_offchain_hash_opening",
+      "pqz:mtxConfidentialTransferSecondAuditor_legs1_nocopy_commit_offchain_hash_opening",
+      "pqz:mtxConfidentialTransferSingle_offchain",
+      "pqz:mtxConfidentialTransferSingleCompact_offchain",
+      "pqz:mtxUnshield_offchain",
+      "pqz:mtxUnshieldUnwrap_offchain",
+      "pqz:mtxConfidentialTransferSingle_offchain_opening",
+      "pqz:mtxConfidentialTransferSingleCompact_offchain_opening",
+      "pqz:mtxConfidentialTransfer_offchain_le2",
+      "pqz:mtxConfidentialTransfer_offchain_le8",
+      "pqz:mtxConfidentialTransferCompact_offchain_le2",
+      "pqz:mtxConfidentialTransferCompact_offchain_le8",
+      "pqz:mtxConfidentialTransferSingle_offchain_hash",
+      "pqz:mtxConfidentialTransferSingleCompact_offchain_hash",
+      "pqz:mtxUnshield_offchain_hash",
+      "pqz:mtxUnshieldUnwrap_offchain_hash",
+      "pqz:mtxConfidentialTransferSingle_offchain_hash_opening",
+      "pqz:mtxConfidentialTransferSingleCompact_offchain_hash_opening",
+      "pqz:mtxConfidentialTransfer_offchain_hash_le2",
+      "pqz:mtxConfidentialTransfer_offchain_hash_le8",
+      "pqz:mtxConfidentialTransferCompact_offchain_hash_le2",
+      "pqz:mtxConfidentialTransferCompact_offchain_hash_le8",
+      "pqz:mtxRollOverSigned",
+      "pqz:setPqzScopedKey",
+      "pqz:setPqzScopedKey_opening"
     ],
     "note": "the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
   },
@@ -2095,6 +4154,7 @@
       "gov_router:mtxUnpause": "an ERC-1271 wallet, which no verify row prices",
       "gov_router:mtxZetherPoolExclude": "an ERC-1271 wallet, which no verify row prices",
       "zether:mtxConfidentialPayWithTax": "the Zether UA (kind 0x0141)",
+      "zether:mtxConfidentialPayWithTaxSecondAuditor": "the Zether UA (kind 0x0141)",
       "zether:mtxPoolDepositHidden": "the Zether UA (kind 0x0141)",
       "zether:mtxPoolSetAspRoot": "the Zether UA (kind 0x0141)"
     },

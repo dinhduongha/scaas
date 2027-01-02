@@ -502,6 +502,11 @@ contract ZetherDeployTest is Test {
         }
         assertGt(n, 10, "the pool rows");
         h.checkGasRowsFit(j, r);
+        h.limitBlockGas(60_000_000);
+        h.checkGasRowsFit(j, r); // a 60 M block takes both
+        h.limitBlockGas(topAll - 1);
+        vm.expectPartialRevert(bytes4(keccak256("Error(string)")));
+        h.checkGasRowsFit(j, r);
     }
 
     /// `_checkGasRowsFit`'s two sums of row `k`: the transaction gas and that + state.

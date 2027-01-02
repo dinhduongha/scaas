@@ -10,34 +10,16 @@ import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
 
-/// ZTX-0030, spec §8: what each form of a taxed payment costs on a token of kind 10, through the signed entry (the dearest
-/// path), auditor on, a public outer fee, every credit a first credit. Each call is one isolated transaction; its regular
-/// gas (EIP-7825's cap of 2^24, which forge does not enforce) and its state gas (EIP-8037) are asserted apart. The token
-/// itself holds no such limit (`test_noGasCondition_inEntry`).
-contract ZetherTaxGasTest is ZetherTaxFixture {
+/// What `ZetherTaxGasTest` and the same payment with a second auditor measure: each form's call and its SDK row.
+abstract contract ZetherTaxGasBase is ZetherTaxFixture {
     uint256 internal constant CAP = 1 << 24;
-    uint256 internal constant BLOCK = 60_000_000; // spec §8's example limit: regular + state of one transaction
     /// A payment without an envelope names its reference all the same: the buyer hands it over.
     bool internal handedOver;
 
-    function _isWrapped() internal pure override returns (bool) {
-        return false;
-    }
-
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
         _public(tok, payer, 1000);
         _kemRecords();
-    }
-
-    /// Tax mode `m` (T3 above a floor, T2 without a maximum, T1, T2 within bounds, T1 of 0 %), fee `f` (a public fee, a hidden fee above a
-    /// floor, a hidden fee above a rate), `n` envelopes.
-    function _form(uint256 m, uint256 f, uint256 n) internal returns (uint256 reg, uint256 st) {
-        uint256 snap = vm.snapshotState();
-        _call(m, f, n);
-        Vm.Gas memory g = vm.lastCallGas();
-        (reg, st) = (g.gasTotalUsed, uint256(int256(g.gasStateUsed)));
-        vm.revertToState(snap);
     }
 
     function _call(uint256 m, uint256 f, uint256 n) internal returns (bytes memory cd) {
@@ -62,7 +44,72 @@ contract ZetherTaxGasTest is ZetherTaxFixture {
         if (n == 2) (p.env[1], p.version[1]) = (_env1680(2), 4);
         MetaTxLib.UAEnvelope memory e = _nEnv(0, 3);
         IZetherTaxToken.ZetherTaxPay memory t = _args(p);
+        return _signed(e, t, p);
+    }
+
+    /// The entry and its signed call of `t`.
+    function _entry() internal pure virtual returns (string memory) {
+        return "mtxConfidentialPayWithTax";
+    }
+
+    function _signed(MetaTxLib.UAEnvelope memory e, IZetherTaxToken.ZetherTaxPay memory t, Pay memory p)
+        internal
+        view
+        virtual
+        returns (bytes memory)
+    {
         return _named(e, t, _proof(t, p, BAL, _uaBindingOf(tok, e)));
+    }
+
+    /// The buyer's auditor of the token's list, named under flag 1.
+    function _nameListed() internal {
+        (bytes memory key, bytes memory pop, bytes32 w) =
+            (ZetherKeys.pub(0xB0D1E5, bls), _listPop(tok, 0xB0D1E5), _word());
+        vm.startPrank(audHolder);
+        tok.enrolAuditorKey(key, pop, w);
+        tok.setUaAuditor(ZetherTypes.UA.unwrap(alice.ua), _uaOfKey(0xB0D1E5), w);
+        vm.stopPrank();
+        _nameAuditor(0xB0D1E5, 1);
+    }
+
+    /// T2 above a fee floor has no row of its own: without a maximum it has the bounds of T3 above a fee rate, within bounds
+    /// those of T2 without a maximum above a fee rate, and each of these costs more.
+    function _sdkForms(string memory suffix, uint256 n) internal {
+        handedOver = true;
+        string[5] memory ms = ["t3", "t2", "t1", "t2_bounds", "t1_zero"];
+        for (uint256 m; m < 5; ++m) {
+            _sdkRow(string.concat(ms[m], suffix), m, 0, n);
+            if (m != 1 && m != 3) _sdkRow(string.concat(ms[m], "_c", suffix), m, 1, n);
+            _sdkRow(string.concat(ms[m], "_d", suffix), m, 2, n);
+        }
+    }
+
+    function _sdkRow(string memory name, uint256 m, uint256 f, uint256 n) internal {
+        uint256 snap = vm.snapshotState();
+        poolGasRow(string.concat("zether_", _entry(), "_fresh_", name), _call(m, f, n));
+        vm.revertToState(snap);
+    }
+}
+
+/// ZTX-0030, spec §8: what each form of a taxed payment costs on a token of kind 10, through the signed entry (the dearest
+/// path), auditor on, a public outer fee, every credit a first credit. Each call is one isolated transaction; its regular
+/// gas (EIP-7825's cap of 2^24, which forge does not enforce) and its state gas (EIP-8037) are asserted apart. The token
+/// itself holds no such limit (`test_noGasCondition_inEntry`).
+contract ZetherTaxGasTest is ZetherTaxGasBase {
+    function _isWrapped() internal pure override returns (bool) {
+        return false;
+    }
+
+    uint256 internal constant BLOCK = 60_000_000; // spec §8's example limit: regular + state of one transaction
+
+    /// Tax mode `m` (T3 above a floor, T2 without a maximum, T1, T2 within bounds, T1 of 0 %), fee `f` (a public fee, a hidden fee above a
+    /// floor, a hidden fee above a rate), `n` envelopes.
+    function _form(uint256 m, uint256 f, uint256 n) internal returns (uint256 reg, uint256 st) {
+        uint256 snap = vm.snapshotState();
+        _call(m, f, n);
+        Vm.Gas memory g = vm.lastCallGas();
+        (reg, st) = (g.gasTotalUsed, uint256(int256(g.gasStateUsed)));
+        vm.revertToState(snap);
     }
 
     function _row(uint256 m, uint256 f, uint256 n, uint256 reg, uint256 st) internal {
@@ -95,17 +142,6 @@ contract ZetherTaxGasTest is ZetherTaxFixture {
         _sdkRow("t2_bounds_d_env2", 3, 2, 2);
         _nameListed();
         _sdkRow("t1_listed", 2, 0, 0);
-    }
-
-    /// The buyer's auditor of the token's list, named under flag 1.
-    function _nameListed() internal {
-        (bytes memory key, bytes memory pop, bytes32 w) =
-            (ZetherKeys.pub(0xB0D1E5, bls), _listPop(tok, 0xB0D1E5), _word());
-        vm.startPrank(audHolder);
-        tok.enrolAuditorKey(key, pop, w);
-        tok.setUaAuditor(ZetherTypes.UA.unwrap(alice.ua), _uaOfKey(0xB0D1E5), w);
-        vm.stopPrank();
-        _nameAuditor(0xB0D1E5, 1);
     }
 
     /// The SDK's rows of every form a payment from the balance takes (`confidential::zether_tax_fit`, `TaxForm::variant`): the
@@ -141,18 +177,6 @@ contract ZetherTaxGasTest is ZetherTaxFixture {
         _sdkForms("_env2_nocopy", 2);
     }
 
-    /// T2 above a fee floor has no row of its own: without a maximum it has the bounds of T3 above a fee rate, within bounds
-    /// those of T2 without a maximum above a fee rate, and each of these costs more.
-    function _sdkForms(string memory suffix, uint256 n) internal {
-        handedOver = true;
-        string[5] memory ms = ["t3", "t2", "t1", "t2_bounds", "t1_zero"];
-        for (uint256 m; m < 5; ++m) {
-            _sdkRow(string.concat(ms[m], suffix), m, 0, n);
-            if (m != 1 && m != 3) _sdkRow(string.concat(ms[m], "_c", suffix), m, 1, n);
-            _sdkRow(string.concat(ms[m], "_d", suffix), m, 2, n);
-        }
-    }
-
     /// Z24: the calls `runs/2026-12-22-zether-tax-local-chain.py` sends on a chain that enforces the transaction cap, the dearest
     /// tax mode with each fee mode. Opt-in: the script sets `ZTAX_LOCAL_CHAIN` (CI: contract-evm-pins).
     function test_localChain_publicFee() public {
@@ -170,12 +194,6 @@ contract ZetherTaxGasTest is ZetherTaxFixture {
     function _localChain(string memory name, uint256 f) internal {
         vm.skip(!localChainOn());
         localChainCall(name, relayer, address(tok), _build(3, f, 0));
-    }
-
-    function _sdkRow(string memory name, uint256 m, uint256 f, uint256 n) internal {
-        uint256 snap = vm.snapshotState();
-        poolGasRow(string.concat("zether_mtxConfidentialPayWithTax_fresh_", name), _call(m, f, n));
-        vm.revertToState(snap);
     }
 
     /// ABS-0008, state old -> new: each +97,920, the entry's auditor word (the token was created with bit 32).

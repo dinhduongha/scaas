@@ -1725,6 +1725,26 @@ async fn pool_tax_with_a_second_auditor() {
     assert_eq!(shown(&f, "secondAuditor.cost"), None);
 }
 
+/// The reference table's measured rows price the taxed payout with a second auditor; without its own it is `GasUnquoted`, whatever rows the
+/// one without a second auditor has.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_with_a_second_auditor_is_quoted_by_its_measured_rows() {
+    use super::super::paid_second::tests::{measured, SECOND};
+    let mut p = Paying::new(FITS).await;
+    for (but, want) in [(ENTRY_SECOND, Some("GasUnquoted")), ("", None)] {
+        p.w.with_second(measured(but)).await;
+        let ua = B256::from(SECOND);
+        p.answer(REG, kindOfCall { ua }, 0x0142u32.abi_encode());
+        let r = p.review(PqzAnonTaxPay {
+            second_auditor: Some(hex(&SECOND)),
+            ..p.ask()
+        });
+        let r = r.await.err().map(|e| e.code());
+        assert_eq!(r, want, "without {but}");
+    }
+    assert_eq!(p.proofs(), 0);
+}
+
 /// SAU-0033, SAU-0039: a node whose record of this wallet's own step A names another second auditor, another reference or none is not
 /// believed: its fault, before that one's key is asked for and with nothing proved; the record as it was made is the control. A taxed
 /// step B is held to its step A's row, whatever salt the record has, and with no row of it left to the payment's record.

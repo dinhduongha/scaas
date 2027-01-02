@@ -108,8 +108,8 @@ impl Entry {
     }
 
     /// The row's `variant`: PQP-0120's columns of the entry in the table's order (`gas/inputs.json`, `pqz_pool.columns`), a column
-    /// not known here `*`, which no row is. An opening token's payouts and value proof and a PQZH value proof have no measured row
-    /// and never take another's.
+    /// not known here `*`, which no row is. An opening token's step B, hidden ragequit and value proof are rows of their own; a PQZH
+    /// value proof has no measured row; none of them takes another's.
     pub(crate) fn variant(self, m: &Modes) -> String {
         let bit = |n: &str, on: bool| format!("{n}={}", u8::from(on));
         let (a, c) = (bit("A", m.association), bit("C", m.creator));
