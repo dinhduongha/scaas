@@ -20,7 +20,6 @@ T = (
 
 COPY = T.replace("a_rekey_keeps_nobody_who_went", "a_copy_names_its_home")
 S = "clients/scaas-tui/src/"
-LEFT_OUT = "had left the vault: not in the new epoch"
 
 MUTANTS = [
     # a re-key by lists of the caller's own is no mutant: `Kept` has no public field and no constructor, it does not compile
@@ -46,7 +45,7 @@ MUTANTS = [
         "another that left said to be added again",
         [(V, "match Some(*ua) == back {", "match back.is_some() {")],
         T,
-        LEFT_OUT,
+        "a share with another UA",
     ),
     (
         "a write's form opened at a copy",

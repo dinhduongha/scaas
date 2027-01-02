@@ -3,7 +3,7 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │Unlock: savings                                                               │
 │The seed's vault passphrase.                                                  │
 │                                                                              │
-│> vault passphrase   (secret)                                                 │
+│> vault passphrase   (empty)                                                  │
 │                                                                              │
 │                                                                              │
 │                                                                              │

@@ -77,6 +77,11 @@ pub enum Action {
     /// the user profile (CLI-UPR-0016): lock it and choose another, on every screen; in the picker, a hidden one's prompt
     UserProfile,
     OtherProfile,
+    /// plan S9a: in the picker, a new one (visible, hidden) and an export's import; on the seeds screen, the open one's export
+    NewProfile,
+    NewHiddenProfile,
+    ImportProfile,
+    ExportProfile,
 }
 
 impl Action {
@@ -106,6 +111,10 @@ impl Action {
             Action::Hidden => "hidden set",
             Action::UserProfile => "lock user profile",
             Action::OtherProfile => "another profile",
+            Action::NewProfile => "new user profile",
+            Action::NewHiddenProfile => "new hidden user profile",
+            Action::ImportProfile => "import user profile",
+            Action::ExportProfile => "export user profile",
             Action::Remove => "remove",
             Action::Receive => "receive",
             Action::Chain => "chain",
@@ -142,6 +151,10 @@ impl Action {
             Action::Hidden => "vault open-hidden",
             Action::UserProfile => "profile",
             Action::OtherProfile => "profile open-hidden",
+            Action::NewProfile => "profile create",
+            Action::NewHiddenProfile => "profile create-hidden",
+            Action::ImportProfile => "profile import",
+            Action::ExportProfile => "profile export",
             Action::Remove => "vault remove",
             Action::Send => "wallet prepare-transfer",
             Action::Pay => "wallet prepare-pay",
@@ -269,6 +282,10 @@ pub const BASIC: &[Binding] = &[
     b(&[Chord(K::Char('L'), NONE)], "L", Action::LockAll),
     b(&[Chord(K::Char('U'), NONE)], "U", Action::UserProfile),
     b(&[Chord(K::Char('a'), NONE)], "a", Action::OtherProfile),
+    b(&[Chord(K::Char('N'), NONE)], "N", Action::NewProfile),
+    b(&[Chord(K::Char('A'), NONE)], "A", Action::NewHiddenProfile),
+    b(&[Chord(K::Char('I'), NONE)], "I", Action::ImportProfile),
+    b(&[Chord(K::Char('E'), NONE)], "E", Action::ExportProfile),
     b(&[Chord(K::Char('q'), NONE)], "q", Action::Quit),
 ];
 

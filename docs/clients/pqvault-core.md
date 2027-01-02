@@ -267,13 +267,14 @@ admins, so a rekey could wrap the new key to a UA that had left or been removed.
    lasts until the epoch lands, the time of the review included, so a client calls `kept` right before the rekey.
 5. **A limit, stated:** an item written between an exit and the next rekey is under the old key, and the one who
    went still reads it.
-6. **At the home only** (the "at the home" of point 2, now checked; BUILT, UNAUDITED). Who left, who was removed and
-   which epoch follows which are kept by the home alone ([CTR-PQV-0006](../contracts/pqvault.md#CTR-PQV-0006)), so at a
+6. **Every write of `pqvault-core` is made at the vault's home, and refused at a copy** (the "at the home" of point 2, now
+   checked; controller call 2027-01-01, owner: no, the owner may override; BUILT, UNAUDITED). Who left, who was removed
+   and which epoch follows which are kept by the home alone ([CTR-PQV-0006](../contracts/pqvault.md#CTR-PQV-0006)), so at a
    copy `kept` would read "nobody left". A vault read at another instance than the create record's home (its chain uid
    and its contract) is refused by `NotHome`, which names the home, before anything is read, drawn, wrapped or signed:
-   by `kept`, `rekey` and `rekey_by`, and by every other write that starts from the vault's newest epoch (an item, an
-   edit, a merge, a batch, a file, a removal, a leave; an accept by the home of the index vault it writes into). A copy
-   is still read, checked and unlocked, and a record signed for the home is still sent to it (`prepare_signed`).
+   by `kept`, `rekey` and `rekey_by`, and by every other write of the crate, with no exception (an item, an edit, a merge,
+   a batch, a file, a removal, a leave among them; an accept by the home of the index vault it writes into).
+   `create_vault` has no home before it and makes one. A copy is still read, checked and unlocked, and a record signed for the home is still sent to it (`prepare_signed`).
 
 <a id="CLI-PQV-0012"></a>**CLI-PQV-0012** — **`pqvault-core` holds key handles only and signs only under PqVault's app purpose:
 the KEM-unwrapped epoch key, the passphrase output, the effective key and every key derived from them stay in `ua-rs`

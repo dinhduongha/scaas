@@ -1,0 +1,4 @@
+# s9-zether mutants (name | outcome | commit | test | first failure line)
+the spendable balance read for the received one | killed | b4df386e6 | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_zether -- --ignored | [u0] not read: of     received, not rolled over, amount 765432 smallest units
+the balance read with the seed's first account | killed | b4df386e6 | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_zether -- --ignored | [u1] not read: of     received, not rolled over, amount 234567 smallest units
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure

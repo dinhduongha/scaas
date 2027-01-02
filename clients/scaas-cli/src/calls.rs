@@ -55,6 +55,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "ends a wasm32 watch's pause for a prepare that is not submitted (BCF-0006); this program is native and one command long",
     ),
     (
+        "ImportReview::plain_http",
+        "shown as `plain_http` of each endpoint that `import-review settings` and `profile import-preview` answer",
+    ),
+    (
         "AppPrepared::sign",
         "signed inside `app-core prepare-app-record` / `prepare-pqvault-record`, after the confirm on its review (T26 A-5)",
     ),
@@ -724,8 +728,15 @@ fn info(i: &UserProfileInfo) -> Out {
     )
 }
 
-/// An import review's setting as named fields (its URL never: an endpoint's host only).
-fn item(r: &ReviewItem) -> Value {
+/// An import review's settings, each by [`item`].
+fn items(r: &ImportReview) -> Vec<Value> {
+    let http = r.plain_http();
+    r.settings().iter().map(|i| item(i, &http)).collect()
+}
+
+/// An import review's setting as named fields (its URL never: an endpoint's host, and whether it is plain `http`, which the
+/// review's `plain_http` names by item id).
+fn item(r: &ReviewItem, http: &[u32]) -> Value {
     let s = match &r.setting {
         Setting::Caps { chain, caps } => json!({"caps": caps, "chain": chain}),
         Setting::DefaultChain(c) => json!({"default_chain": c}),
@@ -736,7 +747,8 @@ fn item(r: &ReviewItem) -> Value {
             label,
             host,
         } => {
-            json!({"endpoint": {"chain": chain, "list": list, "label": label, "host": host}})
+            json!({"endpoint": {"chain": chain, "list": list, "label": label, "host": host,
+                "plain_http": http.contains(&r.id)}})
         }
         Setting::First { chain, list, label } => {
             json!({"first": {"chain": chain, "list": list, "label": label}})
@@ -2286,7 +2298,7 @@ calls! { cx;
         let x = cx.secret("export-passphrase")?;
         let r = cx.profiles.import_preview(ImportSource::Path(path), x).await?;
         let shown = json!({"name": (!r.hidden()).then(|| r.name().to_string()), "hidden": r.hidden(), "seeds": r.seeds(),
-            "accounts": r.accounts(), "settings": r.settings().iter().map(item).collect::<Vec<_>>()});
+            "accounts": r.accounts(), "settings": items(&r)});
         handle(r, shown)
     };
     "profile import" "UserProfiles::import" {review: H<Arc<ImportReview>>, confirm: Option<Vec<u32>>, kdf: Option<Kdf>, name: Option<String>} ["new-profile-passphrase", "new-name"] => {
@@ -2304,7 +2316,7 @@ calls! { cx;
     "import-review name" "ImportReview::name" {review: H<Arc<ImportReview>>} => named("name", (!review.0.hidden()).then(|| review.0.name().to_string()));
     "import-review hidden" "ImportReview::hidden" {review: H<Arc<ImportReview>>} => named("hidden", review.0.hidden());
     "import-review warnings" "ImportReview::warnings" {review: H<Arc<ImportReview>>} => named("warnings", review.0.warnings());
-    "import-review settings" "ImportReview::settings" {review: H<Arc<ImportReview>>} => named("settings", review.0.settings().iter().map(item).collect::<Vec<_>>());
+    "import-review settings" "ImportReview::settings" {review: H<Arc<ImportReview>>} => named("settings", items(&review.0));
     "import-review seeds" "ImportReview::seeds" {review: H<Arc<ImportReview>>} => named("seeds", review.0.seeds());
     "import-review accounts" "ImportReview::accounts" {review: H<Arc<ImportReview>>} => named("accounts", review.0.accounts());
     "profile migrated-seeds" "UserProfile::migrated_seeds" {} => {

@@ -9,12 +9,16 @@ tui-features | 4bf223edd | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
 tui-clippy | f9c87acc7 | 0 | -
 tui-chat | f9c87acc7 | 0 | 219 passed, 0 failed, 0 ignored (25 binaries)
 mutants-check | f9c87acc7 | 0 | -
-tui-tree-chain | ccca21e26 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-tui-e2e | bd6c2814d | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: step 4 (confidential shield and transfer): no Zether or PQZ token in the pay fixture; the SDK's Zether fixture quotes by an app gas figure the TUI does not offer
-tui-group | 69e8388d2 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-tui-b3-chain | 69e8388d2 | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
-tui-b3-tokens | 69e8388d2 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-tui-b3-activity | 69e8388d2 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-tui-b3-user-profiles | 69e8388d2 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: create: no action of the TUI does it before plan S9a; not run: export: no action of the TUI does it before plan S9a; not run: import: no action of the TUI does it before plan S9a
-tui-e2e-vault | d848edaca | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-tui-b3-vault | 1ce79c0d7 | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-zether | 8dd154d0b | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-relay | 8dd154d0b | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: the relayed writes: this scaas-node serves no GET /v1/gateway (NODE-GW-0005, SPECIFIED), which the SDK asks first
+tui-b3-topics | 8dd154d0b | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-dex | 8dd154d0b | 0 | not run: b3_dex: an order is placed and cancelled through a gateway the SDK asks GET /v1/gateway first (NODE-GW-0005, SPECIFIED); the node serves none
+tui-b3-activity | 8dd154d0b | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-chain | 8dd154d0b | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
+tui-group | 8dd154d0b | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-tree-chain | 8dd154d0b | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-vault | 8dd154d0b | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-tokens | 8dd154d0b | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-user-profiles | 39c429d0c | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-e2e | 39c429d0c | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: step 4 (confidential shield and transfer): no Zether or PQZ token in the pay fixture; Zether is gate tui-b3-zether, PQZ has no test on a chain yet (plan S9, b3_pqz)
+tui-e2e-vault | 39c429d0c | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)

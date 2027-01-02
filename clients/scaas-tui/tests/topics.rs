@@ -1705,6 +1705,20 @@ async fn writes_reviewed_() {
     let out = d.key(KeyCode::Char('p')).await;
     assert!(D::built(&out).is_empty(), "no payer: no other path");
     assert!(d.app.review().is_some());
+    // a payer that names no account of the seed: said, nothing built
+    d.app.dialog = None;
+    d.op(TopicOp::Post).await;
+    d.submit(&[("body", "x"), ("payer", PAYER)]).await;
+    d.frame(120, 400);
+    for h in d.app.held.values_mut() {
+        let f = h.review.as_mut().and_then(|r| r.form.as_mut());
+        f.unwrap().op.as_mut().unwrap().payers.clear();
+    }
+    let out = d.key(KeyCode::Char('p')).await;
+    assert!(D::built(&out).is_empty(), "{out:?}");
+    let s = d.frame(120, 400);
+    assert!(s.contains(scaas_tui::vm::send::PAYER_NOTE), "{s}");
+    assert!(!s.contains(scaas_tui::ui::review::RELAY_PROMPT), "{s}");
     let n = d.st().writes.len();
     // an msig author: refused by code before any record
     let msig = Me {

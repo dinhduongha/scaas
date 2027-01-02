@@ -4,9 +4,9 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │The vault passphrase, then the BIP-39 passphrase twice. Nothing of            │
 │the set is written; its operations are not followed after lock.               │
 │                                                                              │
-│> vault passphrase   (secret)                                                 │
-│  BIP-39 passphrase  (secret)                                                 │
-│  again              (secret)                                                 │
+│> vault passphrase   (empty)                                                  │
+│  BIP-39 passphrase  (empty)                                                  │
+│  again              (empty)                                                  │
 │                                                                              │
 │                                                                              │
 │                                                                              │

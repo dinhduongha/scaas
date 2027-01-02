@@ -1,0 +1,4 @@
+# s9-relay mutants (name | outcome | commit | test | first failure line)
+a refused quote not said | killed | 9bec68395 | SCAAS_NODE_BIN=$(realpath ../../scaas-node/target/debug/scaas-node) PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_relay -- --ignored | never "no quote: "
+a record no gateway took said queued | killed | 9bec68395 | SCAAS_NODE_BIN=$(realpath ../../scaas-node/target/debug/scaas-node) PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_relay -- --ignored | [u0] never shown: "nothing was sent:"
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure
