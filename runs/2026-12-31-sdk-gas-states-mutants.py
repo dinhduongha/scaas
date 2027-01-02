@@ -134,7 +134,7 @@ TASKS = {
         ),
         (
             "a-row-without-the-paid-legs-answers",
-            [(GAS, "is_some_and(|n| n > 0) && !named(&b.per_item_also)", "is_some_and(|n| n > 0) && false && !named(&b.per_item_also)")],
+            [(GAS, "is_some_and(|n| n > 0) && !named {", "is_some_and(|n| n > 0) && false && !named {")],
             _PAID,
             "panicked",
         ),
