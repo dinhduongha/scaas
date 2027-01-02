@@ -1377,7 +1377,9 @@ async fn submitted_to(taxed: bool, second: Option<(W, W)>) -> (Paying, String, A
             };
             if r.second_auditor.is_some() {
                 let word = p.w.told_of(&r).await.unwrap().confirm;
-                r.second_auditor.as_mut().unwrap().confirm = Some(word);
+                if let Some(s) = &mut r.second_auditor {
+                    s.confirm = Some(word);
+                }
             }
             p.w.sdk.confidential().pqz_anon_withdraw(r).await.unwrap()
         }
