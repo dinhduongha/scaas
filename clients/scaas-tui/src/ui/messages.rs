@@ -713,11 +713,11 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "RegistrationPqzKeyInUse",
-        "this PQZ key belongs to another account: use another account index",
+        "another account has this PQZ key: use another account index",
     ),
     (
         "SecondAuditorPayeesOverCap",
-        "too many payees with both auditors: pay them in several payments",
+        "too many payees with both auditors: split the payment",
     ),
     (
         "OpUnsupported",

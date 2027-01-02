@@ -308,7 +308,9 @@ fn codes_with_a_value_are_published() {
         "QuoteRaised",
     ] {
         let n = OWN_CODES.iter().filter(|c| **c == name).count();
-        assert_eq!(n, 1, "{name}");
+        // its variant carries a quote, which a build without EVM does not have
+        let built = name != "QuoteRaised" || cfg!(feature = "evm");
+        assert_eq!(n, usize::from(built), "{name}");
     }
 }
 
