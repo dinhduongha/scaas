@@ -339,7 +339,7 @@ fn a_pqz_tax_payment_is_asked_and_its_salt_is_where_it_was_asked_for() {
     let p = payment(&w, BUYER, "a");
     let o = build(&w, &p, &[], "y\n");
     assert_eq!(code(&o), "TaxReadUnconfirmed", "not reviewed: {}", err(&o));
-    let want = json!({"fit": null, "warnings": [], "paid": []});
+    let want = json!({"fit": null, "warnings": [], "paid": [], "second": null});
     assert_eq!(fit(&w, &p), want);
     let o = build(&w, &p, &[], "n\n");
     assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));

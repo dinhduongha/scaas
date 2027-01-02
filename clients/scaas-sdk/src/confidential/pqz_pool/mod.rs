@@ -33,6 +33,7 @@ pub(crate) mod link_again;
 pub(crate) mod ops;
 pub(crate) mod owed;
 pub(crate) mod pages;
+mod paid_second;
 pub(crate) mod price;
 pub(crate) mod public;
 pub(crate) mod ragequit;
@@ -47,6 +48,8 @@ pub(crate) mod scan;
 #[cfg(all(test, feature = "vectors"))]
 #[path = "second_tests.rs"]
 mod second;
+#[cfg(all(test, feature = "vectors"))]
+mod second_read_tests;
 pub(crate) mod spend;
 pub(crate) mod tax;
 pub(crate) mod tax_pay;

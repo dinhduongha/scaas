@@ -53,7 +53,7 @@ fn shell(e: Entry, m: &Modes) -> Result<u64, SdkError> {
         }
         Entry::StepB => {
             super::door::set(&mut s, "recipientKeyVersion", "0".into())?;
-            super::door::set(&mut s, "openingsHash", w.into())?;
+            super::door::set(&mut s, "openingsHash", w.clone().into())?;
             ("PqzPoolWithdrawStepB", json!({"b": s, "out": paid}))
         }
         Entry::Withdraw { delivery }
@@ -113,14 +113,35 @@ fn shell(e: Entry, m: &Modes) -> Result<u64, SdkError> {
             }
         }
         _ => {
-            super::door::set(&mut s, "linkHash", w.into())?;
+            super::door::set(&mut s, "linkHash", w.clone().into())?;
             (
                 "PqzPoolLinkOpen",
                 json!({"l": s, "link": {"u": part(PKP), "v": part(VP)}}),
             )
         }
     };
-    let mut args = args;
+    let (mut args, mut name) = (args, name);
+    if m.second {
+        let v = part(VP);
+        let (twin, a) = match e {
+            Entry::StepA { .. } => (
+                "PqzPoolWithdrawStepASecondAuditor",
+                json!({"secondAuditorUA": w, "payId": w}),
+            ),
+            Entry::StepB => (
+                "PqzPoolWithdrawStepBSecondAuditor",
+                json!({"secondAuditorKeyVersion": "0", "vSecondAuditor": v, "openingSecondAuditor": none}),
+            ),
+            Entry::WithdrawHidden { .. } => (
+                "PqzPoolWithdrawHiddenSecondAuditor",
+                json!({"secondAuditorUA": w, "secondAuditorKeyVersion": "0", "payId": w, "vSecondAuditor": v,
+                    "openingSecondAuditor": none}),
+            ),
+            _ => return Err(SdkError::Internal),
+        };
+        super::door::set(&mut args, "a", a)?;
+        name = twin;
+    }
     super::door::set(&mut args, "proof", "0x".into())?;
     super::door::set(&mut args, "pqzVerdict", no_verdict())?;
     let b = scaas_ua::wallet::entries::unsigned_entry(name, &[0; 20], &args)?;

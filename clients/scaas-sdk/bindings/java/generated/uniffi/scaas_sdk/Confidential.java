@@ -1608,6 +1608,30 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<PqzSecondReview> pqzPoolWithdrawSecondAuditorReview(PqzAnonWithdraw req){
+        return pqzPoolWithdrawSecondAuditorReview(req, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzSecondReview> pqzPoolWithdrawSecondAuditorReview(PqzAnonWithdraw req, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review(
+                uniffiHandle,
+                FfiConverterTypePqzAnonWithdraw.INSTANCE.lower(req)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzSecondReview.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<PqzReceivedPage> pqzReceived(PqzReceivedRequest r){
         return pqzReceived(r, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<PqzReceivedPage> pqzReceived(PqzReceivedRequest r, java.util.concurrent.Executor uniffiExecutor
@@ -1625,6 +1649,78 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // lift function
         (it) -> FfiConverterTypePqzReceivedPage.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<PqzSecondAuditorDisclosure> pqzSecondAuditorDisclose(PqzSecondAuditorDisclosureRequest r){
+        return pqzSecondAuditorDisclose(r, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzSecondAuditorDisclosure> pqzSecondAuditorDisclose(PqzSecondAuditorDisclosureRequest r, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose(
+                uniffiHandle,
+                FfiConverterTypePqzSecondAuditorDisclosureRequest.INSTANCE.lower(r)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzSecondAuditorDisclosure.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<PqzSecondAuditorList> pqzSecondAuditorList(PqzSecondAuditorListRequest r){
+        return pqzSecondAuditorList(r, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzSecondAuditorList> pqzSecondAuditorList(PqzSecondAuditorListRequest r, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list(
+                uniffiHandle,
+                FfiConverterTypePqzSecondAuditorListRequest.INSTANCE.lower(r)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzSecondAuditorList.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<PqzSecondAuditorRead> pqzSecondAuditorRead(PqzSecondAuditorReadRequest r){
+        return pqzSecondAuditorRead(r, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzSecondAuditorRead> pqzSecondAuditorRead(PqzSecondAuditorReadRequest r, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read(
+                uniffiHandle,
+                FfiConverterTypePqzSecondAuditorReadRequest.INSTANCE.lower(r)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzSecondAuditorRead.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );
@@ -1817,6 +1913,30 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // lift function
         (it) -> FfiConverterTypePqzTaxSent.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<PqzSecondReview> pqzTransferSecondAuditorReview(PqzTransferMulti r, boolean compact){
+        return pqzTransferSecondAuditorReview(r, compact, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzSecondReview> pqzTransferSecondAuditorReview(PqzTransferMulti r, boolean compact, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review(
+                uniffiHandle,
+                FfiConverterTypePqzTransferMulti.INSTANCE.lower(r), FfiConverterBoolean.INSTANCE.lower(compact)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzSecondReview.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );

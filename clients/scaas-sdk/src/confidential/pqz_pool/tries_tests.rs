@@ -147,6 +147,7 @@ impl Ops {
             confirmed: None,
             change: None,
             valid_blocks: 100,
+            second_auditor: None,
         }
     }
     /// The payee of the scripted lines takes the change, `q` of it.

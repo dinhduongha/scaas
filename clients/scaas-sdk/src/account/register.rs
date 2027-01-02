@@ -1562,6 +1562,7 @@ impl Account {
                 };
                 let row = Row {
                     refusal: None,
+                    raised: None,
                     op: crate::vault::uuid4()?,
                     chain: write.chain.clone(),
                     entry: write.entry.clone(),

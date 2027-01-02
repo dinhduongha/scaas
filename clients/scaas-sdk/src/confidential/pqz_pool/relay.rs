@@ -25,9 +25,15 @@ impl Priced {
     pub(crate) fn of(entry: &str) -> Option<Priced> {
         Some(match entry {
             "mtxPoolWithdraw" => Priced::Withdraw,
-            "mtxPoolWithdrawHidden" => Priced::WithdrawHidden,
-            "mtxPoolWithdrawStepA" => Priced::StepA,
-            "mtxPoolWithdrawStepB" | "mtxPoolPayWithTax" => Priced::StepB,
+            // a payout with a second auditor is its twin's in every rule (docs/node/job-api.md)
+            "mtxPoolWithdrawHidden" | "mtxPoolWithdrawHiddenSecondAuditor" => {
+                Priced::WithdrawHidden
+            }
+            "mtxPoolWithdrawStepA" | "mtxPoolWithdrawStepASecondAuditor" => Priced::StepA,
+            "mtxPoolWithdrawStepB"
+            | "mtxPoolPayWithTax"
+            | "mtxPoolWithdrawStepBSecondAuditor"
+            | "mtxPoolPayWithTaxSecondAuditor" => Priced::StepB,
             "mtxPoolLink" => Priced::Link,
             _ => return None,
         })

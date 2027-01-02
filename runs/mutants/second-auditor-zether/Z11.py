@@ -5,6 +5,7 @@ the payee's credit (SAU-0038, SAU-0042, SAU-0077)."""
 
 _C11 = "clients/scaas-sdk/src/confidential"
 _SEC = f"{_C11}/zether_second.rs"
+_BOTH = f"{_C11}/second_shared.rs"  # what the payments of both schemes share
 _READ11 = f"{_C11}/zether_second_read.rs"
 _POOL11 = f"{_C11}/pool_withdraw.rs"
 _FIT11 = f"{_C11}/zether_tax_fit.rs"
@@ -50,7 +51,7 @@ TASKS["Z11"] = [
     ),
     (
         "nobody-named",
-        [(_SEC, "ua if ua == [0; 32] => Err(SdkError::SecondAuditorRequired),\n        ", "")],
+        [(_BOTH, "ua if ua == [0; 32] => Err(SdkError::SecondAuditorRequired),\n        ", "")],
         _first,
         "nobody",
     ),
@@ -62,13 +63,13 @@ TASKS["Z11"] = [
     ),
     (
         "built-with-no-word",
-        [(_SEC, "match review || n.confirm.is_some() {", "match true {")],
+        [(_BOTH, "match review || n.confirm.is_some() {", "match true {")],
         _shown,
         "no word",
     ),
     (
         "the-word-of-another-payment",
-        [(_SEC, "is_some_and(|c| *c != confirm)", "is_some_and(|c| c.is_empty())")],
+        [(_BOTH, "is_some_and(|c| *c != w)", "is_some_and(|c| c.is_empty())")],
         _shown,
         'right: "ConfirmationMissing"',
     ),
@@ -98,7 +99,7 @@ TASKS["Z11"] = [
     ),
     (
         "a-figure-guessed-for-a-transfer",
-        [(_SEC, "over(cost.ok_or(SdkError::GasUnquoted)?, l)", "over(cost.unwrap_or_default(), l)")],
+        [(_BOTH, "over(cost.ok_or(SdkError::GasUnquoted)?, l)", "over(cost.unwrap_or_default(), l)")],
         _first,
         'right: "GasUnquoted"',
     ),
@@ -128,7 +129,7 @@ TASKS["Z11"] = [
     ),
     (
         "a-form-without-one-goes-on",
-        [(_SEC, "Some(_) => Err(SdkError::SecondAuditorFormUnsupported),\n        None => Ok(()),", "_ => Ok(()),")],
+        [(_BOTH, "Some(_) => Err(SdkError::SecondAuditorFormUnsupported),\n        None => Ok(()),", "_ => Ok(()),")],
         _pool_public,
         "public",
     ),

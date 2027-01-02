@@ -19,11 +19,10 @@ use super::pool_notes::{
 use super::pool_read::{audited, terms, Audited, HeadRoots, HIDDEN};
 use super::pool_store::{get, put, Name, Scope, Shelf};
 use super::receive::{AnonPayee, AnonPayeeTerms};
+use super::second_shared::{unsupported, Named};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
-use super::zether_second::{
-    unsupported, Form, Named, Second, ZetherSecondAuditor, ZetherSecondReview,
-};
+use super::zether_second::{Form, Second, ZetherSecondAuditor, ZetherSecondReview};
 use super::zether_tax_read::Building;
 use super::ZETHER_KIND;
 use crate::events::OpState;
@@ -589,7 +588,10 @@ async fn build(
         Some(s) => told(&at, &c, s, &aud, copy)?,
         None => vec![],
     };
-    let shown = named.as_ref().map(|n| n.review(&told)).transpose()?;
+    let shown = named
+        .as_ref()
+        .map(|n| super::zether_second::reviewed(n, &told))
+        .transpose()?;
     let priced = match c.payout {
         Payout::Public(_) => Priced::Withdraw,
         Payout::Hidden {

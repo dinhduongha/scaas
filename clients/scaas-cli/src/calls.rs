@@ -540,7 +540,9 @@ pub fn own_input(cmd: &str) -> Option<&'static str> {
         "confidential pqz-anon-withdraw"
         | "confidential pqz-anon-withdraw-next"
         | "confidential pqz-anon-withdraw-owed" => Some("`--by` with the `Own` of its address"),
-        "confidential pqz-anon-tax-review" | "confidential pqz-anon-tax-continue" => {
+        "confidential pqz-anon-tax-review"
+        | "confidential pqz-anon-tax-continue"
+        | "confidential pqz-pool-withdraw-second-auditor-review" => {
             Some("`by` in `--req` with the `Own` of its address")
         }
         "confidential pqz-anon-deposit-hidden" => Some("`--payer <its key>` and `--own-steps`"),
@@ -574,6 +576,11 @@ const GIVEN: &str = "asks when --accept-token-key-exposure names a token";
 const ASKS: &[(&str, Option<&str>, &str)] = &[
     (
         "confidential pqz-anon-tax-review",
+        None,
+        "asks when `by` in the request is an account of the user's own",
+    ),
+    (
+        "confidential pqz-pool-withdraw-second-auditor-review",
         None,
         "asks when `by` in the request is an account of the user's own",
     ),
@@ -1205,6 +1212,8 @@ calls! { cx;
     // ---- op
     "op state" "Op::state" {op: String} => js(sdk(cx)?.op().state(op).await?);
     "op refusal" "Op::refusal" {op: String} => named("refusal", sdk(cx)?.op().refusal(op).await?);
+    // a cost above the confirmed one on a chain whose fees follow the call: the new quote, for `op resend` to show and ask
+    "op raised-quote" "Op::raised_quote" {op: String} => match sdk(cx)?.op().raised_quote(op).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) }, None => named("quote", None::<()>) };
     "op deadline" "Op::deadline" {op: String} => named("deadline", sdk(cx)?.op().deadline(op).await?);
     "op quote" "Op::quote" {prepared: H<Arc<Prepared>>, path: SubmitPath} => { let q = sdk(cx)?.op().quote(prepared.0, path).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "op quote-with-gas" "Op::quote_with_gas" {prepared: H<Arc<Prepared>>, path: SubmitPath, gas: u64} => { let q = sdk(cx)?.op().quote_with_gas(prepared.0, path, gas).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
@@ -1850,6 +1859,19 @@ calls! { cx;
         let accept_token_key_exposure = cx.exposure(accept_token_key_exposure, &token)?;
         let r = PqzAuditReadRequest { auditor, chain, token, from_ua, send_counter, accept_token_key_exposure };
         js(sdk(cx)?.confidential().pqz_audit_read(r).await?)
+    };
+    // a payment's second auditor (SAU-0070): the review whose word the payment takes, and what the auditor itself reads
+    "confidential pqz-transfer-second-auditor-review" "Confidential::pqz_transfer_second_auditor_review" {payment: PqzTransferMulti, compact: bool} => js(sdk(cx)?.confidential().pqz_transfer_second_auditor_review(payment, compact).await?);
+    "confidential pqz-pool-withdraw-second-auditor-review" "Confidential::pqz_pool_withdraw_second_auditor_review" (mut r: PqzAnonWithdraw) => {
+        cx.pqz_carrier(Some(&mut r.by), "a withdrawal").await?;
+        js(sdk(cx)?.confidential().pqz_pool_withdraw_second_auditor_review(r).await?)
+    };
+    "confidential pqz-second-auditor-list" "Confidential::pqz_second_auditor_list" (r: PqzSecondAuditorListRequest) => js(sdk(cx)?.confidential().pqz_second_auditor_list(r).await?);
+    "confidential pqz-second-auditor-read" "Confidential::pqz_second_auditor_read" (r: PqzSecondAuditorReadRequest) => js(sdk(cx)?.confidential().pqz_second_auditor_read(r).await?);
+    "confidential pqz-second-auditor-disclose" "Confidential::pqz_second_auditor_disclose" {entry: PqzSecondAuditorReadRequest, index: u32} @sign => {
+        cx.ask(json!({"disclose": entry.entry_ref, "leg": index, "chain": entry.chain, "token": entry.token,
+            "note": "whoever holds the opening learns this amount, for good"}), "no opening was made")?;
+        js(sdk(cx)?.confidential().pqz_second_auditor_disclose(PqzSecondAuditorDisclosureRequest { entry, index }).await?)
     };
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => {
         cx.exposed(r.accept_token_key_exposure.as_ref())?;

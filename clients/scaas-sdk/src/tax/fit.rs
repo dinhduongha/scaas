@@ -27,7 +27,7 @@ pub enum TaxFitOffer {
 
 /// Why a payment does not fit: its two figures, the chain's two limits (`regular_cap` `None`: the chain names none) and what
 /// would fit.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct TaxFit {
@@ -37,6 +37,28 @@ pub struct TaxFit {
     pub regular_cap: Option<u64>,
     pub block_gas_limit: u64,
     pub fits: Vec<TaxFitOffer>,
+}
+
+/// A hidden fee that does not fit the connected chain where a public one does (SAU-0070): refused, never replaced. The payment with
+/// the public fee is built only when the caller asks for that one.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct HiddenFeeFit {
+    /// the payment as asked, with the chain's limits; what fits is `WithoutHiddenFee`
+    pub hidden: TaxFit,
+    /// the same payment with a public fee in its place
+    pub public_regular_gas: u64,
+    pub public_total_gas: u64,
+}
+
+/// The payees of a payment with both auditors and how many the token takes in one (`secondAuditorBothMaxPayees()`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct PayeesOverCap {
+    pub payees: u64,
+    pub cap: u64,
 }
 
 /// Whether a transaction of `(regular, regular + state)` gas is within the chain's two limits (EIP-8037).
@@ -85,6 +107,8 @@ mod chain {
     use scaas_ua::facade::pqz::{pqz_set, V_BYTES};
 
     pub(crate) const ENTRY: &str = "mtxConfidentialPayWithTax";
+    /// The same payment with a second auditor, with rows of its own under every `kind`.
+    pub(crate) const ENTRY_SECOND: &str = "mtxConfidentialPayWithTaxSecondAuditor";
 
     /// What moves a payment's gas and is known before its proof.
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -113,10 +137,14 @@ mod chain {
         pub version: bool,
         /// the envelope pays its relayer a fee above 0
         pub public_fee: bool,
+        /// the payment names a second auditor
+        pub second: bool,
     }
 
     /// The words of `mtxConfidentialPayWithTax(UAEnvelope, …)` with every `bytes` empty.
     const WORDS: usize = 125;
+    /// What `PqzTaxSecondAuditorArgs` with every `bytes` empty adds to them, the three words of the token's auditor moved into it.
+    const WORDS_SECOND: usize = 13;
 
     /// The bytes a `bytes` of `n` takes in calldata, its length apart.
     pub(crate) fn pad(n: usize) -> usize {
@@ -139,7 +167,7 @@ mod chain {
         };
         let derived = f.signer != gas::NATIVE_EVM;
         // an opening form is an `OFFCHAIN` token's alone, and its row is of one
-        let path = (f.offchain && !f.opening).then_some(gas::OFFCHAIN);
+        let path = (f.offchain && !f.opening).then_some(gas::offchain(true, false));
         let Some((mut sum, mut from)) = row(&f.kind(), path, f.public_fee, derived) else {
             return Ok(None);
         };
@@ -178,7 +206,31 @@ mod chain {
             let ciphertexts = pqz_set().pk_len * (1 + f + s) + V_BYTES * (1 + legs + a * legs);
             // `sealedMemo`: two bytes and forty a leg, its salt in a word of its own
             let memo = pad(2 + 40 * legs);
-            4 + 32 * WORDS + ciphertexts + self.sealed() + memo + pad(proof)
+            4 + 32 * WORDS + ciphertexts + self.second_bytes() + self.sealed() + memo + pad(proof)
+        }
+
+        /// What a second auditor adds: its words, its copy of the net leg, its opening, and a randomness group of the tax leg where the
+        /// set's groups part it from the payee's, a hidden fee's leg then in that one (SAU-0024).
+        fn second_bytes(&self) -> usize {
+            if !self.second {
+                return 0;
+            }
+            let group = usize::from(self.apart() && !self.hidden_fee) * pqz_set().pk_len;
+            let opening = usize::from(self.opening) * (MLKEM_CT + pad(SEALED));
+            32 * WORDS_SECOND + V_BYTES + group + opening
+        }
+
+        /// Whether the set's groups part the tax leg from the payee's where both auditors have a copy; an opening token's stay one.
+        pub(crate) fn apart(&self) -> bool {
+            self.audited && !self.opening && &*pqz_set().name == "n2048-kmax1024"
+        }
+
+        /// The entry its rows are of.
+        pub(crate) fn entry(&self) -> &'static str {
+            match self.second {
+                true => ENTRY_SECOND,
+                false => ENTRY,
+            }
         }
 
         /// The bytes of what the payment seals to its readers: the openings, the envelopes and the reference.

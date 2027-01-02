@@ -290,7 +290,9 @@ pool's entries, the plain debits and the taxed payment, `src/op/gas.rs` `Check`,
 `a_debit_is_its_paths_row_and_its_verifiers_check`, UNAUDITED) the figure is the entry's own row on the path `offchain` and the check of
 the verdict: the verify row of the verifier's kind, of an `msig` its row at the slots that sign with each slot's, the dearest
 verdict the verifier's signers may give; the `PRECOMPILE` row never answers. No row of the path, or none of the check, is
-`GasUnquoted`, and a roll-over adds no check, since it asks no verdict. **The reference table has the path's rows for the pool's measured
+`GasUnquoted`, and a roll-over adds no check, since it asks no verdict. A debit's row is named by its token and by what it carries,
+and none stands in for another: `path=offchain` with the proof, `path=offchain,carry=hash` without it (a `HASH` token's alone; no debit of
+this SDK leaves it out), and each with `,opening=1` on a token with the sealed opening (`an_opening_debit_is_priced_by_its_own_row`). **The reference table has the path's rows for the pool's measured
 entries alone:** until the plain debits' are measured (the landing plan's Task 15), a self-relay of one on an `OFFCHAIN`
 token is `GasUnquoted` there, and a gateway takes it with the gas reported as unquoted. By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
@@ -733,8 +735,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
     payment from a balance above a limit is `TX_EXCEEDS_CHAIN_LIMIT`, a pool payout the pool's own refusal. A hidden fee that does
     not fit where a public one does is `HiddenFeeUnfit` with both figures; the payment with the public fee, which the review says is
     visible, is built only when the caller asks for that one.
-  - **Who sends it.** No gateway has a job of the four entries yet, so the user's own account sends them; the gateway path is
-    `SubmitPathNone`.
+  - **Who sends it.** The user's own account, or for the two payments from a balance a gateway, whose job carries `cAud2` and the other
+    fields of C by name ([the node's jobs](../node/job-api.md#second-auditor-jobs)). No gateway announces a minimum fee of the two pool
+    payouts with C yet: their gateway path is `SubmitPathNone`.
   - **C's side** ([SAU-0042](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0042), [SAU-0050](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0050),
     [SAU-0077](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0077)). `zether_second_auditor_list` pages through the payments that name a UA, each reference once;
     `zether_second_auditor_read` opens one with C's own key; `zether_second_auditor_check` makes the same checks for a member of an
@@ -744,6 +747,42 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
     asked of a node after it.
   - **The payee** sees which second auditor a credit names (`second_auditor` of `zether_received`, `zether_tax_credits` and the pool's
     credits) before it delivers.
+- **A second auditor of one PQZ payment** ([SAU-0070](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0070), SAU-0004, SAU-0022,
+  SAU-0027, SAU-0028, SAU-0033, SAU-0040; BUILT for the tokens whose proofs the chain checks itself, UNAUDITED;
+  `src/confidential/{pqz_second.rs,pqz_second_read.rs,pqz_pool/paid_second.rs}`, `tests/confidential_second.rs`). The payer names C on
+  `prepare_pqz_transfer_multi` and `_compact` (1, 2, 4 or 8 payees, the decoys among them), on a taxed payment from a balance, on
+  `pqz_anon_withdraw` of a hidden payout and on `pqz_anon_tax_pay`; the SDK never fills it. Each is shown whole first and is built
+  with the word of what was shown (`ConfirmationMissing`): `pqz_transfer_second_auditor_review`, `pqz_tax_fit` (`second`),
+  `pqz_pool_withdraw_second_auditor_review`, and the pool's taxed review itself. A taxed payment's reference is its own: C's `pay_id`
+  there is `Argument`.
+  - **The word** is of the payment as it is built: the batch and the record mode (`payment.batch`, `payment.recordMode`: inline, or by the
+    hash of its ciphertexts, as the call or the token has it) for a payment from a balance, taxed or not, so the word of the inline review
+    does not build the compact payment; the note spent and the change with its payee for a payout of the pool, which has no record mode.
+  - **The refusals**, all before the proof and by the token's own names: `OpUnsupported` first for several payees on a token with the
+    sealed opening, and for a number of payees no proof is made for; `SecondAuditorRequired`; `SecondAuditorKeyMissing`, which says
+    whose key and which registration is missing; `SecondAuditorAsParty`; `SecondAuditorPayeesOverCap` where the token's own
+    `secondAuditorBothMaxPayees()` is below the payees of a payment that carries the copy of the token's auditor too (a larger payment is
+    several payments; the SDK splits none); `SecondAuditorFormUnsupported` for a public payout of the pool. A payment from a balance to a
+    payee, a tax account or a hidden fee's payee without a key the token reads is `ReceiverUnregistered`, in the review already.
+  - **A token of an off-chain verifier** refuses each of them, and C's two calls with a key, as `PoolReleaseUnsupported`: one function,
+    `verdict_form`, until the verifier's service takes these forms.
+  - **The fit.** As for the Zether payments above: no chain has a measured row of these forms, so each is `GasUnquoted`, and no row of
+    another form stands in. Before a pool's step A both ways out of its record are priced; where none fits, step A is refused
+    (`AnonContinuationUnfit`), and where one fits the confirmation says that only that one finishes the payment. The reference is fixed and public from
+    step A on, and a step A without one says that none can be added.
+  - **Step B** takes C and the reference from the record on chain, never from the caller, and C's key at the head. Where this install
+    made that step A, a record that names another C, another reference or none is the node's fault (`EndpointAllFailed`): C's key is not
+    read and nothing is sealed.
+  - **Who sends it.** The user's own account, or a gateway for a payment from a balance, whose job carries C's fields in `args.second`
+    ([the node's jobs](../node/job-api.md#second-auditor-jobs)). The job of a pool payout carries them in its entry's own structs, and the
+    node's open gateway takes no pool entry yet ([NODE-GW-0003](../node/gateway.md#NODE-GW-0003)).
+  - **C's side** (SAU-0042, SAU-0050): `pqz_second_auditor_list` on every token by public words; `pqz_second_auditor_read` and
+    `pqz_second_auditor_disclose` with C's registry key. The caller names a chain, a token and a reference; the entry's words, its place in the
+    list and the key's version are checked before the key is used, and nothing is asked of a node after it.
+  - **The payee** reads from state alone which second auditor a payment names (`second_auditor` of `pqz_received`: its UA, whether the
+    token's auditor has its copy too, the reference) before it delivers. A blob whose entry is missing or is another blob's is
+    `Unresolved`. Not built: on a token with the sealed opening, the amount of such a credit (`NoReader`) and whether C's copy and
+    opening are the seed's; the seller's list of taxed payments and the payer's list of sent ones leave these payments out.
 - **The configuration.** The six setters (a rate, its recipient, a confidential class and its retirement, the token's tax account,
   a seller's own) are `admin`'s, with the PQZ payment's (`admin_ua_set_tax_rate` to `admin_ua_set_tax_account_of`; BUILT, UNAUDITED,
   `tax_setters_are_shown_and_quoted`).
@@ -1545,10 +1584,122 @@ for bytes kept in state](#gas-bytes-kept), BUILT), and every other PqChat entry 
 SDK's half of [the cost of a message](pqchat-core.md#message-cost): each of `args` its quote from the class's rows, or
 `GasUnquoted` (no row, or a chain whose `l1_fee` is `linea`, where a send's fees come from an estimate of the call itself),
 `GasCountUnknown`, `GasAboveTxCap` or `FeeAboveCap` in its place; one read of the chain's block and fees for all of
-them, none where no call has a figure, and no request that names a contract. **A known gap, PLANNED to be mended:** two
-other places still give a figure on a chain whose `l1_fee` is `linea`, where this quote answers `GasUnquoted`: the
-local quote of a decrypting operation (`op/quote.rs`) and the payer's check of a hidden pool deposit's step 2
-(`confidential/pqz_pool/hidden.rs`); a figure from either is without the raise a send there pays. `AppCore::seal` wipes the plaintext it is given.
+them, none where no call has a figure, and no request that names a contract. A decrypting operation's local quote and the payer's
+check of a hidden pool deposit's step 2 do give a figure on a chain whose `l1_fee` is `linea`,
+[by the chain's own fee parameters](#linea-local-quote). `AppCore::seal` wipes the plaintext it is given.
+
+<a id="linea-local-quote"></a>**A decrypting operation's quote on a chain whose `l1_fee` is `linea`: priced on the device
+from the chain's own fee parameters, and never silently below what is sent** (controller call 2027-01-01; owner: no, the
+owner may override; BUILT on branch `linea-quote`, UNAUDITED; [CLI-SDK-0030](../decisions/CLI-SDK-0030.md), Change of 2027-01-01).
+Before it `with_l1_local` (`src/op/quote.rs`) took `L1Fee::Linea` as no raise, so the figure a person confirms for a Zether
+or a PQZ balance debit, and the payer's check before a hidden deposit's own-account step 2
+(`src/confidential/pqz_pool/hidden.rs`), were too low there; what was sent was right, since `submit` asks
+`linea_estimateGas` over the signed call. `GasUnquoted` is no answer here: it would end the self-relay of these operations
+on such a chain, and [CLI-SDK-0033](../decisions/CLI-SDK-0033.md) and
+[ARCH-POS-0018](../decisions/ARCH-POS-0018.md) disable nothing. The rule is one for every decrypting operation of
+Zether and of PQZ, and for that payer's check:
+
+1. **What the chain says.** Linea's priority fee per gas is
+   `MINIMUM_MARGIN × (variable_cost × compressed size of the transaction in bytes ÷ gas used + fixed_cost)`, with
+   `variable_cost` and `fixed_cost` in the previous block's `extraData` and a margin of 1.2 in `linea_estimateGas`
+   ([Linea, gas fees](https://docs.linea.build/network/how-to/gas-fees)). The fee follows the **compressed** size, so the
+   content of the calldata and not only its length; `linea_estimateGas` takes its gas limit from the estimate of the call
+   ([Linea, `linea_estimateGas`](https://docs.linea.build/reference/apis/linea-api/linea-estimategas)), and the SDK
+   already asks it over the call itself because a call that reverts is refused.
+2. **The inputs.** The quote's inputs, read before the facade decrypts and the same whatever the decryption gives, gain
+   the two costs of the newest block's `extraData`: one read of a block header, which names no account, no contract and
+   no length. Nothing is decrypted for the figure, and no byte that depends on a ciphertext or a balance leaves the device
+   ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)): the endpoint learns less than from the call sent later.
+3. **The figure.** The priority fee per gas is the larger of the chain's own and
+   `1.2 × (variable_cost × C ÷ G + fixed_cost)`, rounded up, and the maximum fee per gas rises by as much. `C` is the
+   bound of the size the chain prices: `ceil(8 × (n + 3) ÷ 254) × 32`, with `n` = 20 (the sender) + the length in
+   bytes of the **unsigned** transaction. The chain compresses the sender and the transaction as encoded for signing, so
+   the signature is no part of it; where the result is longer than the input it takes the input plus a header of 3
+   bytes; and it packs the result into field elements of 254 bits, 32 bytes each, so bytes that do not compress, which
+   a proof nearly is, are priced about 0.8 % above their length (`TxEncodingUtils.encodeForCompressor`,
+   `BlobMaker.RawCompressedSize`, `Consensys/linea-monorepo` at `1fb70497e0e4`). The signed length is therefore no bound. `G` is the
+   operation's counted gas without the margin. The maximum cost is then the gas limit times that fee, held to the caps
+   (`FeeAboveCap`). **Above the compressor's input limit**, `n` over 262,144 bytes, the chain prices nothing: the
+   operation is refused by name before any quote, as a transaction above a limit of the chain, with no figure.
+   **The sequencer's two checks.** The sequencer holds a transaction to the same formula twice, by its gas limit before
+   it runs and by the gas it used after (`ProfitableTransactionSelector`), with a margin that is the operator's setting,
+   1.0 by default; the estimate divides by its own gas estimate with 1.2 on the live chain. The local figure passes the
+   first check always, since the gas limit is not below `G`. It passes the second while the gas used is at least `G`
+   times the sequencer's margin over 1.2 in the data term. An operation that uses less is not covered by the local
+   figure: what is sent is the estimate of point 4, which divides by the use it estimates, and a fee that still
+   fails the second check means the transaction is not included and nothing is charged; the row stays `sent` and its
+   `resend` asks again.
+4. **Never below what is sent, for every send on such a chain.** This point holds for every operation the SDK sends
+   itself on a chain whose `l1_fee` is `linea`, decrypting or not: no raise above the confirmed maximum cost without a
+   new confirmation. At `submit` the fees of `linea_estimateGas` over the signed call are taken as they are while the
+   maximum cost they give is at or below the one the person confirmed. Above it nothing is sent: the operation answers
+   a named refusal that carries the new quote, and is sent only after the person confirms that one. This also covers an
+   operation that uses less gas than `G`, whose fee per gas is then higher than the local figure. The built place that
+   changes is the `Linea` arm of `with_l1_by` in `src/op/quote.rs`, which `signed_quote` reaches at `submit` and at a
+   self-relay `resend`: before, it raised both fee fields to the estimate's, held by the caps alone (`FeeAboveCap`).
+5. **What the endpoint holds when the person declines the new quote.** The estimate of point 4 runs after the first
+   confirmation, as every simulation does, and carries the signed call. Two cases, by what the call is to somebody else:
+   - **A call that carries a subject's signed `mtx`** (any key kind whose gas another account pays): whoever holds the
+     calldata can send it from an account of its own. A decline is then never reported as "not sent": the operation
+     is kept as a row that holds its lane's nonce (`Row::holds_nonce`, `src/op/state.rs`; the state a self-relay whose
+     simulation was refused already has, written and never broadcast by the SDK), shown as one that may still land,
+     until the chain uses its nonce or its deadline passes. Meanwhile nothing of the same intent is built beside it:
+     a prepare on that lane is `LaneCommitted`, and a payment's own rule (`PayIdPaid`, `warning.live`) names it. No new
+     state is needed.
+   - **A call that is of use to its sender alone** (the contract takes `msg.sender` as the account, no signed request
+     in the calldata): nobody else can make it. It is treated as not sent, and the payer's nonce is given back as after
+     a refused simulation.
+6. **A header the SDK cannot read.** The layout is: a version byte of value 1, then the fixed cost, the variable cost
+   and the chain's gas price, 4 bytes each, big-endian, in units of 1,000 wei, and zero bytes for the rest
+   (`LineaExtraDataHandler`, `Consensys/linea-monorepo` at `1fb70497e0e4`). Another version byte, a shorter field, or a byte of
+   the rest that is not zero gives no local figure, never a guess. The operation is still offered: its review says in
+   words that the fee is known only once the proof is made, and point 4's second confirmation is then always asked,
+   with the chain's figure.
+
+*What was open, and how it closed* (read in Linea's source at the commit named, by this text's writer for the layout,
+the compressor's input, the header, the packing, the input limit and the two checks; on the live chain by the code
+task, read only, not by this text): (a) the layout of `extraData` is point 6's; (b) the signed length is **not** a bound
+of the priced size, and point 3's `C` is: it equalled the chain's answer at five sizes of random bytes from 1,000 to
+100,000; (c) the estimate divides by its own gas estimate, the sequencer by the limit and then by the use. Still open:
+that the chain's own documentation says nowhere that `linea_estimateGas` refuses a call that reverts (the code's note in
+`src/op/quote.rs` says it), and that the margins are settings of the chain's operator, so 1.2 and 1.0 are what was
+read, not a promise.
+
+*Why this one.* A public probe of filler bytes does not work on this chain: `linea_estimateGas` runs the call, so
+filler bytes sent to the token revert, and sent to another address they are divided by another gas figure; and since the
+fee follows the compressed size, the answer for filler bytes is not the answer for a proof. A ceiling the person confirms
+alone tells nothing about the cost, while pricing the chain's own bound of the size (point 3) with its own two parameters is an upper bound of
+the data term, sends nothing, and leaves the ceiling's role to point 4.
+
+*As built.* The refusal is `QuoteRaised`. `Op::submit` has written the row by then and answers its id, as it does where an
+`OFFCHAIN` verdict is missing: the state is `InFlight { SimRefused }`, `Op::refusal` the code and `Op::raised_quote` the new quote,
+which the person confirms by `Op::resend`; nothing else sends the row, and that one is signed at the payer's nonce as it then is. A row
+that one account of the user's sent, and whose cost is raised for another, keeps the first one's transaction: it is resent as before, and
+the first account signs no second one. `create_public_wraps` quotes and signs in one call and asks no confirmed maximum. `Op::resend` above its quote and
+`Op::register_bls_multi`, which writes no row, answer the error `QuoteRaised` with the new quote in it. Under point 6 the quote's
+`max_cost` is empty and the review has the line `warning.networkFee`. An input above the compressor's limit is `GasAboveTxCap`.
+
+*Code places:* `src/op/quote.rs` (`QuoteInputs` and `quote_inputs` for the two costs, `with_l1_local` for
+point 3, `with_l1_by`, `signed_quote` and the `submit` above it for point 4, `src/op/state.rs` for point 5), `src/confidential/pqz_pool/hidden.rs` (the payer's
+check, through the same inputs), `clients/scaas-rpc/src/evm.rs` (the header read, beside `linea_fees`), the fake chain of
+`tests/common/fake_chain.rs`. *Tests (required), each with its control:* the quote of a Zether debit and of a PQZ debit
+on a `linea` chain profile has the figure of point 3 for a given `extraData`, and a recorder sees no
+`linea_estimateGas` and no request after the inputs (control: the same operation with no `l1_fee` shows the chain's
+own fees); the figure grows with the calldata's length and not with its content (control: equal lengths, equal figures);
+the payer's check refuses `FeeAboveCap` a step 2 whose raised cost is above the cap and whose cost without the raise
+is below it (control: the cap one unit higher passes); a `submit` whose estimate is at or below the confirmed cost
+sends with the estimate's fees (control), one unit above sends nothing, makes no broadcast request and answers the new
+quote, for a decrypting operation and for one that decrypts nothing; a declined new quote of a relayed subject's `mtx`
+leaves a row that holds its lane's nonce, a prepare beside it is `LaneCommitted`, and it ends when its nonce is used
+or its deadline passes (control: a declined call of the sender's own account leaves no such row and its payer nonce
+is taken by the next quote); an `extraData` of another layout gives the words of point 5 and no number; against the formula of point 1 over
+calldata of every compressed size from 0 to its length plus the header, packed as the chain packs it, and a gas
+used of `G`, the local figure is never the lower one, and it equals the chain's own size for bytes that do not
+compress at the five sizes read on the live chain (kept as fixed pairs of length and size; control: the signed length in
+`C`'s place is below them); an input of 262,144 bytes is quoted and one byte more is refused by name with no figure;
+an `extraData` with another version byte, and one with a non-zero rest, give no number.
+*Mutants:* the declined `mtx` reported as not sent; the raise dropped; the margin 1.0; the signed length taken as `C`; the packing into 254-bit elements left out; the 3 bytes of the header left out; the sender's 20 bytes left out; a non-zero rest of `extraData` accepted; an unknown version byte read as version 1; an input above 262,144 bytes quoted; the comparison of point 4 dropped, and turned
+to "above or equal"; the chain's own fee taken where the local one is larger.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-0021](pqchat-core.md#CLI-PQC-0021)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3;
 BUILT, UNAUDITED): `AppCore::relay_app_call(chain, kind, contract, entry, args)` checks `entry` and `args` as `prepare_app_call`
@@ -1714,7 +1865,7 @@ code of a send outcome, never final ([CLI-RPC-0008](scaas-rpc.md#CLI-RPC-0008)).
 by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `KeystoreRollback`, `AccountUnverified`, `SeedUnknown`,
 `SeedExists`, `AccountExists`, `LabelTaken`, `ConfirmationMissing`, `VaultPassphraseWeak`, `DerivationPassphraseShort`, `OriginSignature`,
 `AuthenticatorRefused`, `ChainProfileMismatch`, `FeatureMissing`, `PreparedStale`, `PreparedUnknown`, `OpaqueCallRefused`, `FeeAboveCap`,
-`GasAboveTxCap`, `GasUnquoted`, `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `RequestAuthDue`, `RequestAuthRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
+`GasAboveTxCap`, `GasUnquoted`, `QuoteRaised` (a self-relay on a Linea chain costs more than was confirmed, [its quote](#linea-local-quote)), `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `RequestAuthDue`, `RequestAuthRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `ReceiverKindNotAccepted`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`,
 `RegistrationKemMissing`, `RegistrationPqzKeyInUse`,

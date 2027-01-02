@@ -21,10 +21,10 @@ mod pqz_world;
 use fake_chain::{fake, fake_verifier, serve, uid, Fake, CHAIN_ID};
 use pqz_world::*;
 use scaas_sdk::confidential::{
-    PqzBalanceRequest, PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest, PqzShieldPayer,
-    PqzTaxRole, PqzUnread,
+    PqzBalanceRequest, PqzReceived, PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest,
+    PqzShieldPayer, PqzTaxRole, PqzUnread,
 };
-use scaas_sdk::op::KeyRef;
+use scaas_sdk::op::{InFlight, KeyRef, OpState};
 use scaas_sdk::vault::MemoryStore;
 use scaas_sdk::{ChainProfile, Limits, RuntimeChoice, Sdk, SdkConfig, SdkError};
 use scaas_ua::factory::{clone_runtime, ChainEnv};
@@ -1191,6 +1191,7 @@ async fn pqz_transfer_multi_pairs() {
         valid_until_block: 1000,
         envelope: env(),
         rebuilds: None,
+        second_auditor: None,
     };
     for (n, compact) in [false, true].into_iter().enumerate() {
         let p = if compact {
@@ -1259,6 +1260,7 @@ async fn pqz_op7_draws_its_decoys_from_the_line() {
         valid_until_block: 1000,
         envelope: env(),
         rebuilds: None,
+        second_auditor: None,
     };
     let cf = s.confidential();
     assert!(
@@ -2036,6 +2038,7 @@ async fn debit_with(
                 valid_until_block: 1000,
                 envelope: env(),
                 rebuilds: None,
+                second_auditor: None,
             };
             match op {
                 7 => cf.prepare_pqz_transfer_multi(t).await,
@@ -2139,12 +2142,13 @@ async fn prepare_requests_equal_for_every_outcome() {
 #[tokio::test(flavor = "multi_thread")]
 async fn review_quote_requests_equal_for_every_outcome() {
     use scaas_sdk::op::SubmitPath;
-    use scaas_sdk::L1Fee::{InEstimate, OpStack};
+    use scaas_sdk::L1Fee::{InEstimate, Linea, OpStack};
     for (offchain, l1) in [
         (false, None),
         (true, None),
         (false, Some(OpStack)),
         (false, Some(InEstimate)),
+        (false, Some(Linea)),
     ] {
         let (s, seed, c, a, _, _) = debit_setup_l1(offchain, l1).await;
         // the pool's first contact (its chain pin) is a session's, not an operation's
@@ -2218,6 +2222,209 @@ async fn decrypting_self_relay_payer_checked_at_submit() {
     s.op().submit(p, q).await.unwrap();
     assert!(until(&c, |c| !c.sent.is_empty()).await, "sent");
     assert_eq!(tx_nonces(&c), vec![7], "the payer's nonce read at submit");
+}
+
+/// The SDK of [`debit_setup`] on a `Linea` chain profile whose blocks carry the header's two costs, the holders' signature bytes
+/// counted as the reference rows count them: a signed call is no longer than its quote took it.
+async fn linea_setup(offchain: bool) -> (Arc<Sdk>, String, Fake, W) {
+    let (c, mut pr) = debit_chain(offchain, Some(scaas_sdk::L1Fee::Linea)).await;
+    for v in &mut pr.gas.verify {
+        v.sig_bytes = 6_000;
+    }
+    c.lock().unwrap().extra_data = fake_chain::linea_header();
+    let (s, seed, c, a, _, _) = debit_on(c, pr, offchain).await;
+    (s, seed, c, a)
+}
+
+fn own_path(seed: &str) -> scaas_sdk::op::SubmitPath {
+    scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(seed),
+    }
+}
+
+/// The fees of the last transaction the fake received: `(priority, maximum)`, and its gas limit.
+fn last_fees(c: &Fake) -> ((u64, u64), u64) {
+    let c = c.lock().unwrap();
+    let raw = unhex(c.sent.last().expect("a transaction"));
+    let at = |n| fake_chain::rlp_uint_at(&raw[1..], n);
+    ((at(2), at(3)), at(4))
+}
+
+/// docs/clients/scaas-sdk.md#linea-local-quote, points 2 and 3: a debit's quote on a `Linea` chain has the chain's priority fee for its
+/// own length, from the header its prepare read, with no request. Two proofs of one form differ by some bytes; the content of equal
+/// lengths is the Zether test's. The control: the same debit with no `l1_fee` shows the chain's own fees.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_debit_is_priced_from_the_header() {
+    let (s, seed, c, a) = linea_setup(false).await;
+    let (plain, seed_p, c_p, a_p, ..) = debit_setup(false).await;
+    let wei = |s: &str| s.parse::<u128>().unwrap();
+    let mut seen = vec![];
+    for (op, amount) in [(1, "100"), (7, "100")] {
+        let p = debit(&s, &seed, &a, op, amount).await.unwrap();
+        assert!(!p.review().iter().any(|f| f.name == "warning.networkFee"));
+        c.lock().unwrap().requests.clear();
+        let q = s.op().quote(p, own_path(&seed)).await.unwrap();
+        assert!(c.lock().unwrap().requests.is_empty(), "no request");
+        // the fixture's rows: 21,000, the debit's 100,000 and 64 a byte
+        let n = (q.regular_gas - 121_000) / 64;
+        assert!(n > 10_000 && q.regular_gas == 121_000 + 64 * n, "{n}");
+        let asked = fake_chain::linea_priority(n, q.regular_gas);
+        assert_eq!(wei(&q.max_priority_fee_per_gas), asked, "{op}, {amount}");
+
+        let p = debit(&plain, &seed_p, &a_p, op, amount).await.unwrap();
+        let own = plain.op().quote(p, own_path(&seed_p)).await.unwrap();
+        let tip = wei(&own.max_priority_fee_per_gas);
+        assert!(tip < asked, "the control: {tip}");
+        let max = wei(&own.max_fee_per_gas) + asked - tip;
+        assert_eq!(wei(&q.max_fee_per_gas), max, "raised by as much");
+        assert_eq!(wei(&q.max_cost), u128::from(q.gas_limit) * max);
+        seen.push((n, asked * u128::from(q.regular_gas)));
+    }
+    seen.sort_unstable();
+    assert!(
+        seen[0].0 < seen[1].0 && seen[0].1 < seen[1].1,
+        "the longer one costs more"
+    );
+    assert!(c_p.lock().unwrap().sent.is_empty());
+
+    // the chain's own fee where it is the higher one
+    c.lock().unwrap().prio = 1_000_000_000;
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s.op().quote(p, own_path(&seed)).await.unwrap();
+    assert_eq!(q.max_priority_fee_per_gas, "1000000000");
+}
+
+/// Points 4 and 5: a debit whose signed call costs what was confirmed is sent with the fees the chain asked. Above it, by one wei,
+/// nothing is sent: it answers the new quote, stays an operation that may land and holds its lane's nonce, and goes out once the new
+/// quote is confirmed. On a `PRECOMPILE` and an `OFFCHAIN` token, whose call is made after its verdict.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_debit_above_its_quote_waits_for_a_new_one() {
+    for offchain in [false, true] {
+        let (s, seed, c, a) = linea_setup(offchain).await;
+        let op = s.op();
+        let quoted = async || {
+            let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+            let q = s.op().quote(p.clone(), own_path(&seed)).await.unwrap();
+            (p, q)
+        };
+        let fee = 90_000_000u128;
+        c.lock().unwrap().linea = Some(fake_chain::linea_asks(fee));
+        c.lock().unwrap().tx_count = 7;
+        let (p, mut q) = quoted().await;
+        let cost = u128::from(q.gas_limit) * fee;
+        q.max_cost = (cost - 1).to_string();
+        c.lock().unwrap().requests.clear();
+        let id = op.submit(p, q).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        let asked = c.lock().unwrap().requests.concat();
+        assert!(asked.contains("linea_estimateGas"), "{offchain}");
+        assert!(!asked.contains("eth_sendRawTransaction"), "{offchain}");
+        assert_eq!(
+            op.refusal(id.clone()).await.unwrap().as_deref(),
+            Some("QuoteRaised"),
+            "{offchain}"
+        );
+        let refused = OpState::InFlight {
+            detail: InFlight::SimRefused,
+        };
+        assert_eq!(op.state(id.clone()).await.unwrap(), refused);
+        let new = op.raised_quote(id.clone()).await.unwrap().unwrap();
+        assert_eq!(new.max_cost, cost.to_string(), "{offchain}");
+        assert_eq!(new.max_fee_per_gas, fee.to_string());
+
+        // the endpoint has the call: nothing stands beside it, nobody drops it, and nothing but the person's word sends it
+        let beside = debit(&s, &seed, &a, 1, "100").await;
+        assert_eq!(code(beside), "LaneCommitted", "{offchain}");
+        assert_eq!(code(op.drop_unsent(id.clone()).await), "Argument");
+        assert_eq!(op.resume().await.unwrap(), 0);
+        // it went up again meanwhile: another quote, not sent either
+        c.lock().unwrap().linea = Some(fake_chain::linea_asks(fee + 1));
+        match op.resend(id.clone(), new.clone()).await {
+            Err(SdkError::QuoteRaised(q)) => {
+                assert_eq!(q.max_fee_per_gas, (fee + 1).to_string());
+                let kept = op.raised_quote(id.clone()).await.unwrap();
+                assert_eq!(kept, Some(*q), "{offchain}");
+            }
+            r => panic!("{offchain}: {r:?}"),
+        }
+        assert!(c.lock().unwrap().sent.is_empty(), "{offchain}");
+        c.lock().unwrap().linea = Some(fake_chain::linea_asks(fee));
+        op.resend(id.clone(), new).await.unwrap();
+        assert!(until(&c, |c| !c.sent.is_empty()).await, "{offchain}");
+        assert_eq!(last_fees(&c).0, (fee as u64, fee as u64));
+        assert_eq!(tx_nonces(&c), vec![7], "read when it is signed");
+        assert_eq!(op.raised_quote(id.clone()).await.unwrap(), None);
+        assert_eq!(op.refusal(id).await.unwrap(), None);
+
+        // the control: at the confirmed cost it is sent, with the fees the chain asked
+        let (s, seed, c, a) = linea_setup(offchain).await;
+        c.lock().unwrap().linea = Some(fake_chain::linea_asks(fee));
+        let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+        let mut q = s.op().quote(p.clone(), own_path(&seed)).await.unwrap();
+        q.max_cost = (u128::from(q.gas_limit) * fee).to_string();
+        s.op().submit(p, q.clone()).await.unwrap();
+        assert!(until(&c, |c| !c.sent.is_empty()).await, "{offchain}");
+        assert_eq!(last_fees(&c), ((fee as u64, fee as u64), q.gas_limit));
+    }
+}
+
+/// Point 5: what nobody confirmed ends as any operation that may land: by its lane's nonce, or by its deadline; the next debit is then
+/// built.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_unconfirmed_debit_ends_by_a_chain_fact() {
+    for spent in [true, false] {
+        let (s, seed, c, a) = linea_setup(false).await;
+        c.lock().unwrap().linea = Some(fake_chain::linea_asks(1 << 40));
+        let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+        let q = s.op().quote(p.clone(), own_path(&seed)).await.unwrap();
+        let id = s.op().submit(p, q).await.unwrap();
+        assert_eq!(
+            code(debit(&s, &seed, &a, 1, "100").await),
+            "LaneCommitted",
+            "the control"
+        );
+        match spent {
+            true => drop(c.lock().unwrap().nonces.insert(TOKEN.into(), 1)),
+            false => c.lock().unwrap().timestamp += 100_000,
+        }
+        let end = s.op().state(id.clone()).await.unwrap();
+        match spent {
+            true => assert!(matches!(end, OpState::Consumed { .. }), "{end:?}"),
+            false => assert!(matches!(end, OpState::Expired { .. }), "{end:?}"),
+        }
+        assert_eq!(s.op().raised_quote(id).await.unwrap(), None);
+    }
+}
+
+/// Point 6: a header of another version, or with a tail that is not zero, gives no number: the review says so in words, and the cost
+/// is asked once the call has one, however small.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_debit_of_an_unread_header_is_asked_twice() {
+    let (s, seed, c, a) = linea_setup(false).await;
+    let (head, op) = (fake_chain::linea_header(), s.op());
+    c.lock().unwrap().linea = Some(fake_chain::linea_asks(1));
+    for other in [
+        format!("0x02{}", &head[4..]),
+        format!("{}01", &head[..head.len() - 2]),
+    ] {
+        c.lock().unwrap().extra_data = other;
+        let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+        let said = p.review();
+        let line = said.iter().find(|f| f.name == "warning.networkFee");
+        let line = line.expect("the review's word").value.clone();
+        assert!(line.contains("only once the proof is made"), "{line}");
+        assert!(!line.contains(|c: char| c.is_ascii_digit()), "{line}");
+        let q = op.quote(p, own_path(&seed)).await.unwrap();
+        assert_eq!(q.max_cost, "", "no number");
+    }
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = op.quote(p.clone(), own_path(&seed)).await.unwrap();
+    let id = op.submit(p, q).await.unwrap();
+    let new = op.raised_quote(id.clone()).await.unwrap().expect("asked");
+    assert_eq!(new.max_cost, new.gas_limit.to_string());
+    assert!(c.lock().unwrap().sent.is_empty());
+    op.resend(id, new).await.unwrap();
+    assert!(until(&c, |c| !c.sent.is_empty()).await);
 }
 
 /// The rows of `store`'s operation state (none when no state was written).
@@ -3360,6 +3567,7 @@ async fn pqz_auditor_never_a_decoy() {
             valid_until_block: 1000,
             envelope: env(),
             rebuilds: rebuilds.map(Into::into),
+            second_auditor: None,
         })
     };
     for i in 0..21 {
@@ -3448,6 +3656,7 @@ async fn pqz_rebuild_keeps_its_legs_and_their_order() {
             valid_until_block: 1000,
             envelope: env(),
             rebuilds: rebuilds.map(Into::into),
+            second_auditor: None,
         })
     };
     refuse(&c, "AuditorNotListed(bytes32)");
@@ -3599,6 +3808,7 @@ async fn pqz_audited_token_every_form() {
             valid_until_block: 1000,
             envelope: env(),
             rebuilds: None,
+            second_auditor: None,
         };
         let p = if compact {
             cf.prepare_pqz_transfer_multi_compact(m).await
@@ -4740,6 +4950,7 @@ async fn a_quote_reads_the_tokens_settings() {
         valid_until_block: 1000,
         envelope: env(),
         rebuilds: None,
+        second_auditor: None,
     };
     let multi = |fee: &'static str| async move {
         let p = s.confidential().prepare_pqz_transfer_multi(pay(fee)).await;
@@ -4893,6 +5104,7 @@ async fn pqz_rebuild_is_the_refused_payment_only() {
                 valid_until_block: 1000,
                 envelope: env(),
                 rebuilds: Some(first.clone()),
+                second_auditor: None,
             };
             let r = cf.prepare_pqz_transfer_multi(m).await;
             assert_eq!(code(r), want, "op 7 of {amount}");
@@ -5155,6 +5367,7 @@ async fn pqz_rebuild_above_a_cap_refused_before_the_proof() {
             valid_until_block: 1000,
             envelope: env(),
             rebuilds: Some(first.clone()),
+            second_auditor: None,
         };
         code(s.confidential().prepare_pqz_transfer_multi(m).await)
     };
@@ -5512,6 +5725,198 @@ async fn pqz_received_names_the_leg_and_the_role() {
     let code = [&head[..], &legs, &pay_id, &[0; 44], &tail(3, &paid)].concat();
     place([0xB1; 20], &code, (16, first + 2 * (VP + 32)));
     assert_eq!(role(read().await), (FeePayee, None));
+}
+
+/// SAU-0070: a payment with a second auditor is read by whom it pays, from state alone: its leg, its amount, whom it names, whether the
+/// state's auditor has its copy and the reference. A blob whose entry is not there, or is another blob's, is told and never guessed.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_received_names_the_second_auditor() {
+    use alloy::primitives::{Address, B256, U256};
+    use alloy::sol_types::{SolCall, SolValue};
+    use scaas_ua::facade::pqz_pack::{PKP, VP};
+    use scaas_ua::pqz3k::Origin;
+    alloy::sol! {
+        struct Entry {
+            bytes32 secondAuditorUA; uint64 index; bool stateCopy; bool pool; uint8 legs; uint8 form; uint64 landedBlock;
+            bytes32 payId; uint64 keyVersion; address blob; bool split; address other;
+        }
+        function secondAuditorOf(bytes32 ref) external view returns (Entry);
+        function secondAuditorTaxedEntry(bytes32 ref) external view returns (bytes32);
+        function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
+    }
+    let (s, seed, c, r) = one("B:", 1).await;
+    let ua = ua_of(&s, &seed, 1).await;
+    let (_, blob) = sent_to(&c, &r, &ua);
+    let v = &blob[17 + PKP..17 + PKP + VP];
+    /// `entrySecondAuditor`'s place in the token's state; `entrySecondAuditorMeta` is the next one.
+    const SECOND_WORDS: u64 = 38;
+    let (x, copy, named, pay_id) = ([0xEE; 32], [0u8; VP], [0xC5; 32], [0x77; 32]);
+    let head = [&blob[..1], &blob[1..17 + PKP]].concat();
+    let first = 16 + PKP;
+    let base = map(&be(0), &map(&ua, &add(&root(), 8)));
+    let uid: W = unhex(&uid()).try_into().unwrap();
+    let sent = Origin::Balance {
+        from_ua: [0xA1; 32],
+        send_counter: 5,
+    };
+    let paid = Origin::Pool {
+        nullifier: [0x4e4e_4e4e_4e4e_4e4e; 8],
+    };
+    // `ownTag ‖ versions ‖ origin ‖ count`, the count marked
+    let tail = |n: u8, of: &Origin| {
+        let of = match of {
+            Origin::Balance { .. } => [&[0xA1; 32][..], &be(5)[24..], &[1]].concat(),
+            Origin::Pool { .. } => [&[0x4e; 64][..], &[2]].concat(),
+        };
+        [&[0; 32][..], &vec![0; 8 * usize::from(n)], &of, &[0x80 | n]].concat()
+    };
+    let ask = |data: Vec<u8>, ret: Vec<u8>| {
+        let mut c = c.lock().unwrap();
+        c.answers.retain(|a| a.1 != hx(&data));
+        c.answers.insert(0, (TOKEN.into(), hx(&data), hx(&ret)));
+    };
+    // form, legs, the state's copy, the payment's origin, and the blob its entry names
+    let entry = |(form, legs, audited): (u8, u8, bool), of: &Origin, at: u8| {
+        let entry_ref = of.entry_ref(CHAIN_ID, &uid, &a20(TOKEN));
+        let pool = form > 3;
+        let e = Entry {
+            secondAuditorUA: named.into(),
+            index: 0,
+            stateCopy: audited,
+            pool,
+            legs,
+            form,
+            landedBlock: 7,
+            payId: pay_id.into(),
+            keyVersion: 1,
+            blob: Address::from([at; 20]),
+            split: false,
+            other: Address::ZERO,
+        };
+        let r#ref = B256::from(entry_ref);
+        ask(secondAuditorOfCall { r#ref }.abi_encode(), e.abi_encode());
+        ask(
+            auditorUAOfCall { entryRef: r#ref }.abi_encode(),
+            vec![0xA4; 32],
+        );
+        let word = |bit: bool, n: usize| -> U256 { U256::from(u8::from(bit)) << n };
+        let meta: U256 = word(audited, 64)
+            | word(pool, 65)
+            | U256::from(legs) << 66
+            | U256::from(form) << 74
+            | U256::from(7) << 82;
+        for (n, x) in [
+            (SECOND_WORDS, named),
+            (SECOND_WORDS + 1, meta.to_be_bytes()),
+        ] {
+            put(&c, TOKEN, &map(&entry_ref, &add(&root(), n)), &x);
+        }
+        entry_ref
+    };
+    let place = |code: &[u8], v_off: usize| {
+        c.lock().unwrap().code.insert(hx(&[0xB1; 20]), hx(code));
+        let mut e = w(&r["request"]["pending"][0]["word"]);
+        e[..20].copy_from_slice(&[0xB1; 20]);
+        e[20..22].copy_from_slice(&16u16.to_be_bytes());
+        e[22..24].copy_from_slice(&(v_off as u16).to_be_bytes());
+        put(&c, TOKEN, &map(&be(0), &add(&base, 4)), &e);
+    };
+    let read = || async {
+        let p = from(&seed, 1, (0, 0), 0);
+        let mut v = s.confidential().pqz_received(p).await.unwrap().credits;
+        v.swap_remove(0)
+    };
+    let second = |x: &PqzReceived, audited: bool| {
+        let n = x.second_auditor.as_ref().unwrap();
+        assert_eq!((&n.ua, &n.pay_id), (&hx(&named), &hx(&pay_id)));
+        assert_eq!(n.state_copy, audited);
+        assert_eq!((x.amount.as_deref(), x.unread), (Some("250"), None));
+    };
+
+    // the second payee of a transfer with both auditors' copies
+    let legs = [&copy[..], &copy, &copy, &x, v, &copy, &copy, &ua].concat();
+    let code = [&head[..], &legs, &copy, &tail(4, &sent)].concat();
+    place(&code, first + 3 * VP + 32);
+    let none = read().await;
+    assert!(matches!(none.from, PqzReceivedFrom::Unresolved { .. }));
+    assert_eq!((none.amount, none.second_auditor), (None, None), "no entry");
+    entry((1, 2, true), &sent, 0xB2);
+    let other = read().await;
+    assert!(matches!(other.from, PqzReceivedFrom::Unresolved { .. }));
+    assert_eq!(other.second_auditor, None, "another blob's entry");
+    let entry_ref = entry((1, 2, true), &sent, 0xB1);
+    let got = read().await;
+    second(&got, true);
+    let want = PqzReceivedFrom::Transfer {
+        entry_ref: hx(&entry_ref),
+        from_ua: hx(&[0xA1; 32]),
+        send_counter: 5,
+        leg: 1,
+        tax: None,
+    };
+    assert_eq!(got.from, want);
+
+    // a hidden payout of the pool, its second auditor alone
+    let code = [&head[..], v, &copy, &ua, &copy, &tail(2, &paid)].concat();
+    place(&code, first);
+    let entry_ref = entry((4, 1, false), &paid, 0xB1);
+    let got = read().await;
+    second(&got, false);
+    let want = PqzReceivedFrom::Pool {
+        entry_ref: hx(&entry_ref),
+        nullifier: hx(&[0x4e; 64]),
+        tax: None,
+    };
+    assert_eq!(got.from, want);
+
+    // a taxed payment, read by its payee and by its tax account
+    for (role, payee, account, v_off) in [
+        (PqzTaxRole::Payee, ua, x, first),
+        (PqzTaxRole::TaxAccount, x, ua, first + 2 * VP + 32),
+    ] {
+        let legs = [v, &copy, &payee, v, &account, &pay_id].concat();
+        let code = [&head[..], &legs, &copy, &tail(3, &sent)].concat();
+        place(&code, v_off);
+        let entry_ref = entry((3, 2, false), &sent, 0xB1);
+        // the blob, not split, then the record: part 1, class 3
+        let mut t = [[0; 32]; 22];
+        t[0][12..].copy_from_slice(&[0xB1; 20]);
+        (t[2], t[9]) = (be(1), be(3));
+        let r#ref = B256::from(entry_ref);
+        ask(
+            secondAuditorTaxedEntryCall { r#ref }.abi_encode(),
+            t.concat(),
+        );
+        let got = read().await;
+        second(&got, false);
+        let PqzReceivedFrom::Transfer { tax: Some(t), .. } = got.from else {
+            panic!("a taxed payment")
+        };
+        assert_eq!((t.role, t.tax_class, t.pay_id), (role, 3, hx(&pay_id)));
+    }
+
+    // a token with the sealed opening: the list is read, the payment's second auditor is told and its amount is not
+    let mut modes = [0u8; 32];
+    modes[31 - 25] = 1;
+    put(&c, TOKEN, &root(), &modes);
+    let sealed = vec![0; 2 * scaas_ua::pqz3k::OPENING];
+    let code = [
+        &head[..],
+        v,
+        &copy,
+        &ua,
+        &blob[17..17 + PKP],
+        &copy,
+        &sealed,
+        &tail(2, &sent),
+    ]
+    .concat();
+    place(&code, first);
+    entry((2, 1, false), &sent, 0xB1);
+    let got = read().await;
+    assert_eq!((got.amount, got.unread), (None, Some(PqzUnread::NoReader)));
+    assert_eq!(got.second_auditor.unwrap().ua, hx(&named));
+    assert!(matches!(got.from, PqzReceivedFrom::Transfer { leg: 0, .. }));
 }
 
 /// PFS-0005: a place past the credits of a node is no `Argument` while another node may be ahead: the next one is asked. With none

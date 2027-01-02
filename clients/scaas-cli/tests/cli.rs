@@ -3356,6 +3356,7 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
             "zether_tax_invoice",
             // SAU-0050: the opening of one amount for a third party
             "zether_second_auditor_disclose",
+            "pqz_second_auditor_disclose",
             // the SDK's client calls, Part 2: with the seller's UA key, which also spends
             "pqz_tax_invoice",
             // Part 1: the payee's own key
@@ -3520,6 +3521,7 @@ const PQZ_POOL_READS: &[&str] = &[
     "Confidential::pqz_anon_view_scan",
     "Confidential::pqz_anon_withdraw_relayers",
     "Confidential::pqz_anon_withdraw_state",
+    "Confidential::pqz_pool_withdraw_second_auditor_review",
     "PqzAnonLinkReview::fields",
     "PqzAnonTaxReview::fields",
     "PqzAnonTaxReview::one_deposit",
@@ -3629,7 +3631,7 @@ fn a_command_that_asks_in_one_case_says_when() {
         }
     }
     assert!(said.contains(&"confidential pqz-anon-tax-review"));
-    assert_eq!(said.len(), 8, "{said:?}");
+    assert_eq!(said.len(), 9, "{said:?}");
 }
 
 /// A value of `T` with every field at its zero (false, 0, "", empty, absent, an enum's first variant): a signing command
@@ -4204,6 +4206,12 @@ fn every_signing_command_asks_first() {
                 "confidential zether-second-auditor-disclose" => {
                     let entry = zero::<scaas_sdk::confidential::ZetherSecondAuditorReadRequest>();
                     let mut a = s(&["confidential", "zether-second-auditor-disclose"]);
+                    a.extend(s(&["--entry", &entry.to_string(), "--index", "0"]));
+                    Run::One(a)
+                }
+                "confidential pqz-second-auditor-disclose" => {
+                    let entry = zero::<scaas_sdk::confidential::PqzSecondAuditorReadRequest>();
+                    let mut a = s(&["confidential", "pqz-second-auditor-disclose"]);
                     a.extend(s(&["--entry", &entry.to_string(), "--index", "0"]));
                     Run::One(a)
                 }

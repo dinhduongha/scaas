@@ -666,7 +666,7 @@ enum L1Fee {
   inEstimate,
 
   /// the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
-  /// transaction, never below the chain's own
+  /// transaction, never below the chain's own, and a decrypting operation's quote is priced from the newest block's header
   linea,
 }
 

@@ -16,7 +16,8 @@ public enum FfiConverterTypePqzAnonWithdraw implements FfiConverterRustBuffer<Pq
       FfiConverterOptionalTypeAnonPayee.INSTANCE.read(buf),
       FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.read(buf),
       FfiConverterOptionalString.INSTANCE.read(buf),
-      FfiConverterLong.INSTANCE.read(buf)
+      FfiConverterLong.INSTANCE.read(buf),
+      FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.read(buf)
     );
   }
 
@@ -32,7 +33,8 @@ public enum FfiConverterTypePqzAnonWithdraw implements FfiConverterRustBuffer<Pq
             FfiConverterOptionalTypeAnonPayee.INSTANCE.allocationSize(value.payee()) +
             FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.allocationSize(value.confirmed()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.change()) +
-            FfiConverterLong.INSTANCE.allocationSize(value.validBlocks())
+            FfiConverterLong.INSTANCE.allocationSize(value.validBlocks()) +
+            FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -48,6 +50,7 @@ public enum FfiConverterTypePqzAnonWithdraw implements FfiConverterRustBuffer<Pq
       FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.write(value.confirmed(), buf);
       FfiConverterOptionalString.INSTANCE.write(value.change(), buf);
       FfiConverterLong.INSTANCE.write(value.validBlocks(), buf);
+      FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 

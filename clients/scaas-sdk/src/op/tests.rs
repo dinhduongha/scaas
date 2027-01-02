@@ -968,6 +968,7 @@ async fn signed_quote_never_lowers_the_regular_bound() {
             gas: 27_000_000,
             whole: 18_000_000,
             regular,
+            bytes: 0,
             from: gas::GasSources::both(gas::GasFrom::App),
         })
     };
@@ -1890,6 +1891,172 @@ async fn gateway_quote_carries_gas_or_reports_it_unquoted() {
     );
     t.sdk.op().submit(p, q).await.unwrap();
     assert_eq!(signs(&t), 1, "the relayed submit goes on");
+}
+
+/// A `Linea` chain of the fake, its signers' bytes counted, and what its node asks: `prio` as the fee a send then offers.
+async fn linea(gateways: usize, prio: u128) -> T {
+    let t = setup(gateways, |p, _| {
+        p.l1_fee = Some(crate::L1Fee::Linea);
+        p.registry = Some(REGISTRY.into());
+        p.gas_opt_in = vec![gas::REFERENCE.into()];
+        for v in &mut p.gas.verify {
+            v.sig_bytes = 6_000;
+        }
+    })
+    .await;
+    t.chain.lock().unwrap().linea = Some(fake_chain::linea_asks(prio));
+    t
+}
+
+/// docs/clients/scaas-sdk.md#linea-local-quote, points 4 and 5, of an operation that decrypts nothing: sent at the confirmed cost with the
+/// chain's fees as they are, also where the quote's were higher; above it nothing leaves, the row holds the new quote, and the payer's
+/// next quote takes the nonce it did not use. The new quote confirmed sends it at a nonce read then.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_raise_needs_the_persons_word() {
+    let t = linea(0, 1_000).await;
+    let quoted = async |lane: &str| {
+        let p = prepare(&t, cancel(&t, "token", TOKEN, lane, "0")).await;
+        let path = SubmitPath::SelfRelay { payer: payer(&t) };
+        let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+        (p, q)
+    };
+    let ask = |n| t.chain.lock().unwrap().linea = Some(fake_chain::linea_asks(n));
+    let fees = |raw: &str| {
+        let raw = unhex(raw).unwrap();
+        [1, 2, 3].map(|n| fake_chain::rlp_uint_at(&raw[1..], n))
+    };
+    // what it says is at or below the confirmed cost
+    let (p, q) = quoted("5").await;
+    let first = q.tx_nonce;
+    ask(900);
+    t.sdk.op().submit(p, q.clone()).await.unwrap();
+    let sent = sent_txs(&t, 1).await;
+    assert_eq!(fees(&sent[0]), [first, 900, 900]);
+
+    ask(1_000);
+    let (p, q) = quoted("6").await;
+    assert_eq!(q.tx_nonce, first + 1);
+    ask(1_001);
+    let id = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    let row = state::row(&t.sdk, &id).await.unwrap();
+    assert_eq!((&row.raw, row.tx_nonce), (&None, None), "nothing of it");
+    assert!(row.holds_nonce(), "never told as not sent");
+    let new = t.sdk.op().raised_quote(id.clone()).await.unwrap().unwrap();
+    assert_eq!(new.max_cost, (q.gas_limit * 1_001).to_string());
+    assert_eq!(new.gas_limit, q.gas_limit, "the control: the fee alone");
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 0, "nor by itself");
+
+    // the nonce is the next one's, which is sent; the confirmed one then takes another
+    ask(1_000);
+    let (p, other) = quoted("7").await;
+    assert_eq!(other.tx_nonce, first + 1, "not used");
+    t.sdk.op().submit(p, other).await.unwrap();
+    sent_txs(&t, 2).await;
+    ask(1_001);
+    t.sdk.op().resend(id.clone(), new).await.unwrap();
+    let sent = sent_txs(&t, 3).await;
+    assert_eq!(fees(&sent[2]), [first + 2, 1_001, 1_001]);
+    let row = state::row(&t.sdk, &id).await.unwrap();
+    assert_eq!((row.raised, row.refusal), (None, None));
+}
+
+/// Point 4 at a gateway operation's self-relay `resend`: above the confirmed cost nothing is signed or sent, and the row stays the
+/// gateway's, beside the new quote.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_raise_at_a_resend_leaves_the_gateways_row() {
+    let t = linea(1, 1_000).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let own = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let id = t
+        .sdk
+        .op()
+        .submit(p.clone(), gateway_quote(&t, &p).await)
+        .await
+        .unwrap();
+    bodies(&t, 1).await;
+    let was = state::when(&t.sdk, &id, |r| r.state == "sent").await;
+    t.chain.lock().unwrap().linea = Some(fake_chain::linea_asks(1_001));
+    let r = t.sdk.op().resend(id.clone(), own.clone()).await;
+    let Err(SdkError::QuoteRaised(new)) = r else {
+        panic!("{r:?}");
+    };
+    assert_eq!(new.max_fee_per_gas, "1001");
+    let now = state::row(&t.sdk, &id).await.unwrap();
+    assert_eq!((&now.path, &now.state), (&was.path, &was.state));
+    assert!(now.raw.is_none() && t.chain.lock().unwrap().sent.is_empty());
+    let kept = t.sdk.op().raised_quote(id.clone()).await.unwrap();
+    assert_eq!(kept, Some(*new.clone()));
+    // its gateway still takes it, and so does the payer once the new quote is confirmed
+    let to_gateway = gateway_quote(&t, &p2(&t).await).await;
+    t.sdk.op().resend(id.clone(), to_gateway).await.unwrap();
+    bodies(&t, 2).await;
+    t.sdk.op().resend(id, *new).await.unwrap();
+    sent_txs(&t, 1).await;
+}
+
+/// The same new quote confirmed after the payer sent something else at the nonce it was quoted with: signed at the nonce read then, whose
+/// transaction takes nobody's place.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_raise_of_a_gateways_row_is_signed_at_a_nonce_read_then() {
+    let t = linea(1, 1_000).await;
+    let path = || SubmitPath::SelfRelay { payer: payer(&t) };
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let own = t.sdk.op().quote(p.clone(), path()).await.unwrap();
+    let g = gateway_quote(&t, &p).await;
+    let id = t.sdk.op().submit(p, g).await.unwrap();
+    bodies(&t, 1).await;
+    let ask = |n| t.chain.lock().unwrap().linea = Some(fake_chain::linea_asks(n));
+    ask(1_001);
+    let r = t.sdk.op().resend(id.clone(), own).await;
+    let Err(SdkError::QuoteRaised(new)) = r else {
+        panic!("{r:?}");
+    };
+    ask(1_000);
+    let other = p2(&t).await;
+    let q = t.sdk.op().quote(other.clone(), path()).await.unwrap();
+    assert_eq!(q.tx_nonce, new.tx_nonce, "nobody used it");
+    t.sdk.op().submit(other, q).await.unwrap();
+    sent_txs(&t, 1).await;
+    ask(1_001);
+    t.sdk.op().resend(id.clone(), *new.clone()).await.unwrap();
+    sent_txs(&t, 2).await;
+    let row = state::row(&t.sdk, &id).await.unwrap();
+    assert_eq!(row.tx_nonce, Some(new.tx_nonce + 1));
+}
+
+/// Another prepared operation, for a quote of the gateway path.
+async fn p2(t: &T) -> Arc<Prepared> {
+    prepare(t, cancel(t, "token", TOKEN, "8", "0")).await
+}
+
+/// Point 5, the control: a call no subject signed for the lane (a group's registration, no operation row) is answered the new quote,
+/// leaves no row, and its payer's nonce is the next quote's.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_raise_of_a_registration_leaves_no_row() {
+    let t = linea(0, 1_000).await;
+    let (d, _) = bls_group(&[0, 1], 2);
+    let op = t.sdk.op();
+    let parts = || [0, 1].map(|a| op.bls_multi_pop_part(bls_member(&t, &d, a)).unwrap());
+    let ask = async || {
+        let to = "local".to_owned();
+        op.quote_register_bls_multi(to, d.clone(), payer(&t)).await
+    };
+    let q = ask().await.unwrap();
+    t.chain.lock().unwrap().linea = Some(fake_chain::linea_asks(1_001));
+    let send = async |q| {
+        let to = "local".to_owned();
+        op.register_bls_multi(to, d.clone(), parts().to_vec(), q)
+            .await
+    };
+    let Err(SdkError::QuoteRaised(new)) = send(q.clone()).await else {
+        panic!("sent above the confirmed cost");
+    };
+    assert!(t.chain.lock().unwrap().sent.is_empty());
+    assert!(state::rows(&t.sdk).await.unwrap().is_empty());
+    assert_eq!(ask().await.unwrap().tx_nonce, q.tx_nonce);
+    send(*new).await.unwrap();
+    sent_txs(&t, 1).await;
 }
 
 /// Ruling A (P1-1): sign → write the row → simulate → send. A simulation that reverts (or needs more gas than the confirmed

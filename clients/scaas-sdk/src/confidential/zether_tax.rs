@@ -9,9 +9,11 @@
 //! from the kept record only what the word names, and answers a prepared operation as every other Zether debit.
 //!
 //! The order is CLI-SDK-0010's: every request precedes the prove call. UNAUDITED.
+pub(super) use super::second_shared::{own, shown};
+use super::second_shared::{ua as second_ua, visible_fee};
 use super::tax_offer::salt32;
 use super::zether::{binding, ZetherAuditorChoice, ZetherAuditorOf};
-use super::zether_second::{signed_apart, ua as second_ua, visible_fee, Form, SecondAsk};
+use super::zether_second::{signed_apart, Form, SecondAsk};
 use super::zether_tax_fit::{bounds, TaxForm};
 use super::zether_tax_read::{
     last_account, pay_name, reference_name, refresh, sealed, sealer, Ask, Built, Chosen, Place,
@@ -437,10 +439,6 @@ pub(super) fn ended<'a>(
 
 const LOST: &str = "what this payment was built from was lost and is read anew";
 
-pub(super) fn own(k: &str, v: String) -> ReviewField {
-    field(k, &v, &v, Source::Derived)
-}
-
 /// The word `k` of the terms a taxed payment's row carries, from either route.
 pub(super) fn term<'a>(r: &'a Row, k: &str) -> Option<&'a str> {
     r.term(k)
@@ -471,15 +469,6 @@ pub(super) fn payee_of(r: &Row) -> Option<W> {
 /// The tax account of `r`.
 pub(super) fn tax_account_of(r: &Row) -> Option<W> {
     receiver(r, ("taxAccount", "tax"))
-}
-
-/// The word for what the person is shown: over all of it, the changes too.
-pub(super) fn shown(
-    fields: &[ReviewField],
-    changes: &[ZetherTaxChange],
-) -> Result<String, SdkError> {
-    let b = super::json_bytes(&(fields, changes))?;
-    Ok(hex(&scaas_ua::keccak256(&b)))
 }
 
 /// The rows a review for the set `hidden` (none: a main one) may speak of: a hidden set's payment is shown in that set alone.

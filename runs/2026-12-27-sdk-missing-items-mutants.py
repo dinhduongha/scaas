@@ -68,8 +68,8 @@ TASKS["DECIDED"] = [
         [
             (
                 STATE,
-                "(r.raw, r.op_json, r.verdict) = (None, Value::Null, None);",
-                "(r.raw, r.op_json) = (None, Value::Null);",
+                "(r.raw, r.op_json, r.verdict, r.raised) = (None, Value::Null, None, None);",
+                "(r.raw, r.op_json, r.raised) = (None, Value::Null, None);",
             )
         ],
         DECIDED,

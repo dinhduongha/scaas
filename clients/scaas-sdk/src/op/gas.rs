@@ -200,6 +200,27 @@ pub(crate) fn variant_gas(
 /// token's and never answers for it.
 pub(crate) const OFFCHAIN: &str = "path=offchain";
 
+/// The same of a debit sent without its proof, which a `HASH` token alone takes; its call and its record are smaller, so neither row answers
+/// for the other.
+const OFFCHAIN_HASH: &str = "path=offchain,carry=hash";
+
+/// [`OFFCHAIN`] of a token with the sealed opening, whose debit carries its parties' openings: the row of a token without one never prices it.
+const OFFCHAIN_OPENING: &str = "path=offchain,opening=1";
+
+/// [`OFFCHAIN_HASH`] of a token with the sealed opening.
+const OFFCHAIN_HASH_OPENING: &str = "path=offchain,carry=hash,opening=1";
+
+/// The variant of a debit on an `OFFCHAIN` token; `proof`: the transaction carries it, as every debit this SDK builds does, on a `HASH`
+/// token too; `opening`: the token has the sealed opening.
+pub(crate) const fn offchain(proof: bool, opening: bool) -> &'static str {
+    match (proof, opening) {
+        (true, false) => OFFCHAIN,
+        (false, false) => OFFCHAIN_HASH,
+        (true, true) => OFFCHAIN_OPENING,
+        (false, true) => OFFCHAIN_HASH_OPENING,
+    }
+}
+
 /// The execution gas `(regular, regular + state)` of the row `(entry, kind)` of `variant` and its source, with its `fee_extra`
 /// where the envelope's `fee` is above 0 and its `ua_extra` where the debited holder is a `derived` UA, as [`lookup_in`] adds them
 /// (whole, to both). `None`: no such row, or one that counts something, which its caller has no count for.
@@ -754,7 +775,9 @@ pub(crate) fn statement(entry: &str, kind: &str) -> Option<bool> {
         | "mtxConfidentialTransferSingleCompact"
         | "mtxUnshield"
         | "mtxUnshieldUnwrap"
-        | "mtxConfidentialPayWithTax" => Some(false),
+        | "mtxConfidentialPayWithTax"
+        | "mtxConfidentialTransferSecondAuditor"
+        | "mtxConfidentialPayWithTaxSecondAuditor" => Some(false),
         _ => None,
     }
 }
@@ -1242,6 +1265,7 @@ pub(crate) fn registry_gas(
         gas,
         whole: gas,
         regular: regular.min(gas),
+        bytes: n,
         from: GasSources {
             verify: verify.unwrap_or_else(|| base.clone()),
             base,
@@ -1300,6 +1324,8 @@ pub(crate) struct Figure {
     pub gas: u64,
     pub whole: u64,
     pub regular: u64,
+    /// the calldata it counts, the signatures' bytes among it; 0: it counts none of its own (an estimate, the app's figure)
+    pub bytes: u64,
     pub from: GasSources,
 }
 
@@ -1310,6 +1336,7 @@ impl Figure {
             gas,
             whole: gas,
             regular: gas,
+            bytes: 0,
             from,
         }
     }
@@ -1324,6 +1351,7 @@ impl Figure {
             gas,
             whole: gas,
             regular,
+            bytes: 0,
             from: GasSources::both(GasFrom::App),
         }
     }
@@ -1340,6 +1368,7 @@ impl Figure {
             gas: est,
             whole: est,
             regular: self.regular.saturating_add(more).min(est),
+            bytes: self.bytes,
             from: GasSources {
                 base: GasFrom::Estimate,
                 verify: self.from.verify,
@@ -1374,6 +1403,7 @@ pub(crate) fn with_calldata(
         gas: with_margin(whole),
         whole,
         regular,
+        bytes: n,
         from: GasSources {
             base: coarser(from.base, &tx.from),
             verify: from.verify,
@@ -1480,6 +1510,7 @@ pub(crate) fn quoted_over(
             out.gas = out.gas.max(f.gas);
             out.whole = out.whole.max(f.whole);
             out.regular = out.regular.max(f.regular);
+            out.bytes = out.bytes.max(f.bytes);
         }
     }
     Ok(Some(out))
@@ -1769,6 +1800,37 @@ mod tests {
         }
     }
 
+    /// An `OFFCHAIN` debit sent without its proof, and one of a token with the opening, has a row of its own: none of them, nor a
+    /// `PRECOMPILE` token's, answers for another.
+    #[cfg(feature = "pqz")]
+    #[test]
+    fn a_debit_without_its_proof_has_its_own_row() {
+        let of = |proof, opening| Some(offchain(proof, opening));
+        let all = [
+            None,
+            of(true, false),
+            of(false, false),
+            of(true, true),
+            of(false, true),
+        ];
+        let names = [
+            "path=offchain",
+            "path=offchain,carry=hash",
+            "path=offchain,opening=1",
+            "path=offchain,carry=hash,opening=1",
+        ];
+        assert_eq!(all[1..], names.map(Some));
+        for has in all {
+            let mut r = base_only(7);
+            (r.base[0].fresh, r.base[0].variant) = (true, has.map(Into::into));
+            for asks in all {
+                let of = ("mtxPay", "token", asks);
+                let got = plain_gas(&r, &[], &[], of, false, false);
+                assert_eq!(got.is_some(), asks == has, "{asks:?} of {has:?}");
+            }
+        }
+    }
+
     fn table(name: &str, rows: GasRows) -> GasTable {
         GasTable {
             name: name.into(),
@@ -1979,6 +2041,7 @@ mod tests {
             gas: 1_050,
             whole: 700,
             regular: 300,
+            bytes: 0,
             from: GasSources::both(GasFrom::Reference),
         };
         let up = f.clone().with_estimate(1_500);
@@ -2045,6 +2108,7 @@ mod tests {
                 gas: (1_010 + 21_000 + 640) * 3 / 2,
                 whole: 1_010 + 21_000 + 640,
                 regular: 1_010 + 21_000 + 640,
+                bytes: 10,
                 from: src(GasFrom::Chain, GasFrom::Chain)
             })
         );

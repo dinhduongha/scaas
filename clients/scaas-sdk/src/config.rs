@@ -229,7 +229,7 @@ pub enum L1Fee {
     /// `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
     InEstimate,
     /// the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
-    /// transaction, never below the chain's own
+    /// transaction, never below the chain's own, and a decrypting operation's quote is priced from the newest block's header
     Linea,
 }
 

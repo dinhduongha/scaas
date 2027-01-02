@@ -1346,18 +1346,9 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A taxed payment that is not built, by the names of its rule (PTX-0012).
-     */
-    public static class Tax extends SdkException {
-      public Tax(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    /**
-     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
-     * compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
-     * CLI-SDK-0042).
+     * A taxed payment above a limit of the connected chain, a Zether multi transfer whose compact entry is not, or a payment with a
+     * second auditor above one, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+     * CLI-SDK-0042, SAU-0070).
      */
     public static class TxExceedsChainLimit extends SdkException {
       public TxExceedsChainLimit(java.lang.String message) {
@@ -1366,8 +1357,8 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
-     * it. The operations that say so, all of which are handed back (OPL-0010, 8).
+     * A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed it. The
+     * operations that say so, all of which are handed back (OPL-0010, 8).
      */
     public static class PayIdPaid extends SdkException {
       public PayIdPaid(java.lang.String message) {
@@ -1376,8 +1367,8 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
-     * and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+     * The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account and index
+     * among them. The way out is another account index (spec §7; CTR-UA-0016).
      */
     public static class RegistrationPqzKeyInUse extends SdkException {
       public RegistrationPqzKeyInUse(java.lang.String message) {
@@ -1386,7 +1377,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * The token's own name (SAU-0004): no registered, listed or shared Zether key of the second auditor, this UA (`0x` hex).
+     * The token's own name (SAU-0004): the second auditor has no key where the token reads one, and which one is missing (SAU-0027).
      */
     public static class SecondAuditorKeyMissing extends SdkException {
       public SecondAuditorKeyMissing(java.lang.String message) {
@@ -1409,6 +1400,46 @@ public class SdkException extends java.lang.Exception {
      */
     public static class HiddenFeeUnfit extends SdkException {
       public HiddenFeeUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The token's own name (SAU-0022): more payees than it takes in one payment with both auditors, by its view and no other list. A
+     * larger payment is several payments, each with a signature, a proof and a landing of its own; the SDK splits none.
+     */
+    public static class SecondAuditorPayeesOverCap extends SdkException {
+      public SecondAuditorPayeesOverCap(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The token's own name: a form of a payment with a second auditor that this token does not take (SAU-0030, SAU-0070): several payees
+     * on a token with the sealed opening, a number of payees no proof is made for, a token of the other proof system.
+     */
+    public static class OpUnsupported extends SdkException {
+      public OpUnsupported(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * What the operation costs is above the cost the person confirmed, on a chain whose fees follow the signed call
+     * (`L1Fee::Linea`): nothing was sent. The new quote, to confirm in its turn; an operation's is also
+     * [`crate::op::Op::raised_quote`]'s.
+     */
+    public static class QuoteRaised extends SdkException {
+      public QuoteRaised(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * A taxed payment that is not built, by the names of its rule (PTX-0012).
+     */
+    public static class Tax extends SdkException {
+      public Tax(java.lang.String message) {
         super(message);
       }
     }

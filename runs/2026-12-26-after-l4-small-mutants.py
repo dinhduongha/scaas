@@ -26,6 +26,7 @@ FEATURES = (
 QUOTE = "clients/scaas-sdk/src/op/quote.rs"
 STATE = "clients/scaas-sdk/src/op/state.rs"
 ZTAX = "clients/scaas-sdk/src/confidential/zether_tax.rs"
+SHARED = "clients/scaas-sdk/src/confidential/second_shared.rs"
 PTAX = "clients/scaas-sdk/src/confidential/pqz_tax.rs"
 SUBMIT = "clients/scaas-sdk/src/op/submit.rs"
 FOLLOW = "clients/scaas-sdk/src/op/follow.rs"
@@ -313,9 +314,9 @@ _SHOWN = "    let b = super::json_bytes(&(fields, changes))?;"
 TASKS["CLEARED"] = [
     (
         "the-shown-fields-in-a-plain-buffer",
-        [(ZTAX, _SHOWN, "    let b = serde_json::to_vec(&(fields, changes)).map_err(|_| SdkError::Internal)?;")],
+        [(SHARED, _SHOWN, "    let b = serde_json::to_vec(&(fields, changes)).map_err(|_| SdkError::Internal)?;")],
         CLEARED,
-        "zether_tax.rs",
+        "second_shared.rs",
     ),
     (
         "a-record-in-a-plain-buffer",

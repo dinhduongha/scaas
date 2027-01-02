@@ -36,6 +36,8 @@ pub const READING: &str = "reading";
 pub const CHAIN_GAS: &str = "the chain's block gas limit";
 /// The regular gas cap where neither names one.
 pub const CHAIN_REGULAR_GAS: &str = "the chain profile's cap of a transaction, where it names one";
+/// A maximum cost the quote does not know yet.
+const NO_COST: &str = "known once the operation is made; you are asked again";
 /// A self-relay payer whose balance is below the quote's `max_cost` (CLI-TUI-0013).
 pub const BELOW: &str = "below the max cost";
 /// A router creation's preview (plan T10).
@@ -527,6 +529,11 @@ fn quote_rows(
                 out.extend(row("gas from", &v(&from), look, width));
             }
             let wei = |s: &str| v(&format!("{s} wei"));
+            // a chain whose fee parameters were not read (the SDK's `max_cost`): no figure, and the review says why
+            let cost = match q.max_cost.as_str() {
+                "" => v(NO_COST),
+                c => wei(c),
+            };
             // the transaction's own terms: a relayed operation has none (the SDK's zeros are no figures)
             let tx = |t: Inert| if q.payer.is_some() { t } else { v(NO_TX) };
             for (k, t) in [
@@ -534,7 +541,7 @@ fn quote_rows(
                 ("regular gas", v(&q.regular_gas.to_string())),
                 ("max fee per gas", wei(&q.max_fee_per_gas)),
                 ("max priority fee", wei(&q.max_priority_fee_per_gas)),
-                ("max cost", wei(&q.max_cost)),
+                ("max cost", cost),
             ] {
                 out.extend(row(k, &tx(t), look, width));
             }

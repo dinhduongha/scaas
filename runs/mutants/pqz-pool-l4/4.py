@@ -29,8 +29,8 @@ TASKS["4"] = [
         [
             (
                 _S,
-                "                    row.detail = format!(\"{:?}\", InFlight::Signed);\n                    if !keep(",
-                "                    if !keep(",
+                "                        row.detail = format!(\"{:?}\", InFlight::Signed);\n                    }\n                    if !keep(",
+                "                    }\n                    if !keep(",
             )
         ],
         sdk_test(_PQZ + "stored_payer_tx_calldata_equals_the_rows_after_each_attach"),

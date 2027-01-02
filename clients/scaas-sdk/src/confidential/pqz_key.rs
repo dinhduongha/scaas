@@ -12,7 +12,7 @@ use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::pqz::{
     AcceptTokenKeyExposure, BuildRead, KeyCache, Mode, PqzHolderKey, PqzKey, PqzTokenKey,
-    ProvenTax, TaxError, TaxPayment,
+    ProvenSecond, ProvenSecondTax, ProvenTax, SecondTransfer, TaxError, TaxPayment,
 };
 use scaas_ua::pqz3k::{PqzKeyHandle, Scope};
 use serde_json::{json, Value};
@@ -87,6 +87,26 @@ pub(crate) fn told(p: &Prepared) -> Result<(), SdkError> {
     }
 }
 
+/// A proven payment whose holder's statement its builder alone signs, over exactly the terms it was built with (PTX-0042, SAU-0031).
+pub(crate) enum Statement {
+    Taxed(Box<ProvenTax>),
+    Second(Box<ProvenSecond>),
+    SecondTaxed(Box<ProvenSecondTax>),
+}
+
+impl Statement {
+    pub(crate) fn sign(
+        &self,
+        key: &dyn scaas_ua::wallet::Signer,
+    ) -> Result<scaas_ua::ua_portable::UASig, SdkError> {
+        Ok(match self {
+            Statement::Taxed(p) => p.sign(p.shown(), key)?,
+            Statement::Second(p) => p.sign(p.shown(), key)?,
+            Statement::SecondTaxed(p) => p.sign(p.shown(), key)?,
+        })
+    }
+}
+
 enum Of {
     Registry(PqzKey),
     Own(PqzTokenKey),
@@ -134,6 +154,11 @@ impl Opens {
     /// Whether the token's payments carry a sealed opening for each reader.
     pub(crate) fn opening(&self) -> bool {
         self.space.opening
+    }
+
+    /// Whether the token's proofs are checked by its verifier and not by the chain.
+    pub(crate) fn offchain(&self) -> bool {
+        self.space.scope.is_some()
     }
 
     /// The UA of `signer` and its key of `version` as the token reads it.
@@ -314,5 +339,40 @@ impl HolderKey {
             }
             Of::Opening(k) => k.prove_tax_payment_of(debit, read, pay, mode, cache),
         }
+    }
+
+    /// The registry key, by which alone a payment with a second auditor is proven: one of an off-chain verifier's token is refused
+    /// before ([`super::pqz_second::verdict_form`]).
+    fn second(&self) -> Result<&PqzKey, TaxError> {
+        match &*self.of {
+            Of::Registry(k) => Ok(k),
+            _ => Err(scaas_ua::wallet::Error::Argument.into()),
+        }
+    }
+
+    /// The transfer `pay` with its second auditor ([`PqzKey::prove_transfer_second_auditor`]).
+    pub(crate) fn prove_transfer_second_auditor(
+        &self,
+        debit: &[u8],
+        read: &BuildRead,
+        pay: &SecondTransfer,
+        mode: Mode,
+    ) -> Result<ProvenSecond, TaxError> {
+        let cache = &mut KeyCache::default();
+        let k = self.second()?;
+        k.prove_transfer_second_auditor(debit, read, pay, mode, cache)
+    }
+
+    /// The taxed payment `pay` with the second auditor `second` ([`PqzKey::prove_tax_payment_second_auditor`]).
+    pub(crate) fn prove_tax_payment_second_auditor(
+        &self,
+        debit: &[u8],
+        read: &BuildRead,
+        (pay, second): (&TaxPayment, &W),
+        mode: Mode,
+    ) -> Result<ProvenSecondTax, TaxError> {
+        let cache = &mut KeyCache::default();
+        let k = self.second()?;
+        k.prove_tax_payment_second_auditor(debit, read, pay, second, mode, cache)
     }
 }

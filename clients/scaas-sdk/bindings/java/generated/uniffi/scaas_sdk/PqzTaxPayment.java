@@ -42,6 +42,11 @@ public class PqzTaxPayment {
      * is decrypted under that key. Shown to the holder before; none: not given
      */
     private AcceptPqzTokenKeyExposure acceptTokenKeyExposure;
+    /**
+     * a second auditor for this payment, named by the payer alone (SAU-0070): [`PqzTaxReview::second`] is what it will do, and the
+     * payment takes its word. It names no reference of its own: the payment's is the one
+     */
+    private PqzSecondAuditor secondAuditor;
 
     public PqzTaxPayment(
         KeyRef signer, 
@@ -59,7 +64,8 @@ public class PqzTaxPayment {
         java.util.List<java.lang.String> readWith, 
         boolean readAgreed, 
         java.util.List<java.lang.String> paidConfirmed, 
-        AcceptPqzTokenKeyExposure acceptTokenKeyExposure
+        AcceptPqzTokenKeyExposure acceptTokenKeyExposure, 
+        PqzSecondAuditor secondAuditor
     ) {
         
         this.signer = signer;
@@ -93,6 +99,8 @@ public class PqzTaxPayment {
         this.paidConfirmed = paidConfirmed;
         
         this.acceptTokenKeyExposure = acceptTokenKeyExposure;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public KeyRef signer() {
@@ -158,6 +166,10 @@ public class PqzTaxPayment {
     public AcceptPqzTokenKeyExposure acceptTokenKeyExposure() {
         return this.acceptTokenKeyExposure;
     }
+    
+    public PqzSecondAuditor secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setSigner(KeyRef signer) {
         this.signer = signer;
     }
@@ -206,6 +218,9 @@ public class PqzTaxPayment {
     public void setAcceptTokenKeyExposure(AcceptPqzTokenKeyExposure acceptTokenKeyExposure) {
         this.acceptTokenKeyExposure = acceptTokenKeyExposure;
     }
+    public void setSecondAuditor(PqzSecondAuditor secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -245,7 +260,9 @@ public class PqzTaxPayment {
               
               java.util.Objects.equals(paidConfirmed, t.paidConfirmed) && 
               
-              java.util.Objects.equals(acceptTokenKeyExposure, t.acceptTokenKeyExposure)
+              java.util.Objects.equals(acceptTokenKeyExposure, t.acceptTokenKeyExposure) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -270,6 +287,7 @@ public class PqzTaxPayment {
         result = 31 * result + java.lang.Boolean.hashCode(readAgreed);
         result = 31 * result + java.util.Objects.hashCode(paidConfirmed);
         result = 31 * result + java.util.Objects.hashCode(acceptTokenKeyExposure);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

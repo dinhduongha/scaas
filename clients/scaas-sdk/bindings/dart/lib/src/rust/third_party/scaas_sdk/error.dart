@@ -7,8 +7,33 @@ import '../../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `code`, `own_variants`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SdkError>>
 abstract class SdkError implements RustOpaqueInterface {}
+
+/// A second auditor without the key the token reads (SAU-0027).
+class SecondAuditorNoKey {
+  /// `0x` hex
+  final String ua;
+
+  /// the registration that is missing, in words
+  final String registration;
+
+  const SecondAuditorNoKey({required this.ua, required this.registration});
+
+  static Future<SecondAuditorNoKey> default_() =>
+      ScaasSdk.instance.api.scaasSdkErrorSecondAuditorNoKeyDefault();
+
+  @override
+  int get hashCode => ua.hashCode ^ registration.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SecondAuditorNoKey &&
+          runtimeType == other.runtimeType &&
+          ua == other.ua &&
+          registration == other.registration;
+}

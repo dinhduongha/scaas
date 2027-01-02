@@ -16,6 +16,10 @@ public class PqzReceived {
     private java.lang.String amount;
     private PqzUnread unread;
     private PqzReceivedFrom from;
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    private PqzSecondAuditorOf secondAuditor;
 
     public PqzReceived(
         long keyVersion, 
@@ -23,7 +27,8 @@ public class PqzReceived {
         long block, 
         java.lang.String amount, 
         PqzUnread unread, 
-        PqzReceivedFrom from
+        PqzReceivedFrom from, 
+        PqzSecondAuditorOf secondAuditor
     ) {
         
         this.keyVersion = keyVersion;
@@ -37,6 +42,8 @@ public class PqzReceived {
         this.unread = unread;
         
         this.from = from;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public long keyVersion() {
@@ -62,6 +69,10 @@ public class PqzReceived {
     public PqzReceivedFrom from() {
         return this.from;
     }
+    
+    public PqzSecondAuditorOf secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setKeyVersion(long keyVersion) {
         this.keyVersion = keyVersion;
     }
@@ -79,6 +90,9 @@ public class PqzReceived {
     }
     public void setFrom(PqzReceivedFrom from) {
         this.from = from;
+    }
+    public void setSecondAuditor(PqzSecondAuditorOf secondAuditor) {
+        this.secondAuditor = secondAuditor;
     }
 
     
@@ -99,7 +113,9 @@ public class PqzReceived {
               
               java.util.Objects.equals(unread, t.unread) && 
               
-              java.util.Objects.equals(from, t.from)
+              java.util.Objects.equals(from, t.from) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -114,6 +130,7 @@ public class PqzReceived {
         result = 31 * result + java.util.Objects.hashCode(amount);
         result = 31 * result + java.util.Objects.hashCode(unread);
         result = 31 * result + java.util.Objects.hashCode(from);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 
