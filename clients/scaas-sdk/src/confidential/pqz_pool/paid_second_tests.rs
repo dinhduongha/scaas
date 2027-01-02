@@ -9,6 +9,7 @@ use super::super::spend::{PqzAnonCarrier, PqzAnonPayout, PqzAnonWithdraw};
 use super::super::withdraw::nullifier_key;
 use super::super::world::*;
 use crate::confidential::pqz_second::{PqzSecondAuditor, PqzSecondReview};
+use crate::confidential::AnonPayee;
 use crate::op::tests::committed::{configure, Shelf};
 use crate::op::{hex, unhex, Prepared, ReviewField};
 use crate::{GasRows, SdkError};
@@ -203,6 +204,49 @@ async fn a_payout_is_shown_then_built_with_its_word() {
         let all = p.review();
         assert_eq!(line(&all, "secondAuditor.ua"), Some(hex(&SECOND)));
     }
+}
+
+/// The word of a payout is of the note it spends and of whom its change pays: neither another note of the same value nor a change passed to
+/// another payee is built by it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_payouts_word_is_of_its_note_and_its_change() {
+    let mut w = World::owner(true).await;
+    w.one_step();
+    for _ in 0..2 {
+        w.sim.public(400);
+    }
+    w.land();
+    w.with_second(with_second(every_shape(&[]), 5_000_000))
+        .await;
+    let notes = w.scan().await.notes;
+    let mut r = w.to_second(named(&notes[0]));
+    let s = w.told_of(&r).await.unwrap();
+    for (k, v) in [("change", "100"), ("payee", "self")] {
+        assert_eq!(line(&s.fields, k).as_deref(), Some(v), "{k}");
+    }
+    assert!(line(&s.fields, "note").is_some());
+    r.second_auditor.as_mut().unwrap().confirm = Some(s.confirm);
+    let pay = AnonPayee::Request {
+        request: w.request_of_the_payee(),
+    };
+    let c = w.sdk.confidential();
+    let terms = c.pqz_anon_payee_terms("local".into(), low(TOKEN), pay.clone());
+    let passed = PqzAnonWithdraw {
+        confirmed: Some(terms.await.unwrap()),
+        payee: Some(pay),
+        ..r.clone()
+    };
+    let other = PqzAnonWithdraw {
+        note: named(&notes[1]).0,
+        position: named(&notes[1]).1,
+        ..r.clone()
+    };
+    for (what, of) in [("another note", other), ("another payee", passed)] {
+        assert_eq!(code(w.told_of(&of).await), "ok", "{what}: control");
+        assert_eq!(code(w.pays_out(of).await), "ConfirmationMissing", "{what}");
+    }
+    assert_eq!(w.made(), 0);
+    assert_eq!(code(w.pays_out(r).await), "ok", "control");
 }
 
 /// docs/clients/scaas-sdk.md#linea-local-quote: on a chain whose fees follow the signed call a payout with a second auditor is not sent one wei

@@ -615,7 +615,7 @@ pub(super) async fn draft(
     drop((l, pages, st));
     let said = match (&named, taxed.is_none()) {
         (Some(n), true) => {
-            let fields = payment((&at, &r), &recipient, (&o, &tip));
+            let fields = payment((&at, &r), (&recipient, rest), (&o, &tip));
             Some(second::reviewed(n, fields, &of_second)?)
         }
         _ => None,
@@ -654,11 +654,11 @@ pub(super) async fn draft(
     })
 }
 
-/// The payout itself as the review of its second auditor begins with: what the person asked for, and every fee it fixes. Its last block is
-/// of each build's own head, and no line of it.
+/// The payout itself as the review of its second auditor begins with: what the person asked for, the note it spends, whom the change pays
+/// and how much, and every fee it fixes. Its last block is of each build's own head, and no line of it.
 fn payment(
     (at, r): (&At<'_>, &PqzAnonWithdraw),
-    recipient: &str,
+    (recipient, rest): (&str, u64),
     (o, tip): (&Offer, &Tip),
 ) -> Vec<ReviewField> {
     let mut out = vec![
@@ -666,6 +666,14 @@ fn payment(
         line("payment.token", &hex(&at.token)),
         line("payment.recipient", recipient),
         line("payment.amount", &r.amount),
+        line(
+            "note",
+            &match r.note {
+                PqzAnonNoteId::Deposit { deposit_no } => format!("deposit {deposit_no}"),
+                PqzAnonNoteId::Leaf { index } => format!("leaf {index}"),
+            },
+        ),
+        line("note.position", &r.position.to_string()),
         line("payment.validBlocks", &r.valid_blocks.to_string()),
         line("payment.relayer", &hex(&o.relayer)),
         line("payment.feeRecipient", &hex(&o.fee_recipient)),
@@ -683,6 +691,25 @@ fn payment(
             line("payment.auditorKeyVersion", &k.version.to_string()),
         ]),
         None => out.push(line("payment.auditor", "none")),
+    }
+    out.extend(change(r, rest));
+    out
+}
+
+/// The change `rest` and whom it pays, by the terms the person confirmed.
+fn change(r: &PqzAnonWithdraw, rest: u64) -> Vec<ReviewField> {
+    let named = |n: &str, v: &str| field(n, v, v, Source::Request);
+    let mut out = vec![line("change", &rest.to_string())];
+    match &r.confirmed {
+        None => out.push(line("payee", "self")),
+        Some(p) => out.extend([
+            named("payee.recipient", &p.recipient),
+            named("payee.kemVersion", &p.kem_version.to_string()),
+            named("payee.kemPkHash", &p.kem_pk_hash),
+            named("payee.k", &p.k.to_string()),
+            named("payee.aK", &p.a_k),
+            line("payee.amount", &rest.to_string()),
+        ]),
     }
     out
 }
@@ -1051,7 +1078,6 @@ fn review(
     let mut out = vec![
         named("request.amount", &r.amount),
         named("request.recipient", recipient),
-        line("change", &rest.to_string()),
         line("fee", &o.fees.fee.to_string()),
         line("feeRecipient", &hex(&o.fee_recipient)),
         line("transactions", &transactions.to_string()),
@@ -1073,17 +1099,7 @@ fn review(
             "this account sends it: the chain shows it beside this withdrawal, its nullifier and its payout, for good",
         ));
     }
-    match &r.confirmed {
-        None => out.push(line("payee", "self")),
-        Some(p) => out.extend([
-            named("payee.recipient", &p.recipient),
-            named("payee.kemVersion", &p.kem_version.to_string()),
-            named("payee.kemPkHash", &p.kem_pk_hash),
-            named("payee.k", &p.k.to_string()),
-            named("payee.aK", &p.a_k),
-            line("payee.amount", &rest.to_string()),
-        ]),
-    }
+    out.extend(change(r, rest));
     out.extend(told(lines));
     out
 }
