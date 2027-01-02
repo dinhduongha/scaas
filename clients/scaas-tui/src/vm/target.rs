@@ -30,7 +30,7 @@ pub enum Target {
         vault: pqvault_core::B32,
         item: Option<(pqvault_core::B32, String)>,
     },
-    /// a row of the DEX's view ([`super::dex::Dex::key`]); `None`: an order the venue's answer names no hash for
+    /// a row of the DEX's view ([`super::dex::Dex::key`]); `None`: an order the venue gives no hash of its own
     #[cfg(feature = "dex")]
     Dex(Option<String>),
 }
@@ -54,7 +54,11 @@ pub const TOPICS_GONE: &str = "the topics view it was opened on is closed: nothi
 pub const VAULT_GONE: &str = "this vault is not listed any more: nothing was sent";
 pub const ITEM_GONE: &str = "this vault item is not listed any more: nothing was sent";
 pub const ORDER_GONE: &str = "the selected market or order is not listed any more";
-pub const ORDER_UNNAMED: &str = "the venue gave this order no hash: not cancelled";
+pub const ORDER_UNNAMED: &str = "the venue gave this order no hash of its own: not cancelled";
+/// A cancel whose signature would close another order than the one its form was opened on.
+pub const ORDER_OTHER: &str =
+    "these terms are another order than the one listed (its order_hash differs): \
+     their cancel would leave it open; nothing was signed";
 
 impl Target {
     /// What the next operation of the open view acts on: what is open in it, else its selected row.

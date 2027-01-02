@@ -678,6 +678,31 @@ fn a_long_note_leaves_the_text_its_half() {
     }
 }
 
+/// B-6: where the view follows its selection only, the first row's frame opens with the note that was cut, so the page key the
+/// cut names reaches it there too. The control: another row's frame ends with that row.
+#[test]
+fn a_cut_note_opens_over_the_first_row() {
+    let (first, _) = pinned(14, 9, 0, 0..1);
+    assert!(
+        first.contains(scaas_tui::ui::layout::CUT),
+        "the control: cut\n{first}"
+    );
+    assert_eq!(
+        first.matches("note 0.").count(),
+        2,
+        "above and in the text\n{first}"
+    );
+    let (second, _) = pinned(14, 9, 0, 1..2);
+    assert!(second.contains("row 1."), "{second}");
+    for i in 0..9 {
+        let n = format!("note {i}.");
+        assert!(
+            first.contains(&n) || second.contains(&n),
+            "{n}\n{first}\n{second}"
+        );
+    }
+}
+
 /// A selection longer than the view shows its start; with no selection to follow the view goes anywhere.
 #[test]
 fn a_tall_row_starts_on_the_frame() {

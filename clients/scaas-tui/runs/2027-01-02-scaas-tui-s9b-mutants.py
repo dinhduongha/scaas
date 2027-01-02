@@ -47,8 +47,8 @@ MUTANTS = [
         [
             (
                 S + "vm/dex.rs",
-                'Some(format!("order {}", o.get("order_hash")?.as_str()?))',
-                'o.get("order_hash").map(|_| format!("order {o}"))',
+                "hashes.iter().map(|h| h.and_then(key)).collect()",
+                'hashes.iter().zip(all).map(|(h, o)| h.and_then(key).map(|_| format!("order {o}"))).collect()',
             )
         ],
         HASH,
@@ -114,6 +114,56 @@ MUTANTS = [
         "cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 "
         "--features pqchat,test-hooks --test chat a_page_key_keeps_a_chat_note",
         "left == right",
+    ),
+    (
+        "a cancel's review without the order it closes",
+        [
+            (
+                "clients/scaas-sdk/src/op/prepared.rs",
+                "            review.push(field(CANCELS_ORDER, &h, &h, Source::Derived));\n",
+                "            let _ = &h;\n",
+            )
+        ],
+        "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 --features dex --test dex "
+        "cancel_and_wrap_rows_equal_the_vectors",
+        "the order it closes",
+    ),
+    (
+        "a cancel reviewed whatever order it closes",
+        [(S + "app.rs", "if !crate::vm::dex::closes(k, &shown) {", "if false && !crate::vm::dex::closes(k, &shown) {")],
+        T + "a_cancel_closes_the_order_listed",
+        "moved by one and reviewed",
+    ),
+    (
+        "a cancel's row without its order",
+        [(S + "ui/activity.rs", "    more.extend(closed.map(", "    more.extend(closed.filter(|_| false).map(")],
+        T + "a_cancels_row_names_its_order",
+        "the row it is known of",
+    ),
+    (
+        "a hash of two orders names one",
+        [(S + "vm/dex.rs", "(times.get(&h) == Some(&1))", "(times.get(&h) >= Some(&1))")],
+        T + "a_hash_listed_twice_is_no_orders_own",
+        "the selection moved",
+    ),
+    (
+        "the DEX's note kept for good",
+        [(S + "app.rs", "        if !pages(a) {\n            d.note = None;", "        if false && !pages(a) {\n            d.note = None;")],
+        T + "a_dex_note_ends_with_the_next_key",
+        'Up: Some(Inert { utf8: "placed: order',
+    ),
+    (
+        "a gateway's silence said as a refusal",
+        [(S + "app/topics.rs", "_ => MAYBE_QUEUED,", "_ => NOT_QUEUED,")],
+        "cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 "
+        "--features pqchat,test-hooks --test topics topic_writes_confirmed",
+        "a gateway gave no answer",
+    ),
+    (
+        "a cut note the first row leaves behind",
+        [(LAYOUT, "if keep.start == 0 {", "if false && keep.start == 0 {")],
+        RENDER + "a_cut_note_opens_over_the_first_row",
+        "above and in the text",
     ),
 ]
 

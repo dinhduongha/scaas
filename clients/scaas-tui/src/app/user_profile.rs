@@ -22,10 +22,15 @@ pub const YES_NO: &str = "yes keeps a setting; no or nothing leaves it out";
 impl App {
     /// The picker's keys.
     pub(super) fn act_picker(&mut self, a: Action) -> Vec<Cmd> {
-        self.user_profile.note = None;
+        if !super::pages(a) {
+            self.user_profile.note = None;
+        }
+        let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         match a {
             Action::Up => self.user_profile.step(-1),
             Action::Down => self.user_profile.step(1),
+            Action::PageUp => self.user_profile.step(-page),
+            Action::PageDown => self.user_profile.step(page),
             Action::Open => return self.open_row(),
             Action::OtherProfile => self.dialog = Some(Dialog::Form(Form::profile_hidden())),
             Action::NewProfile => self.dialog = Some(Dialog::Form(Form::profile_create())),

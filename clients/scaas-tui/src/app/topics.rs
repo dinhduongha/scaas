@@ -17,8 +17,8 @@ use crate::vm::seeds::{Dialog, Form, Kind};
 use crate::vm::send;
 use crate::vm::target::{Target, TopicsAt as Ctx};
 use crate::vm::topics::{
-    Answer, Level, Read, TopicOp, Topics, BODY, NOT_QUEUED, NOT_READ, REF, REF_NOTE, RELAYED,
-    UA_NOTE, YES_NO,
+    Answer, Level, Read, TopicOp, Topics, BODY, MAYBE_QUEUED, NOT_QUEUED, NOT_READ, REF, REF_NOTE,
+    RELAYED, UA_NOTE, YES_NO,
 };
 use pqchat_core::confirm::Path;
 use pqchat_core::topics::{At, List, Vote};
@@ -383,7 +383,11 @@ impl App {
                     self.writes = self.writes.saturating_sub(1);
                     self.close_review();
                     if let Some(t) = self.topics_mut() {
-                        t.note = Some(if r.queued { RELAYED } else { NOT_QUEUED });
+                        t.note = Some(match r.unreachable {
+                            _ if r.queued => RELAYED,
+                            0 => NOT_QUEUED,
+                            _ => MAYBE_QUEUED,
+                        });
                     }
                 }
                 return Ok(vec![]);

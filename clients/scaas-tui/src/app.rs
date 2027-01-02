@@ -2066,6 +2066,9 @@ impl App {
         let View::Dex(d) = &mut self.accounts.view else {
             return None;
         };
+        if !pages(a) {
+            d.note = None;
+        }
         Some(match a {
             Action::Up | Action::Down => {
                 d.step(if a == Action::Up { -1 } else { 1 });
@@ -3090,6 +3093,17 @@ impl App {
                 match r {
                     Ok(mut shown) => match self.dialog.take() {
                         Some(Dialog::Form(mut f)) => {
+                            // the terms are the venue's word: a cancel that closes another order than the one listed is not reviewed
+                            #[cfg(feature = "dex")]
+                            if let (Target::Dex(Some(k)), Kind::Op(ops::Op::DexCancel)) =
+                                (&self.target, f.kind)
+                            {
+                                if !crate::vm::dex::closes(k, &shown) {
+                                    f.again(Some(crate::vm::target::ORDER_OTHER));
+                                    self.dialog = Some(Dialog::Form(f));
+                                    return vec![];
+                                }
+                            }
                             f.busy = false;
                             f.note = None;
                             // CLI-TUI-0009: a second operation on a lane or `payNo` in flight is refused before its review

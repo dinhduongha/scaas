@@ -265,12 +265,12 @@ fn answer_of(read: &str) -> Value {
     all[read].clone()
 }
 
-/// The orders answer holding one order of each `(hash, nonce)`.
+/// The orders answer holding one order of each `(hash, nonce)`, a short hash filled up to its 32 bytes.
 fn orders_of(each: &[(&str, &str)]) -> Value {
     let one = &answer_of("orders")["orders"][0];
     let rows = each.iter().map(|(hash, nonce)| {
         let mut o = one.clone();
-        o["order_hash"] = json!(hash);
+        o["order_hash"] = json!(format!("0x{}", word(hash)));
         o["order"]["nonce"] = json!(nonce);
         o
     });
@@ -364,8 +364,10 @@ impl S {
 
     /// The App's prepare run here, signed by the rows' imported key (the App's UA row is not in this vault).
     async fn prepare(&mut self, serial: u64, seed: String, mut req: Req) -> Msg {
-        if let Req::Trade(t) = &mut req {
-            t.signer = self.signer.clone();
+        match &mut req {
+            Req::Trade(t) => t.signer = self.signer.clone(),
+            Req::CancelOrder(c) => c.signer = self.signer.clone(),
+            _ => {}
         }
         self.run(Cmd::Prepare {
             serial,
@@ -804,17 +806,22 @@ fn cancel_is_reviewed() {
         (UA, "250", "5", 0)
     );
     assert!(!out.iter().any(|c| matches!(c, Cmd::OpSubmit { .. })));
-    // the prepared value: a review with its quote asked, nothing submitted
+    // the prepared value, the order it closes among its fields: a review with its quote asked, nothing submitted
+    let hash = order["orders"][0]["order_hash"].as_str().unwrap();
+    let field = |name: &str, v: &str, source| ReviewField {
+        name: name.into(),
+        value: v.into(),
+        display: v.into(),
+        source,
+    };
     let shown = Shown {
         id: "0xcancel".into(),
         chain: CHAIN.into(),
         entry: "mtxCancelOrder".into(),
-        fields: vec![ReviewField {
-            name: "order.minFill".into(),
-            value: "250".into(),
-            display: "250".into(),
-            source: Source::Signed,
-        }],
+        fields: vec![
+            field("order.minFill", "250", Source::Signed),
+            field("cancels.order", hash, Source::Derived),
+        ],
         signer: KeyRef::Ua {
             seed: "s1".into(),
             kind: 0x0101,
@@ -1163,4 +1170,234 @@ fn a_dialog_leaves_the_view_on_the_frame() {
     assert_ne!(t.text(), before, "the control: the list is drawn");
     t.press(KeyCode::Esc);
     assert_eq!(t.text(), before);
+}
+
+/// An order of the vectors' key as the venue lists it under its true hash (the order's typed digest), from the cancel `row` of
+/// the typed vectors: a UA's under the sell token's domain, an address's under the DEX's.
+fn listed_order(row: &str) -> Value {
+    let op = load()["ops"][row].clone();
+    let m = &op["message"];
+    let (ty, domain, sell, order) = match row {
+        "CancelUAOrder" => ("UATradeOrder", KINDS[0].1, json!(TOKEN), &m["order"]),
+        _ => (
+            "DexOrder",
+            "SCaaS Dex",
+            m["order"]["sellToken"].clone(),
+            &m["order"]["order"],
+        ),
+    };
+    let at = if row == "CancelUAOrder" {
+        TOKEN
+    } else {
+        DEX_OUT
+    };
+    let at: [u8; 20] = alloy::hex::decode(at).unwrap().try_into().unwrap();
+    let uid = alloy::hex::decode(fake_chain::uid()).unwrap();
+    let uid: [u8; 32] = uid.try_into().unwrap();
+    let signed = &m["order"];
+    let td = scaas_ua::wallet::scaas_typed_data(ty, Some(domain), &at, CHAIN_ID, &uid, signed);
+    let hash = alloy::hex::encode_prefixed(td.unwrap().digest().unwrap());
+    json!({"order_hash": hash, "sell_token": sell, "order": order, "remaining": "1000", "state": "open"})
+}
+
+/// The cancel of the venue's one listed `order` by its form, nothing typed, prepared by the SDK: what came of it, the
+/// review or the form's note.
+async fn cancel_listed(s: &mut S, order: &Value) -> Result<T, String> {
+    let mut t = T::new();
+    t.view();
+    t.app.msg(Msg::DexRead {
+        chain: CHAIN.into(),
+        read: Read::Orders,
+        market: None,
+        maker: Some(UA.into()),
+        r: Ok(json!({ "orders": [order] }).to_string()),
+    });
+    t.op_form(Op::DexCancel);
+    let out = t.submit(&[]);
+    let (seed, req) = prepares(&out).pop().unwrap_or_else(|| panic!("{out:?}"));
+    let m = s.prepare(t.app.asked, seed, req).await;
+    let out = t.app.msg(m);
+    if t.app.review().is_some() {
+        return Ok(t);
+    }
+    assert!(out.is_empty(), "nothing asked beside a refusal: {out:?}");
+    match &t.app.dialog {
+        Some(Dialog::Form(f)) => Err(f.note.expect("a refusal is said").into()),
+        d => panic!("{d:?}"),
+    }
+}
+
+/// B-1 (review of 2027-01-02): a venue that lists an order under its true hash with one term moved gets no cancel: the
+/// signature would close another hash and leave the placed order open. Each of the 14 terms, one at a time, on both forms of
+/// an order; the control: the terms as placed open the review, which names the order it closes by its hash.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cancel_closes_the_order_listed() {
+    let mut s = setup(0, 1, &[]).await;
+    for row in ["CancelUAOrder", "CancelDexOrder"] {
+        let good = listed_order(row);
+        let hash = good["order_hash"].as_str().unwrap();
+        let mut t = cancel_listed(&mut s, &good)
+            .await
+            .unwrap_or_else(|n| panic!("{row}, the control: {n}"));
+        // its whole text (no quote is answered here, so no prompt ends it)
+        for _ in 0..8 {
+            t.draw();
+            t.press(KeyCode::PageDown);
+        }
+        let doc = t.doc().concat();
+        assert!(doc.contains(hash), "{row}: the order it closes\n{doc}");
+        assert!(
+            doc.contains("anorderofanyotherhashstaysopen"),
+            "{row}: {doc}"
+        );
+        // the venue's hash in capitals is the same 32 bytes
+        let mut capitals = good.clone();
+        capitals["order_hash"] = json!(format!("0x{}", hash[2..].to_uppercase()));
+        assert!(
+            cancel_listed(&mut s, &capitals).await.is_ok(),
+            "{row}: bytes"
+        );
+        let terms: Vec<String> = good["order"].as_object().unwrap().keys().cloned().collect();
+        assert_eq!(terms.len(), 13, "and the sell token");
+        for term in terms.iter().map(String::as_str).chain(["sell_token"]) {
+            let mut bad = good.clone();
+            let v = match term {
+                "sell_token" => &mut bad["sell_token"],
+                k => &mut bad["order"][k],
+            };
+            *v = match &*v {
+                Value::Number(n) => json!(n.as_u64().unwrap() + 1),
+                Value::String(x) if x.starts_with("0x") => {
+                    let (head, last) = x.split_at(x.len() - 1);
+                    let last = u8::from_str_radix(last, 16).unwrap();
+                    json!(format!("{head}{:x}", (last + 1) % 16))
+                }
+                Value::String(x) => json!((x.parse::<u128>().unwrap() + 1).to_string()),
+                v => panic!("{term}: {v}"),
+            };
+            let note = match cancel_listed(&mut s, &bad).await {
+                Ok(_) => panic!("{row}: {term} moved by one and reviewed"),
+                Err(n) => n,
+            };
+            // the SDK's own refusals come first: another signer's order, a DEX off the list
+            let want = match (row, term) {
+                (_, "from") => "Argument",
+                ("CancelDexOrder", "dex") => "DexNotListed",
+                _ => scaas_tui::vm::target::ORDER_OTHER,
+            };
+            assert_eq!(note, want, "{row}: {term}");
+        }
+    }
+}
+
+/// B-1: the row of a cancel names the order it closed.
+#[test]
+fn a_cancels_row_names_its_order() {
+    let hash = format!("0x{}", word("0xa5"));
+    let mut t = T::new();
+    let derived = ReviewField {
+        name: "cancels.order".into(),
+        value: hash.clone(),
+        display: hash.clone(),
+        source: Source::Derived,
+    };
+    let shown = Shown {
+        id: "0xcancel".into(),
+        chain: CHAIN.into(),
+        entry: "mtxCancelOrder".into(),
+        fields: vec![derived],
+        signer: KeyRef::Ua {
+            seed: "s1".into(),
+            kind: 0x0101,
+            account: 0,
+            index: 0,
+        },
+        expires_at: 1_800_000_300,
+        opaque: false,
+    };
+    for (op, shown) in [("0xcancel", Some(shown)), ("0xother", None)] {
+        let entry = "mtxCancelOrder".to_string();
+        t.app
+            .activity
+            .add(op.into(), CHAIN.into(), entry, shown, None);
+        let landed = scaas_sdk::OpState::Landed {
+            block: 7,
+            hash: "0xbeef".into(),
+        };
+        t.app.activity.state(op, &landed, true);
+    }
+    t.press(KeyCode::Tab);
+    let text = squash(&t.text());
+    assert!(text.contains("landed"), "the control: {text}");
+    let said = text.matches(&format!("cancelsorder{hash}")).count();
+    assert_eq!(said, 1, "the row it is known of: {text}");
+}
+
+/// B-2: a hash the venue gives two orders names neither: the selection stays where it is when the orders are read again, and
+/// no cancel is opened. The control: the order beside them, whose hash is its own.
+#[test]
+fn a_hash_listed_twice_is_no_orders_own() {
+    let orders = orders_of(&[("0xa5", "4"), ("0xA5", "5"), ("0xa6", "6")]);
+    let mut t = last_order(&orders);
+    let View::Dex(d) = &t.app.accounts.view else {
+        panic!()
+    };
+    assert!(d.key().is_some(), "the control");
+    t.press(KeyCode::Up);
+    let answer = Msg::DexRead {
+        chain: CHAIN.into(),
+        read: Read::Orders,
+        market: None,
+        maker: Some(UA.into()),
+        r: Ok(orders.to_string()),
+    };
+    t.app.msg(answer);
+    let View::Dex(d) = &t.app.accounts.view else {
+        panic!()
+    };
+    assert_eq!(
+        d.order().unwrap()["order"]["nonce"],
+        "5",
+        "the selection moved"
+    );
+    assert_eq!(d.key(), None, "named by a hash of two orders");
+    // its cancel: refused by name
+    t.press(KeyCode::Char('o'));
+    let Some(Dialog::Ops { ops, .. }) = &t.app.dialog else {
+        panic!("no list")
+    };
+    for _ in 0..ops.iter().position(|o| *o == Op::DexCancel).unwrap() {
+        t.press(KeyCode::Down);
+    }
+    t.press(KeyCode::Enter);
+    assert!(t.app.dialog.is_none(), "{:?}", t.app.dialog);
+    let text = squash(&t.text());
+    assert!(
+        text.contains(&squash(scaas_tui::vm::target::ORDER_UNNAMED)),
+        "{text}"
+    );
+}
+
+/// B-3: what the last operation came to is said until the next key that is no page key.
+#[test]
+fn a_dex_note_ends_with_the_next_key() {
+    for k in [
+        KeyCode::Up,
+        KeyCode::Down,
+        KeyCode::Enter,
+        KeyCode::Char('o'),
+    ] {
+        let mut t = last_order(&orders_of(&[("0xa5", "5"), ("0xa6", "6")]));
+        let View::Dex(d) = &mut t.app.accounts.view else {
+            panic!()
+        };
+        d.note = Some(scaas_tui::ui::text::inert_value("placed: order 0xbeef"));
+        t.press(KeyCode::PageDown);
+        assert!(t.text().contains("placed: order 0xbeef"), "the control");
+        t.press(k);
+        let View::Dex(d) = &t.app.accounts.view else {
+            panic!()
+        };
+        assert!(d.note.is_none(), "{k:?}: {:?}", d.note);
+    }
 }

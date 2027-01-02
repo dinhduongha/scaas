@@ -70,6 +70,9 @@ fn row_lines(r: &Row, sel: bool, look: Look, width: usize) -> Vec<Line<'static>>
         .map(|l| l.style(style))
         .collect();
     let mut more = vec![format!("op {}", v(&r.op))];
+    // the order a cancel closes, as its review said
+    let closed = r.field(scaas_sdk::op::CANCELS_ORDER);
+    more.extend(closed.map(|h| format!("cancels order {}", v(h))));
     more.extend(r.state.as_ref().and_then(fact).map(|f| v(&f)));
     for m in more {
         lines.extend(wrapped(

@@ -2090,34 +2090,73 @@ fn create_dex(w: &World, admin: &str) -> String {
 }
 
 /// The names of `sample`, a made-up answer of the TUI's tests, are the ones of the node's `real`: each object's, an array's by
-/// its first element where both have one.
+/// its first element, each value of the kind (an object, a text, a number) the node gives. `seen` takes what was compared: an
+/// empty array and a null of the node's compare nothing.
 #[cfg(feature = "dex")]
-fn same_names(at: &str, sample: &serde_json::Value, real: &serde_json::Value) {
+fn same_names(
+    at: &str,
+    sample: &serde_json::Value,
+    real: &serde_json::Value,
+    seen: &mut std::collections::BTreeSet<String>,
+) {
     use serde_json::Value;
     match (sample, real) {
+        (_, Value::Null) => return,
         (Value::Object(x), Value::Object(y)) => {
             let names = |m: &serde_json::Map<String, Value>| -> std::collections::BTreeSet<String> {
                 m.keys().cloned().collect()
             };
             assert_eq!(names(x), names(y), "{at}");
             for (k, v) in x {
-                same_names(&format!("{at}.{k}"), v, &y[k]);
+                same_names(&format!("{at}.{k}"), v, &y[k], seen);
             }
         }
-        (Value::Array(x), Value::Array(y)) => {
-            if let (Some(a), Some(b)) = (x.first(), y.first()) {
-                same_names(&format!("{at}[0]"), a, b);
-            }
-        }
+        (Value::Array(x), Value::Array(y)) => match (x.first(), y.first()) {
+            (Some(a), Some(b)) => same_names(&format!("{at}[0]"), a, b, seen),
+            _ => return,
+        },
+        (a, b) => assert_eq!(
+            std::mem::discriminant(a),
+            std::mem::discriminant(b),
+            "{at}: {a} against {b}"
+        ),
+    }
+    seen.insert(at.into());
+}
+
+/// Every name of `v` under `at`, as [`same_names`] writes them.
+#[cfg(feature = "dex")]
+fn names_of(at: &str, v: &serde_json::Value, out: &mut std::collections::BTreeSet<String>) {
+    use serde_json::Value;
+    out.insert(at.into());
+    match v {
+        Value::Object(x) => x
+            .iter()
+            .for_each(|(k, v)| names_of(&format!("{at}.{k}"), v, out)),
+        Value::Array(x) => x
+            .iter()
+            .take(1)
+            .for_each(|v| names_of(&format!("{at}[0]"), v, out)),
         _ => {}
     }
+}
+
+/// The screen without its breaks: a line longer than the view is one text again.
+#[cfg(feature = "dex")]
+fn flat(a: &Instance) -> String {
+    let t = a.text();
+    t.chars()
+        .filter(|c| !c.is_whitespace() && *c != '|')
+        .collect()
 }
 
 /// Plan S9's `b3_dex` (owner 2026-11-28, 9) over the real `scaas-node` with a venue of one market: a trade order of the holder's
 /// (the seed's native key 1) is reviewed, signed and placed, and sends no transaction; the view lists it by the venue's hash. A
 /// chain without a gateway answers no read and shows no order; back, the order is there. The order selected, its cancel takes
-/// every term from the venue's answer and lands by the node's lane, and the venue drops the order. The venue's answers hold
-/// the names of the ones the TUI's own tests are made of (`tests/data/dex_answers.json`). The stream scanned.
+/// every term from the venue's answer and lands by the node's lane, its row names the order it closed, and the venue drops the
+/// order. Then a trade with a second account (the seed's native key 2): every name of the answers the TUI's own tests are made of
+/// (`tests/data/dex_answers.json`) is one of the node's, those of a trade, of both sides of the depth and of its `min_fill`
+/// among them. The stream scanned.
 #[cfg(feature = "dex")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib and the scaas-node binary (gate tui-b3-dex)"]
@@ -2129,7 +2168,9 @@ async fn b3_dex() {
     group::clock_to_now(&w);
     let holder = native_address(1);
     let n = native_id(&holder);
-    let [sell, buy] = ["TUIS", "TUIB"].map(|t| create_normal(&w, t, 7, &n, ("1000", &holder)));
+    let taker = native_address(2);
+    let sell = create_normal(&w, "TUIS", 7, &n, ("1000", &holder));
+    let buy = create_normal(&w, "TUIB", 7, &n, ("1000", &taker));
     let dex = create_dex(&w, &n);
     let node = node::Node::venue(&w.chain, [&sell, &buy], &dex).await;
     println!("[dex] {dex}: {sell} for {buy}");
@@ -2140,11 +2181,16 @@ async fn b3_dex() {
     let mut other = w.chain_profile("anvil-other", &[&rpc], "failover");
     other["chain_uid"] = json!(format!("0x{}", "0d".repeat(32)));
     let chain_profiles = json!({ "chain_profiles": [row, other] }).to_string();
-    let extra = [(1, 0, "holder")];
+    let extra = [(1, 0, "holder"), (2, 0, "taker")];
     let mut a = w.instance_extra(0, &chain_profiles, &extra).await;
     a.unlock();
-    let sample: serde_json::Value =
+    let mut sample: serde_json::Value =
         serde_json::from_str(include_str!("data/dex_answers.json")).unwrap();
+    // the sample's `min_fill` is empty: its levels are the depth's own
+    for side in ["bids", "asks"] {
+        sample["depth"]["min_fill"][side] = sample["depth"][side].clone();
+    }
+    let mut seen = std::collections::BTreeSet::new();
     let orders = format!("/v1/dex/orders?chain=31337&maker={holder}");
     let open = async || {
         node.get(&orders).await["orders"]
@@ -2166,9 +2212,14 @@ async fn b3_dex() {
     ]);
     a.confirm_at("Ctrl-Y: sign this order and place it", &["place it"]);
     a.wait("placed: order 0x");
+    let drawn = flat(&a);
     let placed = open().await;
     assert_eq!(placed.len(), 1, "{placed:?}\n{}", node.log());
     let hash = placed[0]["order_hash"].as_str().unwrap().to_owned();
+    assert!(
+        drawn.contains(&format!("placed:order{hash}")),
+        "the SDK's hash is the venue's\n{drawn}"
+    );
     let o = &placed[0];
     assert_eq!(
         [&o["sell_token"], &o["order"]["from"], &o["state"]],
@@ -2177,14 +2228,15 @@ async fn b3_dex() {
     );
     assert_eq!(head(&w), at, "an order is no transaction");
     println!("[dex] placed {hash}");
-    for (read, path) in [
+    let reads = [
         ("markets", "/v1/dex/markets?chain=31337"),
         ("ticker", "/v1/dex/ticker?chain=31337&market=1"),
         ("depth", "/v1/dex/depth?chain=31337&market=1"),
         ("trades", "/v1/dex/trades?chain=31337&market=1"),
         ("orders", orders.as_str()),
-    ] {
-        same_names(read, &sample[read], &node.get(path).await);
+    ];
+    for (read, path) in reads {
+        same_names(read, &sample[read], &node.get(path).await, &mut seen);
     }
     a.select("order 1", b"\x1b[B", 1);
     a.key(b"\x1b[6~"); // a page down: the order is longer than the view
@@ -2212,6 +2264,11 @@ async fn b3_dex() {
     a.wait("order lane");
     a.submit(&[""; 14]);
     a.sent("mtxCancelOrder", "landed");
+    assert!(
+        flat(&a).contains(&format!("cancelsorder{hash}")),
+        "the order closed\n{}",
+        a.text()
+    );
     let by = senders(&w, &sell, at);
     assert_eq!(by, [lane.to_ascii_lowercase()], "{}", node.log());
     for _ in 0..120 {
@@ -2235,8 +2292,50 @@ async fn b3_dex() {
     }
     a.key(b"\x1b[6~");
     a.wait("Orders: the answer");
-    a.wait("none");
+    assert!(flat(&a).contains("Orders:theanswernone"), "{}", a.text());
     println!("[dex] cancelled by the lane's transaction, dropped by the venue");
+    // a trade: an ask whose minimum is over the market's, half of it taken, then two bids below it
+    // that rest, the second with a minimum over the market's
+    let wiped = "\x7f".repeat(42); // the market's token out of its field
+    let [other_sell, other_buy] = [&buy, &sell].map(|t| format!("{wiped}{t}"));
+    let ask = ["", "", "", "100", "200", "20"];
+    let cross = [&other_sell, "", &other_buy, "100", "50", "100"];
+    let small = [&other_sell, "", &other_buy, "10", "10", "10"];
+    let large = [&other_sell, "", &other_buy, "20", "20", "20"];
+    let orders = [
+        ("holder", ask),
+        ("taker", cross),
+        ("taker", small),
+        ("taker", large),
+    ];
+    for (who, terms) in orders {
+        a.key(b"\x1b");
+        a.row(who);
+        a.op(VIEW);
+        // the markets and the orders are two reads: whichever comes first has the selection
+        a.select("market 1", b"\x1b[A", 50);
+        a.op(TRADE);
+        a.wait("receive amount");
+        let signed = ["3000", lane.as_str(), "", "0", "7", "", until.as_str()];
+        a.submit(&[&terms[..], &signed[..]].concat());
+        a.confirm_at("Ctrl-Y: sign this order and place it", &["place it"]);
+        a.wait("placed: order 0x");
+        println!("[dex] {who}: {}", said(&a, "placed: order 0x"));
+    }
+    for (read, path) in reads {
+        same_names(read, &sample[read], &node.get(path).await, &mut seen);
+    }
+    let mut all = std::collections::BTreeSet::new();
+    for (read, _) in reads {
+        names_of(read, &sample[read], &mut all);
+    }
+    let unread: Vec<&String> = all.difference(&seen).collect();
+    assert!(
+        unread.is_empty(),
+        "never compared: {unread:?}\n{}",
+        node.log()
+    );
+    println!("[dex] {} names of the venue's answers compared", all.len());
     assert!(a.quit().success());
     scanned(&a);
 }

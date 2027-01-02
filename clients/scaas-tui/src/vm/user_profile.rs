@@ -182,7 +182,7 @@ impl Picker {
         let n = self.rows.as_ref().map_or(0, Vec::len);
         let mut v = vec![];
         if n > 1 {
-            v.extend([Action::Up, Action::Down]);
+            v.extend([Action::Up, Action::Down, Action::PageUp, Action::PageDown]);
         }
         if n > 0 {
             v.push(Action::Open);

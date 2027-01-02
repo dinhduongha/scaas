@@ -315,8 +315,14 @@ under a dialog.
   last placement's note. Actions: `dex markets|ticker|depth|trades|orders` reads, trade order (`dex prepare-trade-order`, a review
   with no quote, then `dex place`), cancel order, wrap order, cancel wrap (operations). Flow: reading, ready, a refused read by code;
   a placement's hash or code ("a gateway may hold it"). An open order is known by the venue's `order_hash`: the selection stays on it
-  after a partial fill, and a cancel's form takes every term of it, the sell token (`sell_token`) among them. An order whose answer
-  names no hash is drawn and not picked for a cancel. The venue lists trade orders only, so a wrap order's cancel takes the signer alone.
+  after a partial fill, and a cancel's form takes every term of it, the sell token (`sell_token`) among them. An order
+  without a hash of its own (none, one that is not 32 bytes, one given to two orders) is drawn and not picked for a cancel. The venue
+  lists trade orders only, so a wrap order's cancel takes the signer alone. **The terms and the hash are the venue's word.** The contract
+  closes the order whose hash the signed terms make and refuses no unknown one, so the SDK computes that hash from the terms, and a
+  cancel of a listed order whose hash differs from the row's `order_hash` is refused before its review, nothing signed. The review
+  shows the hash (`cancels.order`), and so does the activity row. A venue that lies about the terms and the hash alike passes this check: only the
+  person who compares `cancels.order` with the hash shown when the order was placed (`placed: order ...`) sees it. The view's note stays until the
+  next key that is no page key.
 - **Admin** (`vm/admin.rs`; feature `admin`). One table of the GovernanceRouter's 75 entries (struct, entry point, row, CLI name,
   fields with their type class, an optional field left empty not given); one generic form per entry; a creation's review waits for its CREATE3 preview (salt word, proxy,
   instance). Actions: each entry's prepare, then the ordinary review.

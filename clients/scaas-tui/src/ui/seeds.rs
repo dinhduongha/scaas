@@ -136,7 +136,8 @@ pub fn list(f: &mut Frame, area: Rect, vm: &Seeds, look: Look) -> Range<usize> {
             ]));
         }
         if chosen {
-            sel_lines = first..doc.len();
+            // the first row with what is above it
+            sel_lines = if i == 0 { 0 } else { first }..doc.len();
         }
     }
     pinned(f, area, vec![], note, doc, vm.top, sel_lines).0

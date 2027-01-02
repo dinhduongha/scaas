@@ -240,7 +240,14 @@ pub fn pinned<'a>(
         head.truncate(half.saturating_sub(1));
         head.push(Line::from(CUT));
         if !keep.is_empty() {
-            keep = keep.start + note.len()..keep.end + note.len();
+            // the first row's frame opens with the note: a view that only follows its selection pages up to that row
+            // ponytail: a note of more lines than the text's half shows its end over the next row
+            let start = if keep.start == 0 {
+                0
+            } else {
+                keep.start + note.len()
+            };
+            keep = start..keep.end + note.len();
         }
         doc.splice(0..0, note);
     } else {

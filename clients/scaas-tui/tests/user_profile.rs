@@ -1221,4 +1221,18 @@ fn a_picker_note_is_on_the_frame() {
         s.contains("name 0 ") && s.contains("PassphraseWrong"),
         "{s}"
     );
+    // a page key moves the selection and keeps the note
+    for (k, at) in [
+        (KeyCode::PageDown, "> passphrase     name 39"),
+        (KeyCode::PageUp, "> passphrase     name 0 "),
+    ] {
+        for _ in 0..4 {
+            app.input(&[key(k)], Instant::now());
+            text(&mut app);
+        }
+        let s = text(&mut app);
+        assert!(s.contains("PassphraseWrong"), "{k:?}\n{s}");
+        assert_eq!(s.contains("name 0 "), k == KeyCode::PageUp, "{k:?}\n{s}");
+        assert!(s.contains(at), "{k:?}\n{s}");
+    }
 }

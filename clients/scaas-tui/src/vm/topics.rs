@@ -33,7 +33,10 @@ pub const FROM_CATALOGUE: &str = "the newest PqChat instance the factory lists (
 pub const RELAYED: &str =
     "relayed: a gateway queued the signed record (a queue is not a landing: Enter reads it again)";
 pub const NOT_QUEUED: &str =
-    "relayed: no gateway queued the signed record (refused or unreachable): nothing landed";
+    "relayed: no gateway queued the signed record (each refused it): nothing landed";
+/// A gateway that gave no answer may have taken the record before its timeout.
+pub const MAYBE_QUEUED: &str =
+    "relayed: no gateway queued the signed record (one or more gave no answer): it may still land: Enter reads it again";
 /// A form's notes.
 pub const UA_NOTE: &str = "a UA: 0x and 64 hex";
 pub const YES_NO: &str = "open replies, granted: yes or no";

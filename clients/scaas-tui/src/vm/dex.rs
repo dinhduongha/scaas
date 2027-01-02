@@ -10,9 +10,11 @@
 //! controller call of plan T9). A DEX off the chain profile's list is the SDK's `DexNotListed`, drawn by code. UNAUDITED.
 
 use super::ops::Op;
+use super::review::Shown;
 use super::seeds::Form;
 use super::send;
 use crate::ui::text::{inert_name, inert_value, Inert};
+use scaas_sdk::op::CANCELS_ORDER;
 use serde_json::Value;
 
 /// The review's entry of a trade order (no `mtx*` entry: the venue places it, `POST /v1/dex/orders`).
@@ -165,13 +167,14 @@ impl Dex {
         self.open.get(self.sel.checked_sub(self.pairs.len())?)
     }
 
-    /// The selected row by its key: a market's id, an order's hash. An order whose answer names no hash has none, so no cancel
-    /// is opened on it.
+    /// The selected row by its key: a market's id, an order's hash. An order the venue gives no hash of its own has none, so no
+    /// cancel is opened on it.
     pub fn key(&self) -> Option<String> {
         if let Some(p) = self.pair() {
             return Some(format!("market {}", p.id));
         }
-        self.order().and_then(order_key)
+        let i = self.sel.checked_sub(self.pairs.len())?;
+        order_keys(&self.open).into_iter().nth(i).flatten()
     }
 
     pub fn step(&mut self, by: isize) {
@@ -207,7 +210,7 @@ impl Dex {
         // the selection stays on the same market or order
         let keys = self.pairs.iter().map(|p| Some(format!("market {}", p.id)));
         self.sel = keys
-            .chain(self.open.iter().map(order_key))
+            .chain(order_keys(&self.open))
             .position(|k| k.is_some() && k == was)
             .unwrap_or(self.sel)
             .min(self.rows().saturating_sub(1));
@@ -223,7 +226,8 @@ impl Dex {
 
     /// The form of a DEX operation, its fields taken from the view where it has them: a trade order's tokens and DEX from
     /// the selected market, a cancel's terms from the selected open order (by the venue's names), `from` the row's id. Every
-    /// value stays editable and is shown on the review as the SDK prepared it.
+    /// value stays editable and is shown on the review as the SDK prepared it; a listed order's cancel has its review only with
+    /// terms of that order's hash ([`closes`]).
     pub fn fill(&self, op: Op, f: &mut Form) {
         if let Some(p) = self.pair().filter(|_| op == Op::DexTrade) {
             send::set(f, SELL, &p.base);
@@ -253,8 +257,45 @@ fn cap<T>(v: &mut Vec<T>) -> usize {
     more
 }
 
-fn order_key(o: &Value) -> Option<String> {
-    Some(format!("order {}", o.get("order_hash")?.as_str()?))
+/// The 32 bytes of a hash, written in either case.
+fn word(s: &str) -> Option<[u8; 32]> {
+    let s = s.strip_prefix("0x")?;
+    if s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let mut w = [0; 32];
+    for (i, b) in w.iter_mut().enumerate() {
+        *b = u8::from_str_radix(s.get(2 * i..2 * i + 2)?, 16).ok()?;
+    }
+    Some(w)
+}
+
+fn hash_of(o: &Value) -> Option<[u8; 32]> {
+    word(o.get("order_hash")?.as_str()?)
+}
+
+/// Each order's key: its hash; none when that is missing, no 32 bytes, or another order's too.
+fn order_keys(all: &[Value]) -> Vec<Option<String>> {
+    let hashes: Vec<_> = all.iter().map(hash_of).collect();
+    let mut times = std::collections::HashMap::new();
+    for h in hashes.iter().flatten() {
+        *times.entry(*h).or_insert(0) += 1;
+    }
+    let key = |h: [u8; 32]| {
+        let hex: String = h.iter().map(|b| format!("{b:02x}")).collect();
+        (times.get(&h) == Some(&1)).then(|| format!("order 0x{hex}"))
+    };
+    hashes.iter().map(|h| h.and_then(key)).collect()
+}
+
+/// Whether the cancel prepared as `shown` closes the order listed under `key` ([`Dex::key`]): the SDK's hash of its terms is the
+/// listed one. A market's row names no order.
+pub fn closes(key: &str, shown: &Shown) -> bool {
+    let Some(listed) = key.strip_prefix("order ") else {
+        return true;
+    };
+    let closed = shown.fields.iter().find(|f| f.name == CANCELS_ORDER);
+    closed.is_some_and(|f| word(listed).is_some_and(|h| word(&f.value) == Some(h)))
 }
 
 /// The pairs of a markets answer (`{dex, markets: [{id, base, quote, ...}]}`); a market without them is drawn, not listed.

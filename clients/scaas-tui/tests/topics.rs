@@ -136,6 +136,8 @@ struct St {
     relays: Vec<(String, Value)>,
     /// the gateways queue nothing
     not_queued: bool,
+    /// this many of them gave no answer
+    unreachable: u32,
     /// the payer's fresh quote's max cost at the dispatch (default the reviewed 100000)
     fresh: Option<&'static str>,
 }
@@ -409,7 +411,7 @@ impl Net for Seam {
         Ok(AppRelay {
             queued: !st.not_queued,
             refused: vec![],
-            unreachable: 0,
+            unreachable: st.unreachable,
         })
     }
 }
@@ -1798,6 +1800,17 @@ async fn topic_writes_confirmed_() {
         Some(scaas_tui::vm::topics::NOT_QUEUED),
         "a page key moves the text only"
     );
+    // B-4: a gateway that gave no answer may hold it
+    d.st().unreachable = 1;
+    post_hello(&mut d).await;
+    d.confirm().await;
+    assert_eq!(
+        d.view().note,
+        Some(scaas_tui::vm::topics::MAYBE_QUEUED),
+        "a gateway gave no answer"
+    );
+    d.st().unreachable = 0;
+    let relayed = d.st().relays.len();
     d.st().not_queued = false;
     // the payer's path, chosen by `p`: built again, its quote asked, the path drawn; within the review: sent on the confirm
     post_hello(&mut d).await;
@@ -1821,7 +1834,7 @@ async fn topic_writes_confirmed_() {
     assert!(new.iter().any(|m| m.starts_with("Submitted")), "{new:?}");
     assert!(!new.iter().any(|m| m.starts_with("TopicAgain")), "{new:?}");
     assert_eq!(d.st().writes.len(), 1, "the payer's call prepared");
-    assert_eq!(d.st().relays.len(), 2, "not relayed");
+    assert_eq!(d.st().relays.len(), relayed, "not relayed");
     // a higher fresh cost: a second review of the fresh call, nothing sent
     d.st().fresh = Some("200000");
     post_hello(&mut d).await;
