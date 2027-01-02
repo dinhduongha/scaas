@@ -12,7 +12,7 @@ use scaas_rpc::verify::{listed, request_row, Encoding, Mailbox};
 use scaas_rpc::FailureKind;
 use tokio::sync::watch;
 
-use crate::lean::{read_row, result_row, row_limit, DISCLOSE};
+use crate::lean::{read_row, result_row, row_limit, DISCLOSURES};
 use crate::Service;
 
 /// The most time one pass of the records gives a store that does not answer.
@@ -125,7 +125,7 @@ impl Service {
             return Row::Done;
         };
         // a disclosure's amount goes through no store: neither its request nor its answer (VS-0030)
-        if r.op.entry == DISCLOSE {
+        if DISCLOSURES.contains(&r.op.entry) {
             return Row::Done;
         }
         let created = watch::Sender::new(false);

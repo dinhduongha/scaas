@@ -1045,6 +1045,7 @@ impl Spends {
                 rules: MERGED,
                 to: reader(to, &self.pk[0], None, &self.plain[0]),
                 auditor: None,
+                second: None,
             },
             _ => PqzPoolVerifyOf::StepB {
                 rules: OPENING,
@@ -2301,4 +2302,92 @@ fn disclose_subject_read_from_the_blob_and_the_auditor_record() {
         d.signed(1, 2) && d.signed(2, 3),
         "control: the landed words"
     );
+}
+
+/// SAU-0073: the seven entries with a second auditor as the verifier service reads and writes them (`verdict_wire.json`): one id and one ABI
+/// form on both sides; each view and direct call by the selector of the token's ABI, and a pool entry's job the same call.
+#[test]
+fn requests_with_a_second_auditor_are_the_services() {
+    /// the entry, its own selector, its statement view's
+    const CALLS: [(&str, &str, &str); 6] = [
+        (
+            "mtxConfidentialTransferSecondAuditor",
+            "0xeaa3c49a",
+            "0x8271bdee",
+        ),
+        (
+            "mtxConfidentialPayWithTaxSecondAuditor",
+            "0x33142c8d",
+            "0xbb62bb38",
+        ),
+        (
+            "mtxPoolWithdrawStepASecondAuditor",
+            "0x97f0220e",
+            "0x8c638e86",
+        ),
+        (
+            "mtxPoolWithdrawStepBSecondAuditor",
+            "0x1024bb53",
+            "0xecfb4b19",
+        ),
+        (
+            "mtxPoolWithdrawHiddenSecondAuditor",
+            "0xb7a97217",
+            "0x6b61cf7b",
+        ),
+        ("mtxPoolPayWithTaxSecondAuditor", "0x553f82c0", "0xb29794d0"),
+    ];
+    let p = "/../../smartcontracts/vectors/pqz/verdict_wire.json";
+    let f = std::fs::read_to_string(format!("{}{p}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let f: Value = serde_json::from_str(&f).unwrap();
+    let verdict = &rows()["verifyVerdict"];
+    let (mut n, mut calls) = (0, 0);
+    for r in list(&f["lean"], "requests") {
+        let (q, id) = (&r["body"], arr::<32>(&r["requestId"]));
+        let entry = q["op"]["entry"].as_str().unwrap();
+        if !entry.ends_with("SecondAuditor") {
+            continue;
+        }
+        n += 1;
+        assert_eq!(pqz_request_id(q), Ok(id), "{entry}");
+        assert_eq!(pqz_request_abi(q), Ok(h(&r["abi"])), "{entry}");
+        let debit = entry.starts_with("mtxConfidential");
+        // it names nothing beside its own struct, the token's auditor in it
+        for (k, v) in auditor() {
+            let mut x = q.clone();
+            x["op"][k] = v;
+            assert_eq!(pqz_request_id(&x), Err(Error::Argument), "{entry}: {k}");
+        }
+        if debit {
+            let mut x = q.clone();
+            x["op"]["args"]["a"]["auditorCheck"] = json!(3);
+            assert_eq!(pqz_request_id(&x), Err(Error::Argument), "{entry}: above 2");
+            x["op"]["args"]["a"] = json!({});
+            assert_eq!(pqz_request_id(&x), Err(Error::Argument), "{entry}: no a");
+        }
+        let Some((_, own, view)) = CALLS.iter().find(|c| c.0 == entry) else {
+            assert_eq!(entry, "verifyTransferAmountSecondAuditor");
+            assert_eq!(pqz_statement_calldata(&q["op"]), Err(Error::Argument));
+            assert_eq!(pqz_direct_calldata(q, verdict), Err(Error::Argument));
+            continue;
+        };
+        calls += 1;
+        let call = pqz_statement_calldata(&q["op"]).unwrap();
+        assert_eq!(hx(&call[..4]), *view, "{entry}");
+        let mut direct = q.clone();
+        if debit {
+            assert_eq!(pqz_direct_calldata(q, verdict), Err(Error::Argument));
+            direct["op"]["binding"] = json!(hx(&[0; 32]));
+        }
+        let call = pqz_direct_calldata(&direct, verdict).unwrap();
+        assert_eq!(hx(&call[..4]), *own, "{entry}");
+        if !debit {
+            let mut args = q["op"]["args"].clone();
+            (args["proof"], args["pqzVerdict"]) = (q["proof"].clone(), verdict.clone());
+            let name = entry.replace("mtxPool", "PqzPool");
+            let job = unsigned_entry(&name, &TOKEN, &args).unwrap();
+            assert_eq!(job.calldata, call, "{entry}");
+        }
+    }
+    assert_eq!((n, calls), (7, 6));
 }

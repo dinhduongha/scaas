@@ -4,9 +4,9 @@
 _P = f"{SVC}/src/lean.rs"
 _A = f"{SVC}/src/auth.rs"
 _R = f"{SVC}/tests/lean_ids.rs"
-_DEBIT = "debit_digest(th, plan.op(), &head, None, [body, proof]"
+_DEBIT = "debit_digest(th, p.op(), &head, class, [body, proof]"
 _NAMED = "tuple(&[t, fixed(n.ua), word(n.key_version), word(n.check)])"
-_WORDS = "[n.ua, word(n.key_version), word(n.check.into())]"
+_WORDS = "[n.ua, number(n.key_version), number(n.check.into())]"
 
 
 def _m(name, path, old, new, file, test):
@@ -66,7 +66,7 @@ TASKS["3"] = [
     _digest(
         "auth-digest-fixed-op-byte",
         _DEBIT,
-        _DEBIT.replace("plan.op()", "1"),
+        _DEBIT.replace("p.op()", "1"),
         "single_transfer_auth_over_op_byte_7_is_another_digest",
     ),
     *(
@@ -76,18 +76,18 @@ TASKS["3"] = [
             _WORDS.replace(old, "B256::ZERO"),
             "pqz_auth_digest_moves_with_each_auditor_word",
         )
-        for k, old in [("ua", "n.ua"), ("key-version", "word(n.key_version)"), ("check", "word(n.check.into())")]
+        for k, old in [("ua", "n.ua"), ("key-version", "number(n.key_version)"), ("check", "number(n.check.into())")]
     ),
     _digest(
         "tax-auth-digest-drops-tax-class",
-        "(keccak256(PQZ_TAX_AUTH), Some(t.taxClass))",
-        "(keccak256(PQZ_TAX_AUTH), None)",
+        "(PQZ_TAX_AUTH, TAX_HEADER, Some(t.taxClass))",
+        "(PQZ_TAX_AUTH, TAX_HEADER, None)",
         "tax_auth_digest_moves_with_a_block_word_and_with_tax_class",
     ),
     _digest(
         "tax-auth-body-from-byte-640",
-        "let (head, body) = cut(st, TAX_HEADER);",
-        "let (head, body) = (cut(st, TAX_HEADER).0, cut(st, HEADER).1);",
+        "let (head, body) = cut(st, head);",
+        "let (head, body) = (cut(st, head).0, cut(st, HEADER).1);",
         "tax_auth_digest_equals_typed_ops_row",
     ),
     _digest(

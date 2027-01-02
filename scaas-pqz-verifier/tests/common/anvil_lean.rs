@@ -458,6 +458,40 @@ fn hash_struct(types: &Value, name: &str, v: &Value) -> B256 {
     keccak256(words)
 }
 
+/// A taxed payment of `from` in class 2, its tax to `account`, no auditor and no fee leg, every ciphertext from `seed`.
+async fn taxed_args(s: &Stage, [from, payee, account]: [B256; 3], seed: u64) -> Value {
+    let mut a = json!({"p": "0", "validUntilBlock": s.until().await, "shieldIn": "0", "fromUA": from, "keyVersion": "0",
+        "beneficiaryUA": B256::ZERO, "salt": hx([seed as u8; 16]), "ownTag": B256::repeat_byte(seed as u8),
+        "vFrom": hx(lanes(seed, V)), "payee": payee, "taxAccount": account, "feePayee": B256::ZERO, "taxClass": 2,
+        "taxRateLo": 0, "taxFloor": "5", "taxRateHi": 1_000_000, "taxCap": u64::MAX.to_string(), "minAmt": "10",
+        "feeRateLo": 0, "feeFloor": "0", "payId": B256::repeat_byte(seed as u8), "kemVersionPayee": "0", "kemVersionTax": "0",
+        "uPay": hx(lanes(seed + 1, PK)), "vNet": hx(lanes(seed + 2, V)), "vTax": hx(lanes(seed + 3, V))});
+    for f in [
+        "uFrom",
+        "sealedMemo",
+        "envelopePayee",
+        "envelopeTax",
+        "sealedRef",
+        "vNetAuditor",
+        "vTaxAuditor",
+        "uFee",
+        "vFee",
+        "vFeeAuditor",
+    ] {
+        a[f] = json!("0x");
+    }
+    for f in [
+        "openingPayee",
+        "openingTax",
+        "openingAuditor",
+        "openingFeePayee",
+        "openingFeeAuditor",
+    ] {
+        a[f] = no_opening();
+    }
+    a
+}
+
 /// VS-0080 `tax_row_lands`: a buyer leaves a taxed payment in the class it chose and its signed envelope in a mailbox; whoever holds
 /// the row and the verdict lands it, and under `MODE_RESTRICT_RELAYER` the named relayer alone.
 #[tokio::test]
@@ -481,35 +515,7 @@ async fn tax_row_lands() {
 
     // anyone's to land, then the deployer's alone
     for (seed, mode, relayer, lands) in [(200, 0, Address::ZERO, stranger), (220, 1, me, me)] {
-        let mut a = json!({"p": "0", "validUntilBlock": s.until().await, "shieldIn": "0", "fromUA": alice.ua, "keyVersion": "0",
-            "beneficiaryUA": B256::ZERO, "salt": hx([seed as u8; 16]), "ownTag": B256::repeat_byte(seed as u8),
-            "vFrom": hx(lanes(seed, V)), "payee": bob.ua, "taxAccount": carol.ua, "feePayee": B256::ZERO, "taxClass": 2,
-            "taxRateLo": 0, "taxFloor": "5", "taxRateHi": 1_000_000, "taxCap": u64::MAX.to_string(), "minAmt": "10",
-            "feeRateLo": 0, "feeFloor": "0", "payId": B256::repeat_byte(seed as u8), "kemVersionPayee": "0", "kemVersionTax": "0",
-            "uPay": hx(lanes(seed + 1, PK)), "vNet": hx(lanes(seed + 2, V)), "vTax": hx(lanes(seed + 3, V))});
-        for f in [
-            "uFrom",
-            "sealedMemo",
-            "envelopePayee",
-            "envelopeTax",
-            "sealedRef",
-            "vNetAuditor",
-            "vTaxAuditor",
-            "uFee",
-            "vFee",
-            "vFeeAuditor",
-        ] {
-            a[f] = json!("0x");
-        }
-        for f in [
-            "openingPayee",
-            "openingTax",
-            "openingAuditor",
-            "openingFeePayee",
-            "openingFeeAuditor",
-        ] {
-            a[f] = no_opening();
-        }
+        let a = taxed_args(&s, [alice.ua, bob.ua, carol.ua], seed).await;
         let nonce = U256::from_be_bytes(
             t.word(&s.rpc, "mtxNonce", &[json!(alice.ua), json!(0)])
                 .await
@@ -608,4 +614,146 @@ async fn tax_row_lands() {
         );
         eprintln!("ok tax_row_lands (mode {mode}): gas {}", rc.gas_used);
     }
+}
+
+/// SAU-0073 on the contracts: a payment that names a second auditor C lands by the service's verdict under `secondAuditorPsid()`, and C
+/// discloses its copy under the same id; the token's own id is none there, and a payment without C has no role 4. UNAUDITED.
+#[tokio::test]
+#[ignore]
+async fn a_second_auditor_on_a_local_chain() {
+    let s = Stage::new().await;
+    let pair = holders(&s, 40_000).await;
+    let [alice, bob] = &pair;
+    let [c, _] = &holders(&s, 40_002).await;
+    let t = s.token(4, |_| {}).await;
+    scoped(&s, &t, &pair, 40_010).await;
+    scoped(&s, &t, std::slice::from_ref(c), 40_012).await;
+
+    let pay = json!({"p": "0", "validUntilBlock": s.until().await, "shieldIn": "0", "fromUA": alice.ua, "keyVersion": "0",
+        "beneficiaryUA": B256::ZERO, "decoyFee": "0", "salt": hx([61; 16]), "ownTag": B256::repeat_byte(61),
+        "u": [hx(lanes(301, PK))], "legs": [{"ua": bob.ua, "v": hx(lanes(302, V)), "vAuditor": "0x"}],
+        "vFrom": hx(lanes(303, V)), "sealedMemo": "0x"});
+    let second = json!({"auditorUA": B256::ZERO, "auditorKeyVersion": "0", "auditorCheck": 0, "secondAuditorUA": c.ua,
+        "secondAuditorKeyVersion": "0", "vSecondAuditor": [hx(lanes(304, V))], "uFrom": "0x", "openingTo": no_opening(),
+        "openingAuditor": no_opening(), "openingSecondAuditor": no_opening(), "payId": B256::repeat_byte(62), "recordMode": 1});
+    let entry = "mtxConfidentialTransferSecondAuditor";
+    let op = Op {
+        entry,
+        json: json!({"entry": entry, "binding": B256::ZERO, "args": {"t": pay, "a": second}}),
+        view: "transferSecondAuditorStatement",
+        view_args: vec![pay.clone(), second.clone(), json!("0x"), json!(B256::ZERO)],
+        args: vec![pay, second],
+        field: "pqzAuth",
+    };
+    let by = Who::Falcon(alice);
+    let (_, q) = s.request(s.svc.ua(), &t, &op, alice.ua, &by).await;
+    let verdict = s.verdict(&q).await;
+    let own = t.word(&s.rpc, "secondAuditorPsid", &[]).await;
+    assert_eq!(verdict["pqzVerdict"]["proofSystemId"], json!(own));
+    let token_id = t.word(&s.rpc, "proofSystemId", &[]).await;
+    let other = s.under(&verdict, token_id);
+    let no = dry(&s.rpc, t.at, t.data(entry, &op.call(&q, &other))).await;
+    assert!(no.is_err(), "the token's own id at the entry of C");
+    let paid = t.word(&s.rpc, entry, &op.call(&q, &verdict)).await;
+    let gas = s.land(&t, &op, &q, &verdict).await;
+    eprintln!("ok a_payment_with_c_lands: gas {gas}");
+
+    let shown = |entry: &'static str, view, paid: B256, amount: &str| {
+        let args = vec![json!(paid), json!("0"), json!(amount), json!(3), json!("0")];
+        Op {
+            entry,
+            json: json!({"entry": entry, "args": {"entryRef": paid, "leg": "0", "amount": amount, "kind": 3,
+                "keyVersion": "0", "subjectRole": 4, "senderCounter": "0"}}),
+            view,
+            view_args: args.clone(),
+            args,
+            field: "requestSig",
+        }
+    };
+    let twin = "verifyTransferAmountSecondAuditor";
+    let op = shown(twin, "disclosureSecondAuditorStatement", paid, "1000");
+    let (_, q) = s.request(s.svc.ua(), &t, &op, c.ua, &Who::Falcon(c)).await;
+    let verdict = s.verdict(&q).await;
+    assert_eq!(verdict["pqzVerdict"]["proofSystemId"], json!(own));
+    let yes = t.word(&s.rpc, twin, &op.call(&q, &verdict)).await;
+    assert_eq!(yes, B256::with_last_byte(1));
+    for (args, what) in [
+        (op.call(&q, &s.under(&verdict, token_id)), "another id"),
+        (
+            shown(twin, op.view, paid, "1001").call(&q, &verdict),
+            "another amount",
+        ),
+    ] {
+        let no = dry(&s.rpc, t.at, t.data(twin, &args)).await;
+        assert_ne!(no, Ok(yes.to_vec()), "{what}");
+    }
+    eprintln!("ok c_discloses_its_copy");
+
+    // the receiver is not C; the built name does not read this entry
+    let refused = async |q: &Value| s.svc.run(&decoded(q), Encoding::Json).await.err();
+    let mut x = q.clone();
+    x["subject"] = json!(bob.ua);
+    let (purpose, digest) = decoded(&x).signed_digest(s.uid).unwrap();
+    x["requestSig"] = s.sign(&Who::Falcon(bob), purpose, digest).await;
+    let e = refused(&x).await.expect("the receiver in the role of C");
+    assert_eq!(e.error, "SUBJECT_MISMATCH");
+    let mut x = q.clone();
+    x["op"]["entry"] = "verifyTransferAmount".into();
+    (x["op"]["args"]["kind"], x["op"]["args"]["subjectRole"]) = (json!(1), json!(2));
+    x["subject"] = json!(bob.ua);
+    // under the built id, or its word 1 is refused before the entry is read
+    let mut st = alloy::hex::decode(x["statement"].as_str().unwrap()).unwrap();
+    st[32..64].copy_from_slice(token_id.as_slice());
+    x["statement"] = json!(hx(&st));
+    let (purpose, digest) = decoded(&x).signed_digest(s.uid).unwrap();
+    x["requestSig"] = s.sign(&Who::Falcon(bob), purpose, digest).await;
+    let e = refused(&x).await.expect("the built name on an entry of C");
+    assert_eq!(e.error, "SUBJECT_MISMATCH");
+
+    // a payment without C has nobody in role 4
+    let op = payment(&s, alice, bob, 171).await;
+    let (_, q) = s.request(s.svc.ua(), &t, &op, alice.ua, &by).await;
+    let verdict = s.verdict(&q).await;
+    let built = t.word(&s.rpc, SINGLE, &op.call(&q, &verdict)).await;
+    s.land(&t, &op, &q, &verdict).await;
+    let op = shown(twin, "disclosureSecondAuditorStatement", paid, "1000");
+    let (_, mut x) = s.request(s.svc.ua(), &t, &op, c.ua, &Who::Falcon(c)).await;
+    x["op"]["args"]["entryRef"] = json!(built);
+    let (purpose, digest) = decoded(&x).signed_digest(s.uid).unwrap();
+    x["requestSig"] = s.sign(&Who::Falcon(c), purpose, digest).await;
+    let e = refused(&x).await.expect("role 4 on a built entry");
+    assert_eq!(e.error, "SUBJECT_MISMATCH");
+    eprintln!("ok role_4_is_the_entrys_c_alone");
+
+    // the taxed payment of a regulated token, under its own id too
+    let t = s.taxed().await;
+    let [account, _] = &holders(&s, 40_004).await;
+    let all = [
+        (alice, 40_020),
+        (bob, 40_021),
+        (c, 40_022),
+        (account, 40_023),
+    ];
+    for (h, seed) in all {
+        scoped(&s, &t, std::slice::from_ref(h), seed).await;
+    }
+    s.tax_terms(&t, account.ua).await;
+    let pay = taxed_args(&s, [alice.ua, bob.ua, account.ua], 320).await;
+    let second = json!({"auditorUA": B256::ZERO, "auditorKeyVersion": "0", "auditorCheck": 0, "secondAuditorUA": c.ua,
+        "secondAuditorKeyVersion": "0", "vNetSecondAuditor": hx(lanes(330, V)), "uTax": "0x", "openingSecondAuditor": no_opening()});
+    let entry = "mtxConfidentialPayWithTaxSecondAuditor";
+    let op = Op {
+        entry,
+        json: json!({"entry": entry, "binding": B256::ZERO, "args": {"t": pay, "a": second}}),
+        view: "taxSecondAuditorStatement",
+        view_args: vec![pay.clone(), second.clone(), json!(B256::ZERO)],
+        args: vec![pay, second],
+        field: "pqzAuth",
+    };
+    let (_, q) = s.request(s.svc.ua(), &t, &op, alice.ua, &by).await;
+    let verdict = s.verdict(&q).await;
+    let own = t.word(&s.rpc, "secondAuditorPsid", &[]).await;
+    assert_eq!(verdict["pqzVerdict"]["proofSystemId"], json!(own));
+    let gas = s.land(&t, &op, &q, &verdict).await;
+    eprintln!("ok a_taxed_payment_with_c_lands: gas {gas}");
 }

@@ -5,3 +5,6 @@ request-skips-proof-verify | killed | CARGO_INCREMENTAL=0 ../../scripts/capped c
 disclose-any-subject | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_verify_request -- --exact disclose_refused_for_sender_role_relayer_and_auditor_without_copy
 recipient-taken-from-the-caller | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_verify_request -- --exact step_b_and_link_recipient_read_from_the_record
 5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 21 mutants at commit fcfe9662e (name | outcome | test)
+recipient-taken-from-the-caller | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_verify_request -- --exact step_b_and_link_recipient_read_from_the_record
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

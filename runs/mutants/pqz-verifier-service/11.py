@@ -22,8 +22,8 @@ TASKS["11"] = [
     ),
     _m(
         "disclosure-row-processed",
-        "        if r.op.entry == DISCLOSE {\n",
-        "        if false && r.op.entry == DISCLOSE {\n",
+        "        if DISCLOSURES.contains(&r.op.entry) {\n",
+        "        if false && DISCLOSURES.contains(&r.op.entry) {\n",
         "disclosure_row_skipped_no_record_no_result_row",
     ),
     _m(

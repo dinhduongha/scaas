@@ -47,8 +47,10 @@ TASKS["14"] = [
     ),
     _m(
         "step-a-skips-the-auditors-key",
-        "if mode.await? != 0 {",
-        "if mode.await? == u8::MAX {",
+        "            Pool::StepA((w,)) => {\n                keys.push((w.recipient, None, None));\n"
+        "                let mode = self.read(at, token.at, IPqzToken::auditorModeCall {});\n                if mode.await? != 0 {",
+        "            Pool::StepA((w,)) => {\n                keys.push((w.recipient, None, None));\n"
+        "                let mode = self.read(at, token.at, IPqzToken::auditorModeCall {});\n                if mode.await? == u8::MAX {",
         "step_a_auditor_key_with_a_failing_r_reg_is_pop_invalid",
     ),
     _m(

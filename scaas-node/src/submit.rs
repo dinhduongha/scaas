@@ -13185,31 +13185,43 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// SAU-0004, SAU-0072 (row 12): of the refusals about C only what the same bytes never pass is final: each of its final list, by
-    /// its own name, and a signed key version below the current one; C without a key, a key of two parties and a version
+    /// its own name, and a signed key version below the current one; C without a key, C's key shared with a party and a version
     /// above the current one wait while the payment is valid. The same on every row with C, sent by itself or, a pool's, as a
-    /// relay fee's call; on a payment without C a reused key stays what it was.
+    /// relay fee's call. `KeyReused` of another party's UA stays what it is on a payment without C. A pool's second step names no
+    /// C: its UA is the one that step A recorded, and a record that does not say it ends nothing.
     #[tokio::test]
     async fn second_auditor_verdicts() {
         use crate::abi::{decode_revert, IPqzToken as P, ISecondAuditor as S};
         use crate::guard::Verdict;
         use alloy::sol_types::SolError;
-        let c = B256::repeat_byte(0xc0);
+        fn named(v: &Value) -> Option<B256> {
+            let inner: Vec<&Value> = match v {
+                Value::Object(o) => match o.get("secondAuditorUA") {
+                    Some(c) => return c.as_str()?.parse().ok(),
+                    None => o.values().collect(),
+                },
+                Value::Array(a) => a.iter().collect(),
+                _ => vec![],
+            };
+            inner.into_iter().find_map(named)
+        }
+        let recorded = B256::repeat_byte(0xc0);
         let moved = |signed: u64, current: u64| {
             S::SecondAuditorKeyMoved {
-                secondAuditorUA: c,
+                secondAuditorUA: recorded,
                 signedVersion: signed,
                 currentVersion: current,
             }
             .abi_encode()
         };
+        let reused = |ua: B256| P::KeyReused { ua }.abi_encode();
         let waits = [
             (
-                S::SecondAuditorKeyMissing { secondAuditorUA: c }.abi_encode(),
+                S::SecondAuditorKeyMissing {
+                    secondAuditorUA: recorded,
+                }
+                .abi_encode(),
                 "SECOND_AUDITOR_REFUSED: SecondAuditorKeyMissing(",
-            ),
-            (
-                P::KeyReused { ua: c }.abi_encode(),
-                "SECOND_AUDITOR_REFUSED: KeyReused(",
             ),
             (
                 moved(3, 2),
@@ -13217,6 +13229,10 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             ),
         ];
         let ends = [
+            (
+                reused(B256::repeat_byte(0xc1)),
+                "PQZ_KEY_REUSED: KeyReused(",
+            ),
             (
                 moved(2, 13),
                 "SECOND_AUDITOR_KEY_MOVED: SecondAuditorKeyMoved(",
@@ -13226,7 +13242,10 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 "SecondAuditorRequired",
             ),
             (
-                S::SecondAuditorAsParty { secondAuditorUA: c }.abi_encode(),
+                S::SecondAuditorAsParty {
+                    secondAuditorUA: recorded,
+                }
+                .abi_encode(),
                 "SecondAuditorAsParty(",
             ),
             (
@@ -13243,8 +13262,13 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 "SecondAuditorPayeesOverCap(",
             ),
         ];
-        let chain = |j: &Value| {
-            let record = record_of(j, 0);
+        // `whole`: the answer of `poolStepASecondAuditor` with its two words after the built record, C and the `payId`
+        let chain = |j: &Value, whole: bool| {
+            let mut record = record_of(j, 0);
+            if let Some((_, Some(b))) = record.as_mut().filter(|_| whole && named(j).is_none()) {
+                b.resize(10 * 32, 0);
+                b[8 * 32..9 * 32].copy_from_slice(&recorded[..]);
+            }
             async move {
                 let (url, _) = fake_evm(Evm {
                     mtx_nonce: Some(0),
@@ -13257,8 +13281,14 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             }
         };
         let work = |op: &Value| work_of_op(Some(1), op, None).unwrap().0;
+        let mut steps = 0;
         for (name, j) in second_auditor_jobs() {
-            let chain = chain(&j).await;
+            let short = chain(&j, false).await;
+            let chain = chain(&j, true).await;
+            let c = named(&j);
+            let own = reused(c.unwrap_or(recorded));
+            steps += usize::from(c.is_none());
+            let want = "SECOND_AUDITOR_REFUSED: KeyReused(";
             let mut works = vec![work(&j["op"])];
             if j["kind"] == "call" {
                 let mut fee = relay_job();
@@ -13266,7 +13296,14 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 works.push(work(&fee["op"]));
             }
             for w in &works {
-                for (err, want) in &waits {
+                if c.is_none() {
+                    let r = revert_verdict(&short, w, decode_revert(&own)).await;
+                    assert!(
+                        matches!(&r, Verdict::Requeue(e) if e.starts_with("SECOND_AUDITOR_REFUSED read: ")),
+                        "{name}: a record without C: {r:?}"
+                    );
+                }
+                for (err, want) in waits.iter().chain([&(own.clone(), want)]) {
                     let r = revert_verdict(&chain, w, decode_revert(err)).await;
                     assert!(
                         matches!(&r, Verdict::Requeue(e) if e.starts_with(want)),
@@ -13282,11 +13319,12 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 }
             }
         }
+        assert_eq!(steps, 2, "step B and its taxed twin name no C");
         let built = pqz_job(7);
         let r = revert_verdict(
-            &chain(&built).await,
+            &chain(&built, true).await,
             &work(&built["op"]),
-            decode_revert(&waits[1].0),
+            decode_revert(&reused(recorded)),
         )
         .await;
         assert!(
