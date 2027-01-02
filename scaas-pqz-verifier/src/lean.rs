@@ -17,10 +17,15 @@ use serde_json::{json, Map, Value};
 
 use crate::abi::{
     MemberSig, PqzBurnArgs, PqzMultiArgs, PqzPayWithTaxArgs, PqzPoolDelivery, PqzPoolDigest,
-    PqzPoolLink, PqzPoolLinkOpen, PqzPoolNoteIn, PqzPoolOutput, PqzPoolPayWithTax, PqzPoolRagequit,
-    PqzPoolTaxOutput, PqzPoolWithdraw, PqzPoolWithdrawHidden, PqzPoolWithdrawStepA,
-    PqzPoolWithdrawStepB, PqzTransferArgs, PqzVerdict, UASig, Unwrap,
+    PqzPoolLink, PqzPoolLinkOpen, PqzPoolNoteIn, PqzPoolOutput, PqzPoolPayWithTax,
+    PqzPoolPayWithTaxSecondAuditor, PqzPoolRagequit, PqzPoolTaxOutput,
+    PqzPoolTaxSecondAuditorOutput, PqzPoolWithdraw, PqzPoolWithdrawHidden,
+    PqzPoolWithdrawHiddenSecondAuditorArgs, PqzPoolWithdrawStepA,
+    PqzPoolWithdrawStepASecondAuditorArgs, PqzPoolWithdrawStepB,
+    PqzPoolWithdrawStepBSecondAuditorArgs, PqzSecondAuditorArgs, PqzTaxSecondAuditorArgs,
+    PqzTransferArgs, PqzVerdict, UASig, Unwrap,
 };
+use crate::checks::{max_proof, pool_lengths};
 use crate::http::{named, shape};
 use crate::{refuse, statement_lengths, DisclosureArgs, NamedAuditor, Plan, Pool, Refusal};
 
@@ -44,10 +49,11 @@ pub fn sig_payload(sig_max: usize) -> usize {
 /// The byte limit of a request's body (VS-0005).
 pub fn body_limit(encoding: Encoding, sig_max: usize) -> usize {
     let tax = stmt::tax::TAX_FORMS.iter().map(|f| f.4);
-    let pool = pqz_ffi::pool::rows().into_iter().map(|r| r.stmt_len);
-    let s = statement_lengths().into_iter().chain(tax).chain(pool).max();
-    let p = stmt::MAX_PROOF_PQZL.max(stmt::MAX_PROOF_PQZH);
-    let abi = 2 * s.unwrap_or(0) + p + sig_payload(sig_max) + 4_096;
+    let second = stmt::aud2::AUD2_FORMS.iter().map(|f| f.stmt);
+    let pool = pool_lengths().map(|(_, n)| n);
+    let all = statement_lengths().into_iter().chain(tax).chain(second);
+    let s = all.chain(pool).max().unwrap_or(0);
+    let abi = 2 * s + max_proof() + sig_payload(sig_max) + 4_096;
     match encoding {
         Encoding::Abi => abi,
         Encoding::Json => 2 * abi + 8_192,
@@ -92,7 +98,7 @@ pub struct Operation {
 }
 
 /// VS-0003's map: every entry this service can name.
-pub const ENTRIES: [&str; 17] = [
+pub const ENTRIES: [&str; 24] = [
     SINGLE,
     "mtxConfidentialTransferSingleCompact",
     MULTI,
@@ -110,7 +116,17 @@ pub const ENTRIES: [&str; 17] = [
     "mtxPoolLink",
     "mtxPoolPayWithTax",
     DISCLOSE,
+    // the twins of an entry with a second auditor (SAU-0073)
+    SECOND,
+    TAX_SECOND,
+    "mtxPoolWithdrawHiddenSecondAuditor",
+    "mtxPoolWithdrawStepASecondAuditor",
+    "mtxPoolWithdrawStepBSecondAuditor",
+    "mtxPoolPayWithTaxSecondAuditor",
+    DISCLOSE_SECOND,
 ];
+const SECOND: &str = "mtxConfidentialTransferSecondAuditor";
+const TAX_SECOND: &str = "mtxConfidentialPayWithTaxSecondAuditor";
 const SINGLE: &str = "mtxConfidentialTransferSingle";
 const MULTI: &str = "mtxConfidentialTransfer";
 const TAX: &str = "mtxConfidentialPayWithTax";
@@ -118,7 +134,11 @@ const BURN: &str = "mtxUnshield";
 const UNWRAP: &str = "mtxUnshieldUnwrap";
 /// The step 1 of a hidden pool deposit: a debit, authenticated by `pqzAuth`.
 const HIDDEN: &str = "mtxPoolDepositHidden";
-pub const DISCLOSE: &str = "verifyTransferAmount";
+const DISCLOSE: &str = "verifyTransferAmount";
+/// The disclosure of an entry with a second auditor, whose kind 3 is that auditor's copy.
+const DISCLOSE_SECOND: &str = "verifyTransferAmountSecondAuditor";
+/// The disclosures, which name an amount: no store carries one (VS-0031).
+pub const DISCLOSURES: [&str; 2] = [DISCLOSE, DISCLOSE_SECOND];
 
 fn entry_of(name: &str) -> Result<&'static str, Refusal> {
     let known = ENTRIES.into_iter().find(|e| *e == name);
@@ -388,24 +408,37 @@ fn op_json(op: OpJson) -> Result<Operation, Refusal> {
     let entry = entry_of(&op.entry)?;
     let other = || bad(format!("op: not the fields of {entry}"));
     let a = &op.args;
-    let auditor = match (op.auditor_ua, op.auditor_key_version, op.auditor_check) {
+    let named = match (op.auditor_ua, op.auditor_key_version, op.auditor_check) {
         (None, None, None) => None,
         (Some(ua), Some(key_version), Some(check)) => Some(auditor(ua, key_version, check)?),
         _ => return Err(other()),
     };
     let (mut subject_role, mut sender_counter) = (0, 0);
-    let plan = match (entry, auditor, op.amount, op.recipient, op.unwrap) {
+    let plan = match (entry, named, op.amount, op.recipient, op.unwrap) {
         (BURN, None, Some(m), Some(r), None) => Plan::Burn(numbers(a)?, m, r),
         (UNWRAP, None, None, None, Some(x)) => Plan::Unwrap(numbers(a)?, numbers(&x)?),
-        (BURN | UNWRAP, ..) => return Err(other()),
+        (SECOND, None, None, None, None) => {
+            let [t, c] = params(a, ["t", "a"])?;
+            let c: PqzSecondAuditorArgs = of_json(&c)?;
+            auditor(c.auditorUA, c.auditorKeyVersion, c.auditorCheck)?;
+            Plan::TransferSecond(numbers(&t)?, c)
+        }
+        (TAX_SECOND, None, None, None, None) => {
+            let [t, c] = params(a, ["t", "a"])?;
+            let c: PqzTaxSecondAuditorArgs = of_json(&c)?;
+            auditor(c.auditorUA, c.auditorKeyVersion, c.auditorCheck)?;
+            Plan::TaxSecond(Box::new((numbers(&t)?, c)))
+        }
+        (BURN | UNWRAP | SECOND | TAX_SECOND, ..) => return Err(other()),
         (e, Some(n), None, None, None) if e.starts_with(SINGLE) => Plan::Single(numbers(a)?, n),
         (TAX, Some(n), None, None, None) => Plan::Tax(Box::new(numbers(a)?), n),
         (e, Some(n), None, None, None) if e.starts_with(MULTI) => Plan::Multi(numbers(a)?, n),
         (e, None, None, None, None) if e != TAX && !e.starts_with(MULTI) => match e {
-            DISCLOSE => {
+            DISCLOSE | DISCLOSE_SECOND => {
                 let d: DiscloseJson = of_json(a)?;
                 (subject_role, sender_counter) = (d.subject_role, d.sender_counter);
-                Plan::Disclose(DisclosureArgs {
+                let of = [Plan::Disclose, Plan::DiscloseSecond][usize::from(e != DISCLOSE)];
+                of(DisclosureArgs {
                     entry_ref: d.entry_ref,
                     leg: d.leg,
                     amount: d.amount,
@@ -462,6 +495,10 @@ fn pool_json(entry: &str, a: &Value) -> Result<Pool, Refusal> {
         "mtxPoolRagequit" => of!(Ragequit, "r", "out"),
         "mtxPoolLink" => of!(Link, "l", "link"),
         "mtxPoolPayWithTax" => of!(PayWithTax, "b", "out"),
+        "mtxPoolWithdrawHiddenSecondAuditor" => of!(WithdrawHiddenSecond, "w", "out", "a"),
+        "mtxPoolWithdrawStepASecondAuditor" => of!(StepASecond, "w", "a"),
+        "mtxPoolWithdrawStepBSecondAuditor" => of!(StepBSecond, "b", "out", "a"),
+        "mtxPoolPayWithTaxSecondAuditor" => of!(PayWithTaxSecond, "b", "out"),
         e => return Err(refuse("UNKNOWN_ENTRY", e)),
     })
 }
@@ -600,7 +637,7 @@ fn op_abi(entry: &'static str, b: &[u8]) -> Option<Operation> {
     // a struct whose every field is static stands in the head, without an offset
     let args = match entry {
         "mtxPoolDepositComplete" => 6,
-        DISCLOSE => 7,
+        DISCLOSE | DISCLOSE_SECOND => 7,
         _ => 0,
     };
     let [_, a, binding, amount, recipient, unwrap] = split(b, [0, args, 1, 1, 1, 4])?;
@@ -617,10 +654,22 @@ fn op_abi(entry: &'static str, b: &[u8]) -> Option<Operation> {
             B256::from_slice(recipient),
         ),
         UNWRAP => Plan::Unwrap(value::<PqzBurnArgs>(a)?, value::<Unwrap>(unwrap)?),
-        DISCLOSE => {
+        SECOND => {
+            let (t, c) = value::<(PqzMultiArgs, PqzSecondAuditorArgs)>(a)?;
+            auditor(c.auditorUA, c.auditorKeyVersion, c.auditorCheck).ok()?;
+            Plan::TransferSecond(t, c)
+        }
+        TAX_SECOND => {
+            let [t, c] = split(a, [0, 0])?;
+            let c = value::<PqzTaxSecondAuditorArgs>(c)?;
+            auditor(c.auditorUA, c.auditorKeyVersion, c.auditorCheck).ok()?;
+            Plan::TaxSecond(Box::new((PqzPayWithTaxArgs::abi_decode(t)?, c)))
+        }
+        DISCLOSE | DISCLOSE_SECOND => {
             let [entry_ref, leg, amount, kind, version, role, counter] = split(a, [1; 7])?;
             (subject_role, sender_counter) = (int(role)?, int(counter)?);
-            Plan::Disclose(DisclosureArgs {
+            let of = [Plan::Disclose, Plan::DiscloseSecond][usize::from(entry != DISCLOSE)];
+            of(DisclosureArgs {
                 entry_ref: B256::from_slice(entry_ref),
                 leg: U256::from_be_slice(leg),
                 amount: U256::from_be_slice(amount),
@@ -652,6 +701,33 @@ fn op_abi(entry: &'static str, b: &[u8]) -> Option<Operation> {
             PqzPoolPayWithTax,
             PqzPoolTaxOutput,
         )>(a)?)),
+        "mtxPoolWithdrawHiddenSecondAuditor" => {
+            type Args = (
+                PqzPoolWithdrawHidden,
+                PqzPoolOutput,
+                PqzPoolWithdrawHiddenSecondAuditorArgs,
+            );
+            Plan::Pool(Pool::WithdrawHiddenSecond(value::<Args>(a)?))
+        }
+        "mtxPoolWithdrawStepASecondAuditor" => {
+            type Args = (PqzPoolWithdrawStepA, PqzPoolWithdrawStepASecondAuditorArgs);
+            Plan::Pool(Pool::StepASecond(value::<Args>(a)?))
+        }
+        "mtxPoolWithdrawStepBSecondAuditor" => {
+            type Args = (
+                PqzPoolWithdrawStepB,
+                PqzPoolOutput,
+                PqzPoolWithdrawStepBSecondAuditorArgs,
+            );
+            Plan::Pool(Pool::StepBSecond(value::<Args>(a)?))
+        }
+        "mtxPoolPayWithTaxSecondAuditor" => {
+            type Args = (
+                PqzPoolPayWithTaxSecondAuditor,
+                PqzPoolTaxSecondAuditorOutput,
+            );
+            Plan::Pool(Pool::PayWithTaxSecond(value::<Args>(a)?))
+        }
         _ => {
             let (t, n) = payment()?;
             match entry {
@@ -683,7 +759,15 @@ impl Operation {
             Plan::Tax(t, n) => (named(Part::Dynamic(t.abi_encode()), n), zero, none, nothing),
             Plan::Burn(b, amount, recipient) => (dynamic(b), *amount, *recipient, nothing),
             Plan::Unwrap(b, x) => (dynamic(b), zero, none, Part::Static(x.abi_encode())),
-            Plan::Disclose(d) => {
+            Plan::TransferSecond(t, a) => {
+                let args = tuple(&[dynamic(t), dynamic(a)]);
+                (Part::Dynamic(args), zero, none, nothing)
+            }
+            Plan::TaxSecond(x) => {
+                let args = tuple(&[Part::Dynamic(x.0.abi_encode()), dynamic(&x.1)]);
+                (Part::Dynamic(args), zero, none, nothing)
+            }
+            Plan::Disclose(d) | Plan::DiscloseSecond(d) => {
                 let words = [
                     fixed(d.entry_ref),
                     wide(d.leg),
@@ -1027,8 +1111,9 @@ pub fn result_row(e: Encoding, id: B256, writer: B256, expires_at: u64, result: 
 
 /// VS-0018's codes with the status and the routes that write each as an error body (VS-0020's last paragraph). A code of steps 5 to 9
 /// ends in a record: `/v1/pqz-verify` answers it inside a `200` result, the old route alone as an error body. 404: an id the signer
-/// does not hold.
-pub const CODES: [(&str, u16, &[&str]); 40] = [
+/// does not hold. The two of a second auditor are in no error body: the lean route ends them in a record, and the old one has no such
+/// entry.
+pub const CODES: [(&str, u16, &[&str]); 42] = [
     ("AUDITOR_KEY_MOVED", 422, OLD),
     ("AUDITOR_REFUSED", 422, OLD),
     ("BAD_REQUEST", 400, BOTH),
@@ -1057,6 +1142,8 @@ pub const CODES: [(&str, u16, &[&str]); 40] = [
     ("RESULT_TOO_LARGE", 422, OLD),
     ("RPC_NO_MAJORITY", 503, BOTH),
     ("RPC_UNAVAILABLE", 503, BOTH),
+    ("SECOND_AUDITOR_KEY_MOVED", 422, &[]),
+    ("SECOND_AUDITOR_REFUSED", 422, &[]),
     ("STATEMENT_LENGTH", 422, BOTH),
     ("STATEMENT_MISMATCH", 422, OLD),
     ("STATEMENT_PROOF_SYSTEM", 422, BOTH),
@@ -1123,7 +1210,9 @@ mod tests {
         }
         seen.sort();
         seen.dedup();
-        assert_eq!((entries().len(), seen.len()), (18, ENTRIES.len()));
+        // the seven of a second auditor: `tests/lean_second_auditor.rs`
+        let built = ENTRIES.iter().filter(|e| !e.ends_with("SecondAuditor"));
+        assert_eq!((entries().len(), seen.len()), (18, built.count()));
     }
 
     fn auditor() -> [(&'static str, Value); 3] {

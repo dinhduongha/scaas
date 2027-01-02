@@ -49,17 +49,17 @@ TASKS["6"] = [
     ),
     _m(
         "tax-entry-checked-with-pqz-auths-digest",
-        "Plan::Tax(t, _) => {",
-        "Plan::Tax(t, _) if t.taxClass > 254 => {",
+        "Plan::Tax(t, _) => (PQZ_TAX_AUTH",
+        "Plan::Tax(t, _) if t.taxClass > 254 => (PQZ_TAX_AUTH",
         "tax_request_admission",
         f"{SVC}/src/auth.rs",
     ),
     _m(
         "tax-id-not-read-at-step-3",
-        "let id = self.proof_system(at, &token, &cfg, tax).await;",
-        "let id = self.proof_system(at, &token, &cfg, false).await;\n"
-        "        let own = [stmt::tax::PQZL_TAX_ID, stmt::tax::PQZL_TAX_SPLIT_ID][usize::from(opening)];\n"
-        "        let id = if tax { id.map(|x| (x.0, own)) } else { id };",
+        "            self.proof_system(at, &token, &cfg, tax).await\n",
+        "            let id = self.proof_system(at, &token, &cfg, false).await;\n"
+        "            let own = [stmt::tax::PQZL_TAX_ID, stmt::tax::PQZL_TAX_SPLIT_ID][usize::from(opening)];\n"
+        "            if tax { id.map(|x| (x.0, own)) } else { id }\n",
         "tax_id_is_read_from_the_token",
     ),
     _m(

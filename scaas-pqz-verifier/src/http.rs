@@ -163,11 +163,12 @@ pub(crate) fn shape(b: &[u8], max: usize, outer: &str) -> Result<(), Refusal> {
 }
 
 /// Named fields only (VS-0003): serde reads a struct from an array of its fields too, and an optional field from `null`. The
-/// request's only arrays are op 7's `u` (strings) and `legs` (objects), and it holds no `null`. Its depth is bounded before.
+/// request's only arrays are op 7's `u` (strings) and `legs` (objects) and the `vSecondAuditor` of a transfer with a second auditor
+/// (strings), and it holds no `null`. Its depth is bounded before.
 pub(crate) fn named(v: &Value) -> bool {
     match v {
         Value::Object(m) => m.iter().all(|(k, v)| match (k.as_str(), v) {
-            ("u", Value::Array(a)) => a.iter().all(Value::is_string),
+            ("u" | "vSecondAuditor", Value::Array(a)) => a.iter().all(Value::is_string),
             ("legs" | "members", Value::Array(a)) => a.iter().all(|x| x.is_object() && named(x)),
             _ => named(v),
         }),

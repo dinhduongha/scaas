@@ -36,7 +36,7 @@ async fn refused(w: World, q: &Value) -> Option<&'static str> {
 }
 
 /// The row of `entry` (VS-0003): the lengths of the op byte `op` and no other's; the signature's field `auth`, as clientkeys writes it;
-/// the proof system: of the token's three, the one at `id` alone.
+/// the proof system: of the token's six, the one at `id` alone.
 async fn row(entry: &str, st: &[u8], op: u8, auth: &str, id: usize) {
     let q = asking(entry, st, b"proof");
     assert_eq!(refused(pool_world(st), &q).await, None, "{entry}: control");
@@ -71,13 +71,16 @@ async fn row(entry: &str, st: &[u8], op: u8, auth: &str, id: usize) {
         assert_eq!(decoded(&q).map(|_| ()), want, "{entry}: {f}");
     }
 
-    for other in 0..3 {
+    for other in 0..6 {
         let mut w = pool_world(st);
         let wrong = B256::repeat_byte(0x99);
         match other {
             0 => w.psid = wrong,
             1 => w.pool_psid = Some(wrong),
-            _ => w.pool_tax_psid = Some(wrong),
+            2 => w.pool_tax_psid = Some(wrong),
+            3 => w.second_psid = Some(wrong),
+            4 => w.pool_second_psid = Some(wrong),
+            _ => w.pool_tax_second_psid = Some(wrong),
         }
         let want = (other == id).then_some("PROOF_SYSTEM");
         assert_eq!(refused(w, &q).await, want, "{entry}: id {other}");
@@ -103,6 +106,10 @@ rows! {
     pool_map_row_ragequit: RAGEQUIT, "poolAuth", 1;
     pool_map_row_link: LINK, "requestSig", 1;
     pool_map_row_pay_with_tax: PAY_TAX, "requestSig", 2;
+    pool_map_row_step_a_second_auditor: STEP_A_2, "requestSig", 1;
+    pool_map_row_step_b_second_auditor: STEP_B_2, "requestSig", 4;
+    pool_map_row_withdraw_hidden_second_auditor: WITHDRAW_HIDDEN_2, "requestSig", 4;
+    pool_map_row_pay_with_tax_second_auditor: PAY_TAX_2, "requestSig", 5;
 }
 
 /// Step 1 is a transfer of the token: op byte 1, `pqzAuth`, the value's id.
@@ -111,17 +118,24 @@ async fn pool_map_row_hidden() {
     row(HIDDEN, &hidden(false), 1, "pqzAuth", 0).await;
 }
 
-/// Either hash matrix's id serves; an id of the pool does not serve the taxed payment, nor the tax id another entry.
+/// Either hash matrix's id serves; an id of the pool does not serve the taxed payment, nor the tax id another entry, nor either one a
+/// payout with a second auditor.
 #[tokio::test]
-async fn an_entry_takes_both_ids_of_its_own_and_not_the_other_pair() {
+async fn an_entry_takes_both_ids_of_its_own_and_not_the_other_pairs() {
+    let pair = |op: u8| match op {
+        17 => 17,
+        20 | 21 => 20,
+        22 => 22,
+        _ => 9,
+    };
     for (entry, n, op) in RELATIONS {
         let st = statement(n, NONE, &[]);
         let q = asking(entry, &st, b"");
-        for of in [9, 17] {
+        for of in [9, 17, 20, 22] {
             for id in pool_ids(of) {
                 let mut w = pool_world(&st);
-                (w.pool_psid, w.pool_tax_psid) = (Some(id), Some(id));
-                let want = ((of == 17) != (op == 17)).then_some("PROOF_SYSTEM");
+                only_id(&mut w, id);
+                let want = (of != pair(op)).then_some("PROOF_SYSTEM");
                 assert_eq!(refused(w, &q).await, want, "{entry}: an id of op {of}");
             }
         }
@@ -136,6 +150,8 @@ async fn token_without_a_pool_is_proof_system_on_one_node() {
         let w = World {
             pool_psid: None,
             pool_tax_psid: None,
+            pool_second_psid: None,
+            pool_tax_second_psid: None,
             nodes: 2,
             ..pool_world(&st)
         };
@@ -161,7 +177,7 @@ async fn pool_proof_one_byte_over_max_proof_len_refused() {
         for (n, want) in [(max, None), (max + 1, Some("PROOF_TOO_LARGE"))] {
             let mut w = pool_world(&st);
             if !id.is_zero() {
-                (w.pool_psid, w.pool_tax_psid) = (Some(id), Some(id));
+                only_id(&mut w, id);
             }
             let q = asking(entry, &st, &vec![0; n]);
             assert_eq!(refused(w, &q).await, want, "{entry}: {n} B");

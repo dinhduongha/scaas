@@ -1,0 +1,8 @@
+# 26 mutants at commit fcfe9662e (name | outcome | test)
+kind-3-in-the-state-auditors-role | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --features vectors --test pqz_pool_second --no-fail-fast a_verifier_request
+role-4-is-the-receivers | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --features vectors --test pqz_pool_second --no-fail-fast a_verifier_request
+step-b-takes-another-c-than-the-records | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --features vectors --test pqz_pool_second --no-fail-fast a_verifier_request
+c-s-key-at-another-version | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --features vectors --test pqz_pool_second --no-fail-fast a_verifier_request
+taxed-step-b-takes-another-c-than-the-records | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --features vectors --test pqz_pool_second --no-fail-fast a_verifier_request
+taxed-step-b-without-the-reference-of-step-a | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path clients/ua-rs/Cargo.toml --features vectors --test pqz_pool_second --no-fail-fast a_verifier_request
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

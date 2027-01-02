@@ -340,7 +340,13 @@ GROUPS["remainder"] = [
     ),
     (
         "cx B-8: the service asks the token for a fixed kind (receiver)",
-        [(VLIB, "                kind: d.kind,\n                keyVersion: d.key_version,", "                kind: 1,\n                keyVersion: d.key_version,")],
+        [
+            (
+                VLIB,
+                "kind: d.kind,\n                keyVersion: d.key_version,\n            }\n            .abi_encode(),\n            Plan::Tax",
+                "kind: 1,\n                keyVersion: d.key_version,\n            }\n            .abi_encode(),\n            Plan::Tax",
+            )
+        ],
         VER + "disclosure",
         "left: 422",
     ),

@@ -64,9 +64,12 @@ const NAMED: &[&str] = &[
     "payout",
     "recipient",
     "recipientKeyVersion",
+    "recordMode",
     "relayer",
     "root",
     "salt",
+    "secondAuditorKeyVersion",
+    "secondAuditorUA",
     "senderCounter",
     "shieldIn",
     "subjectRole",
@@ -102,6 +105,7 @@ const CIPHERTEXTS: &[&str] = &[
     "uFee",
     "uFrom",
     "uPay",
+    "uTax",
     "v",
     "vAuditor",
     "vFee",
@@ -109,7 +113,9 @@ const CIPHERTEXTS: &[&str] = &[
     "vFrom",
     "vNet",
     "vNetAuditor",
+    "vNetSecondAuditor",
     "vRecipient",
+    "vSecondAuditor",
     "vTax",
     "vTaxAuditor",
     "vTo",
@@ -160,19 +166,24 @@ fn class(
         | "mtxConfidentialTransferSingleCompact"
         | "mtxConfidentialTransfer"
         | "mtxConfidentialTransferCompact"
-        | "mtxConfidentialPayWithTax" => (DEBIT, "sender", &["amounts"]),
+        | "mtxConfidentialPayWithTax"
+        | "mtxConfidentialTransferSecondAuditor"
+        | "mtxConfidentialPayWithTaxSecondAuditor" => (DEBIT, "sender", &["amounts"]),
         "mtxUnshield" | "mtxUnshieldUnwrap" => (DEBIT, "sender", &["remaining-balance"]),
         "mtxPoolDepositHidden" => (STEP_ONE, "depositor", &["amount", "note"]),
         "mtxPoolDepositComplete" => (STEP_TWO, "depositor", &["amount", "note"]),
         "mtxPoolRagequit" => (RAGEQUIT, "depositor", &["hidden-payout-value"]),
         "mtxPoolWithdraw" => spend(&["source-deposit", "change"]),
-        "mtxPoolWithdrawStepA" | "mtxPoolWithdrawHidden" => {
-            spend(&["amount", "source-deposit", "change"])
-        }
-        "mtxPoolWithdrawStepB" => spend(&["amount"]),
-        "mtxPoolPayWithTax" => spend(&["amounts"]),
+        "mtxPoolWithdrawStepA"
+        | "mtxPoolWithdrawHidden"
+        | "mtxPoolWithdrawStepASecondAuditor"
+        | "mtxPoolWithdrawHiddenSecondAuditor" => spend(&["amount", "source-deposit", "change"]),
+        "mtxPoolWithdrawStepB" | "mtxPoolWithdrawStepBSecondAuditor" => spend(&["amount"]),
+        "mtxPoolPayWithTax" | "mtxPoolPayWithTaxSecondAuditor" => spend(&["amounts"]),
         "mtxPoolLink" => spend(&["auditor-ciphertext-content"]),
-        "verifyTransferAmount" => (DISCLOSE, "disclosing-party", &[]),
+        "verifyTransferAmount" | "verifyTransferAmountSecondAuditor" => {
+            (DISCLOSE, "disclosing-party", &[])
+        }
         _ => return Err(SdkError::Internal),
     })
 }
@@ -328,6 +339,8 @@ mod tests {
             ("mtxPoolDepositComplete", STEP_TWO),
             ("mtxPoolRagequit", RAGEQUIT),
             ("verifyTransferAmount", DISCLOSE),
+            ("mtxConfidentialTransferSecondAuditor", DEBIT),
+            ("verifyTransferAmountSecondAuditor", DISCLOSE),
         ] {
             let l = of(entry);
             assert!(l.starts_with(COMMON) && l.ends_with(words), "{entry}");
