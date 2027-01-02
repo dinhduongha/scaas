@@ -197,7 +197,13 @@ TASKS["RESEND"] = [
     ),
     (
         "a-resend-over-another",
-        [(SRC + "op/submit.rs", "put_over(&sdk, &row, &read)", "put_over(&sdk, &row, &state::row(&sdk, &op).await?)")],
+        [
+            (
+                SRC + "op/submit.rs",
+                "if !state::put_over(&sdk, &row, &read)",
+                "if !state::put_over(&sdk, &row, &state::row(&sdk, &op).await?)",
+            )
+        ],
         sdk("--lib", _OPS + "a_resend_that_another_overtook_sends_nothing"),
         "panicked",
     ),

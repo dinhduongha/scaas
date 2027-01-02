@@ -15,6 +15,7 @@ use super::pqz::{field as word_field, holder_ua, ns, PQZ_KINDS};
 use super::pqz_tax::w32;
 use super::tax_shared::{bytes, kem_pk, latest_kem, serve, ServedBy};
 use super::words::{class_kind, rec_slot, word, CLASS_TOKEN, W};
+use crate::error::SecondAuditorNoKey;
 use crate::line::{malformed, view_at, At, Line};
 use crate::op::{addr20, evm, hex, state, unhex, KeyRef};
 use crate::records::{records, stored_sig, tagged_versions, Rec, Recs};
@@ -46,6 +47,7 @@ mod abi {
         function pqzScopedKeyOf(bytes32 ua, address scope) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
         function pqzScopedPopOf(bytes32 ua, address scope, uint64 version) external view returns (bytes);
         function pqzOpenKemAt(bytes32 ua, address scope, uint64 version) external view returns (KemKey);
+        function secondAuditorBothMaxPayees() external view returns (uint256);
     }
 }
 use abi::*;
@@ -70,6 +72,12 @@ pub(crate) struct Ask {
     pub also: Vec<W>,
     /// the read by agreement even where a named node could serve it (an `msig`'s payment key needs it)
     pub majority: bool,
+    /// the payment's second auditor, its key read with the parties' (SAU-0070)
+    #[serde(default)]
+    pub second: Option<W>,
+    /// the legs of a transfer with a second auditor, which names no `payee` and has no terms to read; empty: a taxed payment
+    #[serde(default)]
+    pub legs: Vec<W>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -135,6 +143,12 @@ pub(crate) struct Kept {
     pub shield_scale: String,
     parties: Vec<PartyKept>,
     kems: Vec<KemKept>,
+    /// the payment's second auditor; none, as in a record written before it was kept: the payment has none
+    #[serde(default)]
+    pub second: Option<W>,
+    /// of a transfer with one: the most payees the token takes with both auditors, by its view (SAU-0022)
+    #[serde(default)]
+    pub both_max: Option<u64>,
 }
 
 /// What one endpoint answered, unchecked (compared whole under agreement).
@@ -286,6 +300,60 @@ async fn fetch(
     } else {
         word(pool, at, token, &ns("auditorUA")).await?
     };
+    let scope = (verify_mode == 1).then_some(if own_key { token } else { Address::ZERO });
+    // what a transfer and a taxed payment read alike
+    let base = Kept {
+        chain: chain.into(),
+        token: token.into_array(),
+        chain_uid,
+        registry,
+        // written by the caller, who knows how the pool answered
+        served: ServedBy::NamedOrDefault,
+        block: at.number,
+        verify_mode,
+        own_key,
+        opening,
+        payee: ask.payee,
+        tax_account: [0; 32],
+        auditor_mode,
+        auditor,
+        auditor_epoch: f("auditorEpoch"),
+        proof_store: small("proofStore")?,
+        classes: vec![],
+        announced: vec![],
+        min_announced: None,
+        min_amt: 0,
+        fee_rate_lo: 0,
+        fee_floor: 0,
+        shield_scale: String::new(),
+        parties: vec![],
+        kems: vec![],
+        second: ask.second,
+        both_max: None,
+    };
+    if !ask.legs.is_empty() {
+        // a token without tax terms has none of their views
+        let max = view_at(pool, at, token, secondAuditorBothMaxPayeesCall {}).await?;
+        let max = u64::try_from(max).map_err(|_| malformed(at, "a payee cap"))?;
+        let mut accounts: BTreeSet<W> = ask.legs.iter().copied().chain(ask.second).collect();
+        accounts.insert(auditor);
+        accounts.remove(&[0; 32]);
+        let mut parties = vec![];
+        for ua in accounts {
+            parties.push(party(pool, at, reg, scope, opening, ua).await?);
+        }
+        let rest = Kept {
+            parties,
+            both_max: Some(max),
+            ..base
+        };
+        return Ok(Raw {
+            rec,
+            env,
+            rest: Some(rest),
+            assigned: vec![],
+        });
+    }
     let (classes, announced, now) = announced(pool, at, token).await?;
     let min = view_at(pool, at, token, confMinAmtCall {}).await?;
     let floors = view_at(pool, at, token, confFeeFloorsCall {}).await?;
@@ -306,8 +374,7 @@ async fn fetch(
     }
     let scale = view_at(pool, at, token, shieldScaleCall {}).await?;
 
-    let scope = (verify_mode == 1).then_some(if own_key { token } else { Address::ZERO });
-    accounts.extend(ask.fee_payee);
+    accounts.extend(ask.fee_payee.into_iter().chain(ask.second));
     accounts.insert(auditor);
     accounts.remove(&[0; 32]);
     let mut parties = vec![];
@@ -325,22 +392,7 @@ async fn fetch(
         }
     }
     let rest = Kept {
-        chain: chain.into(),
-        token: token.into_array(),
-        chain_uid,
-        registry,
-        // written by the caller, who knows how the pool answered
-        served: ServedBy::NamedOrDefault,
-        block: at.number,
-        verify_mode,
-        own_key,
-        opening,
-        payee: ask.payee,
         tax_account,
-        auditor_mode,
-        auditor,
-        auditor_epoch: f("auditorEpoch"),
-        proof_store: small("proofStore")?,
         classes,
         announced,
         min_announced: (min.eta > now).then_some((min.pendingMinAmt, min.eta)),
@@ -350,6 +402,7 @@ async fn fetch(
         shield_scale: scale.to_string(),
         parties,
         kems,
+        ..base
     };
     Ok(Raw {
         rec,
@@ -367,7 +420,8 @@ pub(crate) async fn build_read(
     ask: &Ask,
 ) -> Result<Kept, SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
-    if ask.payee == [0; 32] || ask.also.len() > ALSO_MAX {
+    let transfer = !ask.legs.is_empty();
+    if (ask.payee == [0; 32]) != transfer || ask.also.len() > ALSO_MAX {
         return Err(SdkError::Argument);
     }
     let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
@@ -386,7 +440,10 @@ pub(crate) async fn build_read(
     kept.served = served;
     // PTX-0043: an account that is no party leaves the read, once the nodes' whole answers were compared
     let paid = [kept.payee, kept.tax_account];
-    let party = |u: &W| paid.contains(u) || ask.fee_payee == Some(*u) || kept.auditor == *u;
+    let party = |u: &W| {
+        let named = [ask.fee_payee, ask.second];
+        paid.contains(u) || named.contains(&Some(*u)) || kept.auditor == *u || ask.legs.contains(u)
+    };
     kept.parties.retain(|p| party(&p.ua));
     let sealed = |u: &W| paid.iter().zip(ask.envelopes).any(|(p, on)| on && p == u);
     kept.kems.retain(|k| sealed(&k.ua));
@@ -401,6 +458,25 @@ async fn party_read(sdk: &Sdk, held: &Kept, ua: W) -> Result<PartyKept, SdkError
     Ok(serve(p, held.served != ServedBy::NamedOrDefault, read)
         .await?
         .0)
+}
+
+/// `SecondAuditorKeyMissing`: the second auditor `ua` has no key of `class`, which the token reads its keys by; with what it has to
+/// register (SAU-0027).
+pub(crate) fn no_second_key(ua: &W, class: TokenKeyClass) -> SdkError {
+    let registration = match class {
+        TokenKeyClass::Registry => "its PQZ key in the registry",
+        TokenKeyClass::OffchainShared => {
+            "its PQZ key for this chain's tokens of an off-chain verifier, with its opening key"
+        }
+        TokenKeyClass::OffchainToken { opening: true } => {
+            "its PQZ key of this one token, with its opening key"
+        }
+        TokenKeyClass::OffchainToken { opening: false } => "its PQZ key of this one token",
+    };
+    SdkError::SecondAuditorKeyMissing(SecondAuditorNoKey {
+        ua: hex(ua),
+        registration: registration.into(),
+    })
 }
 
 impl Kept {
@@ -512,6 +588,35 @@ impl Kept {
         self.parties.iter().find(|p| p.ua == *ua).map(|p| p.version)
     }
 
+    /// The version of the second auditor `ua`'s key where the token reads it. `SecondAuditorKeyMissing`: it has none of the token's
+    /// class there, or one the registry of a token that checks the proofs itself has not checked (SAU-0004, SAU-0027).
+    pub(crate) fn second_version(&self, ua: &W) -> Result<u64, SdkError> {
+        let p = self.parties.iter().find(|p| p.ua == *ua);
+        let p = p.ok_or(SdkError::Internal)?;
+        match self.usable(p) {
+            true => Ok(p.version),
+            false => Err(no_second_key(ua, self.class())),
+        }
+    }
+
+    /// Whether the token reads the key of `p`: one of its class, which the registry checked where the token checks the proofs itself.
+    fn usable(&self, p: &PartyKept) -> bool {
+        let held = p.ptr != [0; 20];
+        match self.class() {
+            TokenKeyClass::Registry => held && p.proven,
+            c => held && (!c.opening() || p.open_kem.len() > 2),
+        }
+    }
+
+    /// `ReceiverUnregistered`: one of `to` has no key the token reads, so nothing can be credited to it; the zero account is none of them.
+    pub(crate) fn registered(&self, to: &[W]) -> Result<(), SdkError> {
+        let has = |ua: &W| self.parties.iter().any(|p| p.ua == *ua && self.usable(p));
+        match to.iter().all(|ua| *ua == [0; 32] || has(ua)) {
+            true => Ok(()),
+            false => Err(SdkError::ReceiverUnregistered),
+        }
+    }
+
     /// What the token's floors make certain of a hidden fee: `feeFloor + feeRateLo * minAmt / 10^6` (PPX-0061).
     pub(crate) fn fee_floor_at_least(&self) -> u64 {
         let by_rate = u128::from(self.fee_rate_lo) * u128::from(self.min_amt) / 1_000_000;
@@ -535,6 +640,7 @@ impl Kept {
         let kem = |ua: &W| self.kems.iter().any(|k| k.ua == *ua);
         (!ask.majority || self.served != ServedBy::NamedOrDefault)
             && ask.fee_payee.as_ref().is_none_or(party)
+            && self.second == ask.second
             && (!ask.envelopes[0] || kem(&self.payee))
             && (!ask.envelopes[1] || self.tax_account == [0; 32] || kem(&self.tax_account))
     }
@@ -568,6 +674,8 @@ impl Kept {
             hex(&o.tax_account),
         );
         one("auditor".into(), hex(&self.auditor), hex(&o.auditor));
+        let second = |k: &Kept| k.second.map_or("-".into(), |u| hex(&u));
+        one("second_auditor".into(), second(self), second(o));
         one(
             "shield_scale".into(),
             self.shield_scale.clone(),

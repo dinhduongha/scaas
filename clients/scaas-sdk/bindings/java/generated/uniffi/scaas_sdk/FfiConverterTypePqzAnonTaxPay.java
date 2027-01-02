@@ -21,7 +21,8 @@ public enum FfiConverterTypePqzAnonTaxPay implements FfiConverterRustBuffer<PqzA
       FfiConverterSequenceString.INSTANCE.read(buf),
       FfiConverterBoolean.INSTANCE.read(buf),
       FfiConverterSequenceString.INSTANCE.read(buf),
-      FfiConverterOptionalLong.INSTANCE.read(buf)
+      FfiConverterOptionalLong.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf)
     );
   }
 
@@ -42,7 +43,8 @@ public enum FfiConverterTypePqzAnonTaxPay implements FfiConverterRustBuffer<PqzA
             FfiConverterSequenceString.INSTANCE.allocationSize(value.readWith()) +
             FfiConverterBoolean.INSTANCE.allocationSize(value.readAgreed()) +
             FfiConverterSequenceString.INSTANCE.allocationSize(value.paidConfirmed()) +
-            FfiConverterOptionalLong.INSTANCE.allocationSize(value.leastDeposits())
+            FfiConverterOptionalLong.INSTANCE.allocationSize(value.leastDeposits()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -63,6 +65,7 @@ public enum FfiConverterTypePqzAnonTaxPay implements FfiConverterRustBuffer<PqzA
       FfiConverterBoolean.INSTANCE.write(value.readAgreed(), buf);
       FfiConverterSequenceString.INSTANCE.write(value.paidConfirmed(), buf);
       FfiConverterOptionalLong.INSTANCE.write(value.leastDeposits(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 

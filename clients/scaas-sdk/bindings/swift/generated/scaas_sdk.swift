@@ -3617,7 +3617,15 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func pqzInvoiceOffer(chain: String, buyer: String, invoice: IssuedInvoice) async throws  -> InvoiceOffer
     
+    func pqzPoolWithdrawSecondAuditorReview(req: PqzAnonWithdraw) async throws  -> PqzSecondReview
+    
     func pqzReceived(r: PqzReceivedRequest) async throws  -> PqzReceivedPage
+    
+    func pqzSecondAuditorDisclose(r: PqzSecondAuditorDisclosureRequest) async throws  -> PqzSecondAuditorDisclosure
+    
+    func pqzSecondAuditorList(r: PqzSecondAuditorListRequest) async throws  -> PqzSecondAuditorList
+    
+    func pqzSecondAuditorRead(r: PqzSecondAuditorReadRequest) async throws  -> PqzSecondAuditorRead
     
     func pqzTaxConfirm(signer: KeyRef, payment: String, payee: String, confirm: String) async throws 
     
@@ -3634,6 +3642,8 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     func pqzTaxSellerMatch(received: TaxReceived, invoice: TaxInvoice, opened: TaxOpened?) async throws  -> TaxSellerMatch
     
     func pqzTaxSent(r: PqzTaxSentRequest) async throws  -> PqzTaxSent
+    
+    func pqzTransferSecondAuditorReview(r: PqzTransferMulti, compact: Bool) async throws  -> PqzSecondReview
     
     func preparePqzOwnerRollOver(r: PqzOwnerRollOver) async throws  -> Prepared
     
@@ -4948,6 +4958,23 @@ open func pqzInvoiceOffer(chain: String, buyer: String, invoice: IssuedInvoice)a
         )
 }
     
+open func pqzPoolWithdrawSecondAuditorReview(req: PqzAnonWithdraw)async throws  -> PqzSecondReview  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonWithdraw_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzSecondReview_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func pqzReceived(r: PqzReceivedRequest)async throws  -> PqzReceivedPage  {
     return
         try  await uniffiRustCallAsync(
@@ -4961,6 +4988,57 @@ open func pqzReceived(r: PqzReceivedRequest)async throws  -> PqzReceivedPage  {
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypePqzReceivedPage_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzSecondAuditorDisclose(r: PqzSecondAuditorDisclosureRequest)async throws  -> PqzSecondAuditorDisclosure  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzSecondAuditorDisclosureRequest_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzSecondAuditorDisclosure_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzSecondAuditorList(r: PqzSecondAuditorListRequest)async throws  -> PqzSecondAuditorList  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzSecondAuditorListRequest_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzSecondAuditorList_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzSecondAuditorRead(r: PqzSecondAuditorReadRequest)async throws  -> PqzSecondAuditorRead  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzSecondAuditorReadRequest_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzSecondAuditorRead_lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -5097,6 +5175,23 @@ open func pqzTaxSent(r: PqzTaxSentRequest)async throws  -> PqzTaxSent  {
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypePqzTaxSent_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzTransferSecondAuditorReview(r: PqzTransferMulti, compact: Bool)async throws  -> PqzSecondReview  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzTransferMulti_lower(r),FfiConverterBool.lower(compact)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzSecondReview_lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -8390,6 +8485,8 @@ public protocol OpProtocol: AnyObject, Sendable {
     
     func quoteWithGas(prepared: Prepared, path: SubmitPath, gas: UInt64) async throws  -> SubmitQuote
     
+    func raisedQuote(op: String) async throws  -> SubmitQuote?
+    
     func refusal(op: String) async throws  -> String?
     
     func registerBlsMulti(chain: String, keyData: String, parts: [BlsMultiPart], quote: SubmitQuote) async throws  -> String
@@ -8685,6 +8782,23 @@ open func quoteWithGas(prepared: Prepared, path: SubmitPath, gas: UInt64)async t
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypeSubmitQuote_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func raisedQuote(op: String)async throws  -> SubmitQuote?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_raised_quote(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeSubmitQuote.lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -22267,6 +22381,63 @@ public func FfiConverterTypePayeeFee_lower(_ value: PayeeFee) -> RustBuffer {
 
 
 /**
+ * The payees of a payment with both auditors and how many the token takes in one (`secondAuditorBothMaxPayees()`).
+ */
+public struct PayeesOverCap: Equatable, Hashable {
+    public var payees: UInt64
+    public var cap: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(payees: UInt64, cap: UInt64) {
+        self.payees = payees
+        self.cap = cap
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PayeesOverCap: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePayeesOverCap: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PayeesOverCap {
+        return
+            try PayeesOverCap(
+                payees: FfiConverterUInt64.read(from: &buf), 
+                cap: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PayeesOverCap, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.payees, into: &buf)
+        FfiConverterUInt64.write(value.cap, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePayeesOverCap_lift(_ buf: RustBuffer) throws -> PayeesOverCap {
+    return try FfiConverterTypePayeesOverCap.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePayeesOverCap_lower(_ value: PayeesOverCap) -> RustBuffer {
+    return FfiConverterTypePayeesOverCap.lower(value)
+}
+
+
+/**
  * The payer's `UASig` over the payment (no members).
  */
 public struct PayerAuth: Equatable, Hashable {
@@ -26168,6 +26339,11 @@ public struct PqzAnonTaxPay: Equatable, Hashable {
      * the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
      */
     public var leastDeposits: UInt64?
+    /**
+     * a second auditor for this payment alone, `0x` + 64 hex (none: none, and the SDK never proposes one). The review says everything of
+     * it (`secondAuditor.…`) and its one confirmation is for that too; the reference is the payment's own
+     */
+    public var secondAuditor: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -26204,7 +26380,11 @@ public struct PqzAnonTaxPay: Equatable, Hashable {
          */paidConfirmed: [String], 
         /**
          * the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
-         */leastDeposits: UInt64?) {
+         */leastDeposits: UInt64?, 
+        /**
+         * a second auditor for this payment alone, `0x` + 64 hex (none: none, and the SDK never proposes one). The review says everything of
+         * it (`secondAuditor.…`) and its one confirmation is for that too; the reference is the payment's own
+         */secondAuditor: String? = nil) {
         self.scan = scan
         self.note = note
         self.position = position
@@ -26220,6 +26400,7 @@ public struct PqzAnonTaxPay: Equatable, Hashable {
         self.readAgreed = readAgreed
         self.paidConfirmed = paidConfirmed
         self.leastDeposits = leastDeposits
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -26252,7 +26433,8 @@ public struct FfiConverterTypePqzAnonTaxPay: FfiConverterRustBuffer {
                 readWith: FfiConverterSequenceString.read(from: &buf), 
                 readAgreed: FfiConverterBool.read(from: &buf), 
                 paidConfirmed: FfiConverterSequenceString.read(from: &buf), 
-                leastDeposits: FfiConverterOptionUInt64.read(from: &buf)
+                leastDeposits: FfiConverterOptionUInt64.read(from: &buf), 
+                secondAuditor: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -26272,6 +26454,7 @@ public struct FfiConverterTypePqzAnonTaxPay: FfiConverterRustBuffer {
         FfiConverterBool.write(value.readAgreed, into: &buf)
         FfiConverterSequenceString.write(value.paidConfirmed, into: &buf)
         FfiConverterOptionUInt64.write(value.leastDeposits, into: &buf)
+        FfiConverterOptionString.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -26793,6 +26976,12 @@ public struct PqzAnonWithdraw: Equatable, Hashable {
      * the blocks from the head to its `validUntilBlock`
      */
     public var validBlocks: UInt64
+    /**
+     * a second auditor for a hidden payout alone ([`PqzSecondAuditor`]; none: none, and the SDK never proposes one), reviewed first by
+     * [`Confidential::pqz_pool_withdraw_second_auditor_review`]. `SecondAuditorFormUnsupported` with a public one. A next attempt keeps
+     * it, its reference too
+     */
+    public var secondAuditor: PqzSecondAuditor?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -26812,7 +27001,12 @@ public struct PqzAnonWithdraw: Equatable, Hashable {
          */change: String?, 
         /**
          * the blocks from the head to its `validUntilBlock`
-         */validBlocks: UInt64) {
+         */validBlocks: UInt64, 
+        /**
+         * a second auditor for a hidden payout alone ([`PqzSecondAuditor`]; none: none, and the SDK never proposes one), reviewed first by
+         * [`Confidential::pqz_pool_withdraw_second_auditor_review`]. `SecondAuditorFormUnsupported` with a public one. A next attempt keeps
+         * it, its reference too
+         */secondAuditor: PqzSecondAuditor? = nil) {
         self.scan = scan
         self.note = note
         self.position = position
@@ -26823,6 +27017,7 @@ public struct PqzAnonWithdraw: Equatable, Hashable {
         self.confirmed = confirmed
         self.change = change
         self.validBlocks = validBlocks
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -26850,7 +27045,8 @@ public struct FfiConverterTypePqzAnonWithdraw: FfiConverterRustBuffer {
                 payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
                 confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
                 change: FfiConverterOptionString.read(from: &buf), 
-                validBlocks: FfiConverterUInt64.read(from: &buf)
+                validBlocks: FfiConverterUInt64.read(from: &buf), 
+                secondAuditor: FfiConverterOptionTypePqzSecondAuditor.read(from: &buf)
         )
     }
 
@@ -26865,6 +27061,7 @@ public struct FfiConverterTypePqzAnonWithdraw: FfiConverterRustBuffer {
         FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
         FfiConverterOptionString.write(value.change, into: &buf)
         FfiConverterUInt64.write(value.validBlocks, into: &buf)
+        FfiConverterOptionTypePqzSecondAuditor.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -27802,6 +27999,10 @@ public struct PqzReceived: Equatable, Hashable {
     public var amount: String?
     public var unread: PqzUnread?
     public var from: PqzReceivedFrom
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    public var secondAuditor: PqzSecondAuditorOf?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -27811,13 +28012,17 @@ public struct PqzReceived: Equatable, Hashable {
          */block: UInt64, 
         /**
          * decimal, in shielded units, of the UA's own leg; `None`: not read, never 0
-         */amount: String?, unread: PqzUnread?, from: PqzReceivedFrom) {
+         */amount: String?, unread: PqzUnread?, from: PqzReceivedFrom, 
+        /**
+         * the second auditor the payment names; `None`: none
+         */secondAuditor: PqzSecondAuditorOf?) {
         self.keyVersion = keyVersion
         self.index = index
         self.block = block
         self.amount = amount
         self.unread = unread
         self.from = from
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -27841,7 +28046,8 @@ public struct FfiConverterTypePqzReceived: FfiConverterRustBuffer {
                 block: FfiConverterUInt64.read(from: &buf), 
                 amount: FfiConverterOptionString.read(from: &buf), 
                 unread: FfiConverterOptionTypePqzUnread.read(from: &buf), 
-                from: FfiConverterTypePqzReceivedFrom.read(from: &buf)
+                from: FfiConverterTypePqzReceivedFrom.read(from: &buf), 
+                secondAuditor: FfiConverterOptionTypePqzSecondAuditorOf.read(from: &buf)
         )
     }
 
@@ -27852,6 +28058,7 @@ public struct FfiConverterTypePqzReceived: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.amount, into: &buf)
         FfiConverterOptionTypePqzUnread.write(value.unread, into: &buf)
         FfiConverterTypePqzReceivedFrom.write(value.from, into: &buf)
+        FfiConverterOptionTypePqzSecondAuditorOf.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -28262,6 +28469,968 @@ public func FfiConverterTypePqzScopedKeyReview_lift(_ buf: RustBuffer) throws ->
 #endif
 public func FfiConverterTypePqzScopedKeyReview_lower(_ value: PqzScopedKeyReview) -> RustBuffer {
     return FfiConverterTypePqzScopedKeyReview.lower(value)
+}
+
+
+/**
+ * A second auditor the payer names on one payment (SAU-0070): it reads that payment beside the token's own auditor, and its UA is
+ * public on the payment for good.
+ */
+public struct PqzSecondAuditor: Equatable, Hashable {
+    public var ua: String
+    /**
+     * the commitment to the payment's reference (`metaPayId`, `0x` + 64 hex), public on the chain; `None`: 0, no reference. A taxed
+     * payment takes none here: its own reference is the one
+     */
+    public var payId: String?
+    /**
+     * the word of the review ([`PqzSecondReview`]) the person confirmed. A review takes none; a payment without it is
+     * `ConfirmationMissing`
+     */
+    public var confirm: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ua: String, 
+        /**
+         * the commitment to the payment's reference (`metaPayId`, `0x` + 64 hex), public on the chain; `None`: 0, no reference. A taxed
+         * payment takes none here: its own reference is the one
+         */payId: String? = nil, 
+        /**
+         * the word of the review ([`PqzSecondReview`]) the person confirmed. A review takes none; a payment without it is
+         * `ConfirmationMissing`
+         */confirm: String? = nil) {
+        self.ua = ua
+        self.payId = payId
+        self.confirm = confirm
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditor: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditor: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditor {
+        return
+            try PqzSecondAuditor(
+                ua: FfiConverterString.read(from: &buf), 
+                payId: FfiConverterOptionString.read(from: &buf), 
+                confirm: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondAuditor, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ua, into: &buf)
+        FfiConverterOptionString.write(value.payId, into: &buf)
+        FfiConverterOptionString.write(value.confirm, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditor_lift(_ buf: RustBuffer) throws -> PqzSecondAuditor {
+    return try FfiConverterTypePqzSecondAuditor.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditor_lower(_ value: PqzSecondAuditor) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditor.lower(value)
+}
+
+
+/**
+ * The second auditor's opening of one copy (SAU-0050): a proof of the amount for the token's `verifyTransferAmountSecondAuditor`.
+ */
+public struct PqzSecondAuditorDisclosure: Equatable, Hashable {
+    public var place: PqzSecondAuditorPlace
+    public var index: UInt32
+    /**
+     * decimal, in shielded units
+     */
+    public var amount: String
+    /**
+     * the opening's kind at that view
+     */
+    public var kind: UInt8
+    /**
+     * the version the entry records of the key it is opened under
+     */
+    public var keyVersion: UInt64
+    public var opening: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(place: PqzSecondAuditorPlace, index: UInt32, 
+        /**
+         * decimal, in shielded units
+         */amount: String, 
+        /**
+         * the opening's kind at that view
+         */kind: UInt8, 
+        /**
+         * the version the entry records of the key it is opened under
+         */keyVersion: UInt64, opening: String) {
+        self.place = place
+        self.index = index
+        self.amount = amount
+        self.kind = kind
+        self.keyVersion = keyVersion
+        self.opening = opening
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditorDisclosure: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditorDisclosure: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditorDisclosure {
+        return
+            try PqzSecondAuditorDisclosure(
+                place: FfiConverterTypePqzSecondAuditorPlace.read(from: &buf), 
+                index: FfiConverterUInt32.read(from: &buf), 
+                amount: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterUInt8.read(from: &buf), 
+                keyVersion: FfiConverterUInt64.read(from: &buf), 
+                opening: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondAuditorDisclosure, into buf: inout [UInt8]) {
+        FfiConverterTypePqzSecondAuditorPlace.write(value.place, into: &buf)
+        FfiConverterUInt32.write(value.index, into: &buf)
+        FfiConverterString.write(value.amount, into: &buf)
+        FfiConverterUInt8.write(value.kind, into: &buf)
+        FfiConverterUInt64.write(value.keyVersion, into: &buf)
+        FfiConverterString.write(value.opening, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorDisclosure_lift(_ buf: RustBuffer) throws -> PqzSecondAuditorDisclosure {
+    return try FfiConverterTypePqzSecondAuditorDisclosure.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorDisclosure_lower(_ value: PqzSecondAuditorDisclosure) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditorDisclosure.lower(value)
+}
+
+
+/**
+ * One copy for its second auditor to open to someone else.
+ */
+public struct PqzSecondAuditorDisclosureRequest: Equatable, Hashable {
+    public var entry: PqzSecondAuditorReadRequest
+    /**
+     * the leg
+     */
+    public var index: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(entry: PqzSecondAuditorReadRequest, 
+        /**
+         * the leg
+         */index: UInt32) {
+        self.entry = entry
+        self.index = index
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditorDisclosureRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditorDisclosureRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditorDisclosureRequest {
+        return
+            try PqzSecondAuditorDisclosureRequest(
+                entry: FfiConverterTypePqzSecondAuditorReadRequest.read(from: &buf), 
+                index: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondAuditorDisclosureRequest, into buf: inout [UInt8]) {
+        FfiConverterTypePqzSecondAuditorReadRequest.write(value.entry, into: &buf)
+        FfiConverterUInt32.write(value.index, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorDisclosureRequest_lift(_ buf: RustBuffer) throws -> PqzSecondAuditorDisclosureRequest {
+    return try FfiConverterTypePqzSecondAuditorDisclosureRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorDisclosureRequest_lower(_ value: PqzSecondAuditorDisclosureRequest) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditorDisclosureRequest.lower(value)
+}
+
+
+/**
+ * One entry of the list, by its public words.
+ */
+public struct PqzSecondAuditorEntry: Equatable, Hashable {
+    /**
+     * its position in the list
+     */
+    public var index: UInt64
+    public var entryRef: String
+    public var form: PqzSecondAuditorForm
+    /**
+     * the payment's legs, of which the auditor may have a copy of the first alone
+     */
+    public var legs: UInt32
+    /**
+     * the token's own auditor has its copy too
+     */
+    public var stateCopy: Bool
+    /**
+     * the block the payment landed in
+     */
+    public var landedBlock: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * its position in the list
+         */index: UInt64, entryRef: String, form: PqzSecondAuditorForm, 
+        /**
+         * the payment's legs, of which the auditor may have a copy of the first alone
+         */legs: UInt32, 
+        /**
+         * the token's own auditor has its copy too
+         */stateCopy: Bool, 
+        /**
+         * the block the payment landed in
+         */landedBlock: UInt64) {
+        self.index = index
+        self.entryRef = entryRef
+        self.form = form
+        self.legs = legs
+        self.stateCopy = stateCopy
+        self.landedBlock = landedBlock
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditorEntry: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditorEntry: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditorEntry {
+        return
+            try PqzSecondAuditorEntry(
+                index: FfiConverterUInt64.read(from: &buf), 
+                entryRef: FfiConverterString.read(from: &buf), 
+                form: FfiConverterTypePqzSecondAuditorForm.read(from: &buf), 
+                legs: FfiConverterUInt32.read(from: &buf), 
+                stateCopy: FfiConverterBool.read(from: &buf), 
+                landedBlock: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondAuditorEntry, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.index, into: &buf)
+        FfiConverterString.write(value.entryRef, into: &buf)
+        FfiConverterTypePqzSecondAuditorForm.write(value.form, into: &buf)
+        FfiConverterUInt32.write(value.legs, into: &buf)
+        FfiConverterBool.write(value.stateCopy, into: &buf)
+        FfiConverterUInt64.write(value.landedBlock, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorEntry_lift(_ buf: RustBuffer) throws -> PqzSecondAuditorEntry {
+    return try FfiConverterTypePqzSecondAuditorEntry.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorEntry_lower(_ value: PqzSecondAuditorEntry) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditorEntry.lower(value)
+}
+
+
+/**
+ * The entries from `from` to `next`, each payment once: two entries are two payments, whatever reference they carry.
+ */
+public struct PqzSecondAuditorList: Equatable, Hashable {
+    public var chainUid: String
+    public var token: String
+    public var entries: [PqzSecondAuditorEntry]
+    /**
+     * positions whose reference names no entry of this list at this position: told, never counted
+     */
+    public var refused: [UInt64]
+    /**
+     * what the next call takes as `from`
+     */
+    public var next: UInt64
+    public var complete: Bool
+    /**
+     * the final block all of it was read at, and the nodes that served it
+     */
+    public var block: UInt64
+    public var blockHash: String
+    public var sources: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chainUid: String, token: String, entries: [PqzSecondAuditorEntry], 
+        /**
+         * positions whose reference names no entry of this list at this position: told, never counted
+         */refused: [UInt64], 
+        /**
+         * what the next call takes as `from`
+         */next: UInt64, complete: Bool, 
+        /**
+         * the final block all of it was read at, and the nodes that served it
+         */block: UInt64, blockHash: String, sources: [String]) {
+        self.chainUid = chainUid
+        self.token = token
+        self.entries = entries
+        self.refused = refused
+        self.next = next
+        self.complete = complete
+        self.block = block
+        self.blockHash = blockHash
+        self.sources = sources
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditorList: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditorList: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditorList {
+        return
+            try PqzSecondAuditorList(
+                chainUid: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                entries: FfiConverterSequenceTypePqzSecondAuditorEntry.read(from: &buf), 
+                refused: FfiConverterSequenceUInt64.read(from: &buf), 
+                next: FfiConverterUInt64.read(from: &buf), 
+                complete: FfiConverterBool.read(from: &buf), 
+                block: FfiConverterUInt64.read(from: &buf), 
+                blockHash: FfiConverterString.read(from: &buf), 
+                sources: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondAuditorList, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.chainUid, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterSequenceTypePqzSecondAuditorEntry.write(value.entries, into: &buf)
+        FfiConverterSequenceUInt64.write(value.refused, into: &buf)
+        FfiConverterUInt64.write(value.next, into: &buf)
+        FfiConverterBool.write(value.complete, into: &buf)
+        FfiConverterUInt64.write(value.block, into: &buf)
+        FfiConverterString.write(value.blockHash, into: &buf)
+        FfiConverterSequenceString.write(value.sources, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorList_lift(_ buf: RustBuffer) throws -> PqzSecondAuditorList {
+    return try FfiConverterTypePqzSecondAuditorList.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorList_lower(_ value: PqzSecondAuditorList) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditorList.lower(value)
+}
+
+
+/**
+ * A part of a second auditor's list on one token.
+ */
+public struct PqzSecondAuditorListRequest: Equatable, Hashable {
+    public var chain: String
+    public var token: String
+    /**
+     * the second auditor's UA; the list is public
+     */
+    public var ua: String
+    /**
+     * the first position to read: 0, then the last answer's `next`
+     */
+    public var from: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chain: String, token: String, 
+        /**
+         * the second auditor's UA; the list is public
+         */ua: String, 
+        /**
+         * the first position to read: 0, then the last answer's `next`
+         */from: UInt64) {
+        self.chain = chain
+        self.token = token
+        self.ua = ua
+        self.from = from
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditorListRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditorListRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditorListRequest {
+        return
+            try PqzSecondAuditorListRequest(
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                ua: FfiConverterString.read(from: &buf), 
+                from: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondAuditorListRequest, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.ua, into: &buf)
+        FfiConverterUInt64.write(value.from, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorListRequest_lift(_ buf: RustBuffer) throws -> PqzSecondAuditorListRequest {
+    return try FfiConverterTypePqzSecondAuditorListRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorListRequest_lower(_ value: PqzSecondAuditorListRequest) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditorListRequest.lower(value)
+}
+
+
+/**
+ * The second auditor a payment names, as its receiver reads it out of the record. A receiver compares it with the one it agreed on, before
+ * it delivers: another one, or none, is told apart here alone.
+ */
+public struct PqzSecondAuditorOf: Equatable, Hashable {
+    public var ua: String
+    /**
+     * the token's own auditor has its copy too
+     */
+    public var stateCopy: Bool
+    /**
+     * the payment's reference, 32 bytes; 0: the payer gave none
+     */
+    public var payId: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ua: String, 
+        /**
+         * the token's own auditor has its copy too
+         */stateCopy: Bool, 
+        /**
+         * the payment's reference, 32 bytes; 0: the payer gave none
+         */payId: String) {
+        self.ua = ua
+        self.stateCopy = stateCopy
+        self.payId = payId
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditorOf: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditorOf: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditorOf {
+        return
+            try PqzSecondAuditorOf(
+                ua: FfiConverterString.read(from: &buf), 
+                stateCopy: FfiConverterBool.read(from: &buf), 
+                payId: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondAuditorOf, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ua, into: &buf)
+        FfiConverterBool.write(value.stateCopy, into: &buf)
+        FfiConverterString.write(value.payId, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorOf_lift(_ buf: RustBuffer) throws -> PqzSecondAuditorOf {
+    return try FfiConverterTypePqzSecondAuditorOf.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorOf_lower(_ value: PqzSecondAuditorOf) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditorOf.lower(value)
+}
+
+
+/**
+ * The payer of a payment from a balance, and its send counter then.
+ */
+public struct PqzSecondAuditorPayer: Equatable, Hashable {
+    public var ua: String
+    public var sendCounter: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ua: String, sendCounter: UInt64) {
+        self.ua = ua
+        self.sendCounter = sendCounter
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditorPayer: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditorPayer: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditorPayer {
+        return
+            try PqzSecondAuditorPayer(
+                ua: FfiConverterString.read(from: &buf), 
+                sendCounter: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondAuditorPayer, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ua, into: &buf)
+        FfiConverterUInt64.write(value.sendCounter, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorPayer_lift(_ buf: RustBuffer) throws -> PqzSecondAuditorPayer {
+    return try FfiConverterTypePqzSecondAuditorPayer.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorPayer_lower(_ value: PqzSecondAuditorPayer) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditorPayer.lower(value)
+}
+
+
+/**
+ * Where an entry was read (SAU-0077): its reference holds the chain and the token, which this SDK recomputed it over.
+ */
+public struct PqzSecondAuditorPlace: Equatable, Hashable {
+    public var chain: String
+    public var chainUid: String
+    public var token: String
+    public var entryRef: String
+    /**
+     * the block the payment landed in
+     */
+    public var landedBlock: UInt64
+    /**
+     * the final block all of it was read at, and the nodes that served it
+     */
+    public var block: UInt64
+    public var blockHash: String
+    public var sources: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chain: String, chainUid: String, token: String, entryRef: String, 
+        /**
+         * the block the payment landed in
+         */landedBlock: UInt64, 
+        /**
+         * the final block all of it was read at, and the nodes that served it
+         */block: UInt64, blockHash: String, sources: [String]) {
+        self.chain = chain
+        self.chainUid = chainUid
+        self.token = token
+        self.entryRef = entryRef
+        self.landedBlock = landedBlock
+        self.block = block
+        self.blockHash = blockHash
+        self.sources = sources
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditorPlace: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditorPlace: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditorPlace {
+        return
+            try PqzSecondAuditorPlace(
+                chain: FfiConverterString.read(from: &buf), 
+                chainUid: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                entryRef: FfiConverterString.read(from: &buf), 
+                landedBlock: FfiConverterUInt64.read(from: &buf), 
+                block: FfiConverterUInt64.read(from: &buf), 
+                blockHash: FfiConverterString.read(from: &buf), 
+                sources: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondAuditorPlace, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.chainUid, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.entryRef, into: &buf)
+        FfiConverterUInt64.write(value.landedBlock, into: &buf)
+        FfiConverterUInt64.write(value.block, into: &buf)
+        FfiConverterString.write(value.blockHash, into: &buf)
+        FfiConverterSequenceString.write(value.sources, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorPlace_lift(_ buf: RustBuffer) throws -> PqzSecondAuditorPlace {
+    return try FfiConverterTypePqzSecondAuditorPlace.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorPlace_lower(_ value: PqzSecondAuditorPlace) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditorPlace.lower(value)
+}
+
+
+/**
+ * One payment as its second auditor reads it (SAU-0042).
+ */
+public struct PqzSecondAuditorRead: Equatable, Hashable {
+    public var place: PqzSecondAuditorPlace
+    /**
+     * `None`: a payout of the pool, which names no payer
+     */
+    public var payer: PqzSecondAuditorPayer?
+    /**
+     * the payment's reference, 32 bytes; 0: the payer gave none, and this payment is not told from an equal one
+     */
+    public var payId: String
+    /**
+     * the legs the second auditor has a copy of, each with its amount; an unreadable copy is no 0
+     */
+    public var legs: [PqzAuditLeg]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(place: PqzSecondAuditorPlace, 
+        /**
+         * `None`: a payout of the pool, which names no payer
+         */payer: PqzSecondAuditorPayer?, 
+        /**
+         * the payment's reference, 32 bytes; 0: the payer gave none, and this payment is not told from an equal one
+         */payId: String, 
+        /**
+         * the legs the second auditor has a copy of, each with its amount; an unreadable copy is no 0
+         */legs: [PqzAuditLeg]) {
+        self.place = place
+        self.payer = payer
+        self.payId = payId
+        self.legs = legs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditorRead: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditorRead: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditorRead {
+        return
+            try PqzSecondAuditorRead(
+                place: FfiConverterTypePqzSecondAuditorPlace.read(from: &buf), 
+                payer: FfiConverterOptionTypePqzSecondAuditorPayer.read(from: &buf), 
+                payId: FfiConverterString.read(from: &buf), 
+                legs: FfiConverterSequenceTypePqzAuditLeg.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondAuditorRead, into buf: inout [UInt8]) {
+        FfiConverterTypePqzSecondAuditorPlace.write(value.place, into: &buf)
+        FfiConverterOptionTypePqzSecondAuditorPayer.write(value.payer, into: &buf)
+        FfiConverterString.write(value.payId, into: &buf)
+        FfiConverterSequenceTypePqzAuditLeg.write(value.legs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorRead_lift(_ buf: RustBuffer) throws -> PqzSecondAuditorRead {
+    return try FfiConverterTypePqzSecondAuditorRead.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorRead_lower(_ value: PqzSecondAuditorRead) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditorRead.lower(value)
+}
+
+
+/**
+ * One entry for its second auditor to read.
+ */
+public struct PqzSecondAuditorReadRequest: Equatable, Hashable {
+    /**
+     * the second auditor's UA key (`KeyRef::Ua`)
+     */
+    public var secondAuditor: KeyRef
+    public var chain: String
+    public var token: String
+    /**
+     * the payment's reference, as the list gives it
+     */
+    public var entryRef: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the second auditor's UA key (`KeyRef::Ua`)
+         */secondAuditor: KeyRef, chain: String, token: String, 
+        /**
+         * the payment's reference, as the list gives it
+         */entryRef: String) {
+        self.secondAuditor = secondAuditor
+        self.chain = chain
+        self.token = token
+        self.entryRef = entryRef
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditorReadRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditorReadRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditorReadRequest {
+        return
+            try PqzSecondAuditorReadRequest(
+                secondAuditor: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                entryRef: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondAuditorReadRequest, into buf: inout [UInt8]) {
+        FfiConverterTypeKeyRef.write(value.secondAuditor, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.entryRef, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorReadRequest_lift(_ buf: RustBuffer) throws -> PqzSecondAuditorReadRequest {
+    return try FfiConverterTypePqzSecondAuditorReadRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorReadRequest_lower(_ value: PqzSecondAuditorReadRequest) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditorReadRequest.lower(value)
+}
+
+
+/**
+ * What a payment with a second auditor will do, for the person to see before anything is proven.
+ */
+public struct PqzSecondReview: Equatable, Hashable {
+    /**
+     * the payment, the token's auditor, and every statement on the second one (`secondAuditor.…`)
+     */
+    public var fields: [ReviewField]
+    /**
+     * what [`PqzSecondAuditor::confirm`] takes once the person has seen all of it
+     */
+    public var confirm: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the payment, the token's auditor, and every statement on the second one (`secondAuditor.…`)
+         */fields: [ReviewField], 
+        /**
+         * what [`PqzSecondAuditor::confirm`] takes once the person has seen all of it
+         */confirm: String) {
+        self.fields = fields
+        self.confirm = confirm
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzSecondReview: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondReview: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondReview {
+        return
+            try PqzSecondReview(
+                fields: FfiConverterSequenceTypeReviewField.read(from: &buf), 
+                confirm: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzSecondReview, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeReviewField.write(value.fields, into: &buf)
+        FfiConverterString.write(value.confirm, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondReview_lift(_ buf: RustBuffer) throws -> PqzSecondReview {
+    return try FfiConverterTypePqzSecondReview.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondReview_lower(_ value: PqzSecondReview) -> RustBuffer {
+    return FfiConverterTypePqzSecondReview.lower(value)
 }
 
 
@@ -28834,6 +30003,11 @@ public struct PqzTaxPayment: Equatable, Hashable {
      * is decrypted under that key. Shown to the holder before; none: not given
      */
     public var acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?
+    /**
+     * a second auditor for this payment, named by the payer alone (SAU-0070): [`PqzTaxReview::second`] is what it will do, and the
+     * payment takes its word. It names no reference of its own: the payment's is the one
+     */
+    public var secondAuditor: PqzSecondAuditor?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -28859,7 +30033,11 @@ public struct PqzTaxPayment: Equatable, Hashable {
         /**
          * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
          * is decrypted under that key. Shown to the holder before; none: not given
-         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil) {
+         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil, 
+        /**
+         * a second auditor for this payment, named by the payer alone (SAU-0070): [`PqzTaxReview::second`] is what it will do, and the
+         * payment takes its word. It names no reference of its own: the payment's is the one
+         */secondAuditor: PqzSecondAuditor? = nil) {
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -28876,6 +30054,7 @@ public struct PqzTaxPayment: Equatable, Hashable {
         self.readAgreed = readAgreed
         self.paidConfirmed = paidConfirmed
         self.acceptTokenKeyExposure = acceptTokenKeyExposure
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -28909,7 +30088,8 @@ public struct FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer {
                 readWith: FfiConverterSequenceString.read(from: &buf), 
                 readAgreed: FfiConverterBool.read(from: &buf), 
                 paidConfirmed: FfiConverterSequenceString.read(from: &buf), 
-                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf)
+                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf), 
+                secondAuditor: FfiConverterOptionTypePqzSecondAuditor.read(from: &buf)
         )
     }
 
@@ -28930,6 +30110,7 @@ public struct FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer {
         FfiConverterBool.write(value.readAgreed, into: &buf)
         FfiConverterSequenceString.write(value.paidConfirmed, into: &buf)
         FfiConverterOptionTypeAcceptPqzTokenKeyExposure.write(value.acceptTokenKeyExposure, into: &buf)
+        FfiConverterOptionTypePqzSecondAuditor.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -29210,6 +30391,10 @@ public struct PqzTaxReview: Equatable, Hashable {
      * payment's own name
      */
     public var paid: [String]
+    /**
+     * of a payment with a second auditor: everything it will do, for the person to confirm; `None` beside `fit` or `paid`
+     */
+    public var second: PqzSecondReview?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -29227,10 +30412,14 @@ public struct PqzTaxReview: Equatable, Hashable {
          * back in `paid_confirmed`: the prepare is `PayIdPaid` until all are, and `fit` says nothing yet. Beside a landed one, each
          * operation of this payment whose own nonce another call spent is here too. What was pruned of a payment is here by the
          * payment's own name
-         */paid: [String]) {
+         */paid: [String], 
+        /**
+         * of a payment with a second auditor: everything it will do, for the person to confirm; `None` beside `fit` or `paid`
+         */second: PqzSecondReview? = nil) {
         self.fit = fit
         self.warnings = warnings
         self.paid = paid
+        self.second = second
     }
 
     
@@ -29251,7 +30440,8 @@ public struct FfiConverterTypePqzTaxReview: FfiConverterRustBuffer {
             try PqzTaxReview(
                 fit: FfiConverterOptionTypeTaxFit.read(from: &buf), 
                 warnings: FfiConverterSequenceTypeReviewField.read(from: &buf), 
-                paid: FfiConverterSequenceString.read(from: &buf)
+                paid: FfiConverterSequenceString.read(from: &buf), 
+                second: FfiConverterOptionTypePqzSecondReview.read(from: &buf)
         )
     }
 
@@ -29259,6 +30449,7 @@ public struct FfiConverterTypePqzTaxReview: FfiConverterRustBuffer {
         FfiConverterOptionTypeTaxFit.write(value.fit, into: &buf)
         FfiConverterSequenceTypeReviewField.write(value.warnings, into: &buf)
         FfiConverterSequenceString.write(value.paid, into: &buf)
+        FfiConverterOptionTypePqzSecondReview.write(value.second, into: &buf)
     }
 }
 
@@ -29759,6 +30950,11 @@ public struct PqzTransferMulti: Equatable, Hashable {
      * is decrypted under that key. Shown to the holder before; none: not given
      */
     public var acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?
+    /**
+     * a second auditor for this payment, named by the payer alone ([`super::Confidential::pqz_transfer_second_auditor_review`] first):
+     * 1, 2, 4 or 8 payees, the decoys among them; `decoy_fee` is 0 for one
+     */
+    public var secondAuditor: PqzSecondAuditor?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -29770,7 +30966,11 @@ public struct PqzTransferMulti: Equatable, Hashable {
         /**
          * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
          * is decrypted under that key. Shown to the holder before; none: not given
-         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil) {
+         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil, 
+        /**
+         * a second auditor for this payment, named by the payer alone ([`super::Confidential::pqz_transfer_second_auditor_review`] first):
+         * 1, 2, 4 or 8 payees, the decoys among them; `decoy_fee` is 0 for one
+         */secondAuditor: PqzSecondAuditor? = nil) {
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -29783,6 +30983,7 @@ public struct PqzTransferMulti: Equatable, Hashable {
         self.envelope = envelope
         self.rebuilds = rebuilds
         self.acceptTokenKeyExposure = acceptTokenKeyExposure
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -29812,7 +31013,8 @@ public struct FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer {
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
                 rebuilds: FfiConverterOptionString.read(from: &buf), 
-                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf)
+                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf), 
+                secondAuditor: FfiConverterOptionTypePqzSecondAuditor.read(from: &buf)
         )
     }
 
@@ -29829,6 +31031,7 @@ public struct FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer {
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
         FfiConverterOptionString.write(value.rebuilds, into: &buf)
         FfiConverterOptionTypeAcceptPqzTokenKeyExposure.write(value.acceptTokenKeyExposure, into: &buf)
+        FfiConverterOptionTypePqzSecondAuditor.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -33053,6 +34256,11 @@ public struct SubmitQuote: Equatable, Hashable {
     public var gasFrom: GasSources?
     public var maxFeePerGas: String
     public var maxPriorityFeePerGas: String
+    /**
+     * the gas limit times the maximum fee, with an L1 data fee beside it. Empty: known only once the proof is made, on a chain
+     * whose fee parameters could not be read (`L1Fee::Linea`): `submit` then answers the cost for a second confirmation
+     * ([`Op::raised_quote`](crate::op::Op::raised_quote))
+     */
     public var maxCost: String
     /**
      * the operation's own fee to its relayer, as signed
@@ -33097,7 +34305,12 @@ public struct SubmitQuote: Equatable, Hashable {
         /**
          * where `gas` came from, its base part and its verify part each (owner 2026-11-19, part 3b): the chain's measured rows,
          * a module table, the reference table; the app's figure or a native send's estimate for both
-         */gasFrom: GasSources?, maxFeePerGas: String, maxPriorityFeePerGas: String, maxCost: String, 
+         */gasFrom: GasSources?, maxFeePerGas: String, maxPriorityFeePerGas: String, 
+        /**
+         * the gas limit times the maximum fee, with an L1 data fee beside it. Empty: known only once the proof is made, on a chain
+         * whose fee parameters could not be read (`L1Fee::Linea`): `submit` then answers the cost for a second confirmation
+         * ([`Op::raised_quote`](crate::op::Op::raised_quote))
+         */maxCost: String, 
         /**
          * the operation's own fee to its relayer, as signed
          */feeToRelayer: String, 
@@ -54139,7 +55352,7 @@ public enum L1Fee: Equatable, Hashable {
     case inEstimate
     /**
      * the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
-     * transaction, never below the chain's own
+     * transaction, never below the chain's own, and a decrypting operation's quote is priced from the newest block's header
      */
     case linea
 
@@ -57223,6 +58436,102 @@ public func FfiConverterTypePqzReceivedFrom_lower(_ value: PqzReceivedFrom) -> R
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * What a payment with a second auditor is.
+ */
+
+public enum PqzSecondAuditorForm: Equatable, Hashable {
+    
+    /**
+     * from a balance, to one recipient or several
+     */
+    case transfer
+    /**
+     * from a balance, with tax
+     */
+    case taxed
+    /**
+     * a hidden payout of the token's pool
+     */
+    case poolWithdraw
+    /**
+     * a taxed payment from the token's pool
+     */
+    case poolTaxed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzSecondAuditorForm: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzSecondAuditorForm: FfiConverterRustBuffer {
+    typealias SwiftType = PqzSecondAuditorForm
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzSecondAuditorForm {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .transfer
+        
+        case 2: return .taxed
+        
+        case 3: return .poolWithdraw
+        
+        case 4: return .poolTaxed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzSecondAuditorForm, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .transfer:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .taxed:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .poolWithdraw:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .poolTaxed:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorForm_lift(_ buf: RustBuffer) throws -> PqzSecondAuditorForm {
+    return try FfiConverterTypePqzSecondAuditorForm.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzSecondAuditorForm_lower(_ value: PqzSecondAuditorForm) -> RustBuffer {
+    return FfiConverterTypePqzSecondAuditorForm.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * What is paid.
  */
 
@@ -58812,31 +60121,26 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case SecondAuditorFormUnsupported(message: String)
     
     /**
-     * A taxed payment that is not built, by the names of its rule (PTX-0012).
-     */
-    case Tax(message: String)
-    
-    /**
-     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
-     * compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
-     * CLI-SDK-0042).
+     * A taxed payment above a limit of the connected chain, a Zether multi transfer whose compact entry is not, or a payment with a
+     * second auditor above one, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+     * CLI-SDK-0042, SAU-0070).
      */
     case TxExceedsChainLimit(message: String)
     
     /**
-     * A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
-     * it. The operations that say so, all of which are handed back (OPL-0010, 8).
+     * A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed it. The
+     * operations that say so, all of which are handed back (OPL-0010, 8).
      */
     case PayIdPaid(message: String)
     
     /**
-     * The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
-     * and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+     * The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account and index
+     * among them. The way out is another account index (spec §7; CTR-UA-0016).
      */
     case RegistrationPqzKeyInUse(message: String)
     
     /**
-     * The token's own name (SAU-0004): no registered, listed or shared Zether key of the second auditor, this UA (`0x` hex).
+     * The token's own name (SAU-0004): the second auditor has no key where the token reads one, and which one is missing (SAU-0027).
      */
     case SecondAuditorKeyMissing(message: String)
     
@@ -58850,6 +60154,30 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
      * never replaced, before anything is drawn or signed (SAU-0070).
      */
     case HiddenFeeUnfit(message: String)
+    
+    /**
+     * The token's own name (SAU-0022): more payees than it takes in one payment with both auditors, by its view and no other list. A
+     * larger payment is several payments, each with a signature, a proof and a landing of its own; the SDK splits none.
+     */
+    case SecondAuditorPayeesOverCap(message: String)
+    
+    /**
+     * The token's own name: a form of a payment with a second auditor that this token does not take (SAU-0030, SAU-0070): several payees
+     * on a token with the sealed opening, a number of payees no proof is made for, a token of the other proof system.
+     */
+    case OpUnsupported(message: String)
+    
+    /**
+     * What the operation costs is above the cost the person confirmed, on a chain whose fees follow the signed call
+     * (`L1Fee::Linea`): nothing was sent. The new quote, to confirm in its turn; an operation's is also
+     * [`crate::op::Op::raised_quote`]'s.
+     */
+    case QuoteRaised(message: String)
+    
+    /**
+     * A taxed payment that is not built, by the names of its rule (PTX-0012).
+     */
+    case Tax(message: String)
     
     /**
      * A `scaas-ua` wallet error, by its own code.
@@ -59572,47 +60900,59 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 169: return .Tax(
+        case 169: return .TxExceedsChainLimit(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 170: return .TxExceedsChainLimit(
+        case 170: return .PayIdPaid(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 171: return .PayIdPaid(
+        case 171: return .RegistrationPqzKeyInUse(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 172: return .RegistrationPqzKeyInUse(
+        case 172: return .SecondAuditorKeyMissing(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 173: return .SecondAuditorKeyMissing(
+        case 173: return .SecondAuditorAsParty(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 174: return .SecondAuditorAsParty(
+        case 174: return .HiddenFeeUnfit(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 175: return .HiddenFeeUnfit(
+        case 175: return .SecondAuditorPayeesOverCap(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 176: return .Ua(
+        case 176: return .OpUnsupported(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 177: return .Rpc(
+        case 177: return .QuoteRaised(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 178: return .Qr(
+        case 178: return .Tax(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 179: return .PayEnvelopeNoKey(
+        case 179: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 180: return .Rpc(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 181: return .Qr(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 182: return .PayEnvelopeNoKey(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -59963,28 +61303,34 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(167))
         case .SecondAuditorFormUnsupported(_ /* message is ignored*/):
             writeInt(&buf, Int32(168))
-        case .Tax(_ /* message is ignored*/):
-            writeInt(&buf, Int32(169))
         case .TxExceedsChainLimit(_ /* message is ignored*/):
-            writeInt(&buf, Int32(170))
+            writeInt(&buf, Int32(169))
         case .PayIdPaid(_ /* message is ignored*/):
-            writeInt(&buf, Int32(171))
+            writeInt(&buf, Int32(170))
         case .RegistrationPqzKeyInUse(_ /* message is ignored*/):
-            writeInt(&buf, Int32(172))
+            writeInt(&buf, Int32(171))
         case .SecondAuditorKeyMissing(_ /* message is ignored*/):
-            writeInt(&buf, Int32(173))
+            writeInt(&buf, Int32(172))
         case .SecondAuditorAsParty(_ /* message is ignored*/):
-            writeInt(&buf, Int32(174))
+            writeInt(&buf, Int32(173))
         case .HiddenFeeUnfit(_ /* message is ignored*/):
+            writeInt(&buf, Int32(174))
+        case .SecondAuditorPayeesOverCap(_ /* message is ignored*/):
             writeInt(&buf, Int32(175))
-        case .Ua(_ /* message is ignored*/):
+        case .OpUnsupported(_ /* message is ignored*/):
             writeInt(&buf, Int32(176))
-        case .Rpc(_ /* message is ignored*/):
+        case .QuoteRaised(_ /* message is ignored*/):
             writeInt(&buf, Int32(177))
-        case .Qr(_ /* message is ignored*/):
+        case .Tax(_ /* message is ignored*/):
             writeInt(&buf, Int32(178))
-        case .PayEnvelopeNoKey(_ /* message is ignored*/):
+        case .Ua(_ /* message is ignored*/):
             writeInt(&buf, Int32(179))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(180))
+        case .Qr(_ /* message is ignored*/):
+            writeInt(&buf, Int32(181))
+        case .PayEnvelopeNoKey(_ /* message is ignored*/):
+            writeInt(&buf, Int32(182))
 
         
         }
@@ -64630,6 +65976,102 @@ fileprivate struct FfiConverterOptionTypePqzReceivedTax: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypePqzSecondAuditor: FfiConverterRustBuffer {
+    typealias SwiftType = PqzSecondAuditor?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzSecondAuditor.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzSecondAuditor.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePqzSecondAuditorOf: FfiConverterRustBuffer {
+    typealias SwiftType = PqzSecondAuditorOf?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzSecondAuditorOf.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzSecondAuditorOf.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePqzSecondAuditorPayer: FfiConverterRustBuffer {
+    typealias SwiftType = PqzSecondAuditorPayer?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzSecondAuditorPayer.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzSecondAuditorPayer.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePqzSecondReview: FfiConverterRustBuffer {
+    typealias SwiftType = PqzSecondReview?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzSecondReview.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzSecondReview.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypePqzTaxSentAmounts: FfiConverterRustBuffer {
     typealias SwiftType = PqzTaxSentAmounts?
 
@@ -66678,6 +68120,31 @@ fileprivate struct FfiConverterSequenceTypePqzReceived: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypePqzReceived.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePqzSecondAuditorEntry: FfiConverterRustBuffer {
+    typealias SwiftType = [PqzSecondAuditorEntry]
+
+    public static func write(_ value: [PqzSecondAuditorEntry], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePqzSecondAuditorEntry.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PqzSecondAuditorEntry] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PqzSecondAuditorEntry]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePqzSecondAuditorEntry.read(from: &buf))
         }
         return seq
     }
@@ -69437,7 +70904,19 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer() != 51230) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review() != 17218) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_received() != 9411) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose() != 28295) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list() != 11168) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read() != 44678) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm() != 47628) {
@@ -69462,6 +70941,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent() != 60923) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review() != 19467) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over() != 45706) {
@@ -69867,6 +71349,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_quote_with_gas() != 30578) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_raised_quote() != 29062) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_refusal() != 33165) {

@@ -3,8 +3,27 @@
 //! nothing but what a comment beside one names; the layers below pass through by their own codes (`Ua`, `Rpc`). `BroadcastRejected` is not an error (an outcome of
 //! `scaas-rpc`'s send, shown in an operation's state), so no variant has that name.
 
+/// The code of an own variant: its name, or the one it was given where the chain's other sides name it otherwise.
+macro_rules! own_code {
+    ($v:ident) => {
+        stringify!($v)
+    };
+    ($v:ident $c:literal) => {
+        $c
+    };
+}
+
+/// A second auditor without the key the token reads (SAU-0027).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SecondAuditorNoKey {
+    /// `0x` hex
+    pub ua: String,
+    /// the registration that is missing, in words
+    pub registration: String,
+}
+
 macro_rules! own_codes {
-    ($($(#[$m:meta])* $v:ident $(($t:ty))?,)*) => {
+    ($($(#[$m:meta])* $v:ident $(($t:ty))? $(= $c:literal)?,)*) => {
         /// An SDK error. `Display` is the code; no variant carries an input, a URL, a body, a key or a ciphertext.
         #[non_exhaustive]
         // a binding sees each variant by name, its message the code (`Ua` / `Rpc`: the layer's own code)
@@ -13,24 +32,6 @@ macro_rules! own_codes {
             $($(#[$m])* $v $(($t))?,)*
             /// A taxed payment that is not built, by the names of its rule (PTX-0012).
             Tax(scaas_ua::tax::TaxRefusal),
-            /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
-            /// compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
-            /// CLI-SDK-0042).
-            TxExceedsChainLimit(Box<crate::tax::fit::TaxFit>),
-            /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
-            /// it. The operations that say so, all of which are handed back (OPL-0010, 8).
-            PayIdPaid(Vec<String>),
-            /// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
-            /// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
-            RegistrationPqzKeyInUse(String),
-            /// The token's own name (SAU-0004): no registered, listed or shared Zether key of the second auditor, this UA (`0x` hex).
-            SecondAuditorKeyMissing(String),
-            /// The token's own name (SAU-0004): the second auditor, this UA (`0x` hex), is a party of the payment.
-            SecondAuditorAsParty(String),
-            /// A payment with a hidden fee above a limit of the connected chain that the same payment with a public fee is under: refused,
-            /// never replaced, before anything is drawn or signed (SAU-0070).
-            #[cfg(feature = "zether")]
-            HiddenFeeUnfit(Box<crate::confidential::HiddenFeeFit>),
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
@@ -44,17 +45,11 @@ macro_rules! own_codes {
 
         /// An own code is its bare name, whatever it carries: a value is read from the variant, never from a text.
         impl std::fmt::Debug for SdkError {
+            #[allow(unused_doc_comments)]
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 let (name, of): (_, &dyn std::fmt::Debug) = match self {
-                    $(SdkError::$v { .. } => return f.write_str(stringify!($v)),)*
+                    $($(#[$m])* SdkError::$v { .. } => return f.write_str(own_code!($v $($c)?)),)*
                     SdkError::Tax(e) => ("Tax", e),
-                    SdkError::TxExceedsChainLimit(e) => ("TxExceedsChainLimit", e),
-                    SdkError::PayIdPaid(e) => ("PayIdPaid", e),
-                    SdkError::RegistrationPqzKeyInUse(e) => ("RegistrationPqzKeyInUse", e),
-                    SdkError::SecondAuditorKeyMissing(e) => ("SecondAuditorKeyMissing", e),
-                    SdkError::SecondAuditorAsParty(e) => ("SecondAuditorAsParty", e),
-                    #[cfg(feature = "zether")]
-                    SdkError::HiddenFeeUnfit(e) => ("HiddenFeeUnfit", e),
                     SdkError::Ua(e) => ("Ua", e),
                     SdkError::Rpc(e) => ("Rpc", e),
                     #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -66,22 +61,18 @@ macro_rules! own_codes {
         }
 
         /// The SDK's own codes, in declaration order.
-        pub const OWN_CODES: &[&str] = &[$(stringify!($v),)*];
+        // a row's `cfg` is its code's too; its text is the variant's alone
+        #[allow(unused_doc_comments)]
+        pub const OWN_CODES: &[&str] = &[$($(#[$m])* own_code!($v $($c)?),)*];
 
         #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
         impl SdkError {
             /// The stable code: the variant's name, or the lower layer's code.
+            #[allow(unused_doc_comments)]
             pub fn code(&self) -> &'static str {
                 match self {
-                    $(SdkError::$v { .. } => stringify!($v),)*
+                    $($(#[$m])* SdkError::$v { .. } => own_code!($v $($c)?),)*
                     SdkError::Tax(e) => e.name(),
-                    SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
-                    SdkError::PayIdPaid(_) => "PayIdPaid",
-                    SdkError::RegistrationPqzKeyInUse(_) => "RegistrationPqzKeyInUse",
-                    SdkError::SecondAuditorKeyMissing(_) => "SecondAuditorKeyMissing",
-                    SdkError::SecondAuditorAsParty(_) => "SecondAuditorAsParty",
-                    #[cfg(feature = "zether")]
-                    SdkError::HiddenFeeUnfit(_) => "HiddenFeeUnfit",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
                     #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -92,8 +83,9 @@ macro_rules! own_codes {
                 }
             }
             /// Every own variant, for the tests of the names.
+            #[allow(unused_doc_comments)]
             pub fn own_variants() -> Vec<SdkError> {
-                vec![$(SdkError::$v $((<$t>::default()))?,)*]
+                Vec::from([$($(#[$m])* SdkError::$v $((<$t>::default()))?,)*])
             }
         }
     };
@@ -411,6 +403,34 @@ own_codes! {
     SecondAuditorRequired,
     /// SAU-0070: a call that has no form with a second auditor (a pool deposit, a burn, an unshield, a public withdraw).
     SecondAuditorFormUnsupported,
+    /// A taxed payment above a limit of the connected chain, a Zether multi transfer whose compact entry is not, or a payment with a
+    /// second auditor above one, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+    /// CLI-SDK-0042, SAU-0070).
+    TxExceedsChainLimit(Box<crate::tax::fit::TaxFit>) = "TX_EXCEEDS_CHAIN_LIMIT",
+    /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed it. The
+    /// operations that say so, all of which are handed back (OPL-0010, 8).
+    PayIdPaid(Vec<String>),
+    /// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account and index
+    /// among them. The way out is another account index (spec §7; CTR-UA-0016).
+    RegistrationPqzKeyInUse(String),
+    /// The token's own name (SAU-0004): the second auditor has no key where the token reads one, and which one is missing (SAU-0027).
+    SecondAuditorKeyMissing(SecondAuditorNoKey),
+    /// The token's own name (SAU-0004): the second auditor, this UA (`0x` hex), is a party of the payment.
+    SecondAuditorAsParty(String),
+    /// A payment with a hidden fee above a limit of the connected chain that the same payment with a public fee is under: refused,
+    /// never replaced, before anything is drawn or signed (SAU-0070).
+    HiddenFeeUnfit(Box<crate::tax::fit::HiddenFeeFit>),
+    /// The token's own name (SAU-0022): more payees than it takes in one payment with both auditors, by its view and no other list. A
+    /// larger payment is several payments, each with a signature, a proof and a landing of its own; the SDK splits none.
+    SecondAuditorPayeesOverCap(crate::tax::fit::PayeesOverCap),
+    /// The token's own name: a form of a payment with a second auditor that this token does not take (SAU-0030, SAU-0070): several payees
+    /// on a token with the sealed opening, a number of payees no proof is made for, a token of the other proof system.
+    OpUnsupported,
+    /// What the operation costs is above the cost the person confirmed, on a chain whose fees follow the signed call
+    /// (`L1Fee::Linea`): nothing was sent. The new quote, to confirm in its turn; an operation's is also
+    /// [`crate::op::Op::raised_quote`]'s.
+    #[cfg(feature = "evm")]
+    QuoteRaised(Box<crate::op::SubmitQuote>),
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

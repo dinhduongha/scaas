@@ -264,6 +264,10 @@ name = "confidential_pqz"
 required-features = ["pqz"]
 
 [[test]]
+name = "confidential_second"
+required-features = ["pqz"]
+
+[[test]]
 name = "confidential_pqz_pool"
 required-features = ["pqz", "pqz-set-n2304-kmax4096"]
 

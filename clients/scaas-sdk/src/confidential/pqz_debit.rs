@@ -30,6 +30,7 @@
 use super::pqz::{field as sfield, hash_carry, read, PqzRead};
 use super::pqz_key::{AcceptPqzTokenKeyExposure, HolderKey, Opens};
 use super::pqz_pool::ask;
+use super::pqz_second::PqzSecondAuditor;
 use super::verdict::PqzVerdictRequest;
 use crate::op::rebuild::{self, attempt, payment_words, reopened, Owed};
 use crate::op::{
@@ -122,6 +123,11 @@ pub struct PqzTransferMulti {
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     #[serde(default)]
     pub accept_token_key_exposure: Option<AcceptPqzTokenKeyExposure>,
+    /// a second auditor for this payment, named by the payer alone ([`super::Confidential::pqz_transfer_second_auditor_review`] first):
+    /// 1, 2, 4 or 8 payees, the decoys among them; `decoy_fee` is 0 for one
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub second_auditor: Option<PqzSecondAuditor>,
 }
 
 /// `UAPqzUnshield`: `amount` out of the holder's account to `recipient` (a 32-byte id: a padded address or a registered UA).
@@ -496,6 +502,14 @@ impl super::Confidential {
         name: &'static str,
         r: PqzTransferMulti,
     ) -> Result<Arc<Prepared>, SdkError> {
+        if r.second_auditor.is_some() {
+            let (sdk, compact) = (self.sdk.clone(), name == "UAPqzTransferCompact");
+            let done = async move { super::pqz_second::transfer(&sdk, r, compact, false).await };
+            return match self.sdk.spawn(done).await? {
+                super::pqz_second::Done::Built(p) => Ok(p),
+                super::pqz_second::Done::Shown(_) => Err(SdkError::Internal),
+            };
+        }
         let mut legs = Vec::with_capacity(r.legs.len());
         let mut review = Vec::new();
         for (i, l) in r.legs.iter().enumerate() {
@@ -604,7 +618,7 @@ impl super::Confidential {
                     *legs = match &kept {
                         // ABS-0007 with CTR-UA-0029: who saw two draws would read the payees as the legs both have
                         Some(k) => owing(k, legs),
-                        None => drawn(&sdk, &key, of, legs, *decoys).await?,
+                        None => drawn(&sdk, &key, of, legs, *decoys, &[]).await?,
                     };
                 }
                 let pk = key.own_pk();
@@ -662,6 +676,8 @@ impl super::Confidential {
                 if offchain {
                     reads = reads.with_check(&sdk, &d.chain, &t).await?;
                 }
+                // before its figure: the rows of a token with the opening are its own
+                let mut reads = reads.sealed(sfield(&r.slot0, "pqzOpening") == 1);
                 // CLI-SDK-0042: an operation no block takes is refused before the decryption and the proof
                 let mut shape = json!({"mode": e.mode, "fee": e.fee});
                 match &d.form {
@@ -918,9 +934,7 @@ impl super::Confidential {
                         target: None,
                     },
                     None,
-                    reads
-                        .sealed(sfield(&r.slot0, "pqzOpening") == 1)
-                        .hash_carry(hash_carry(&r.slot0)),
+                    reads.hash_carry(hash_carry(&r.slot0)),
                     verdict,
                 )?;
                 if !variants.is_empty() {
@@ -943,13 +957,14 @@ impl super::Confidential {
 /// lists ([`crate::line::decoy_lists`], each key once), never the holder `ua`, a real recipient or (core-l0 F-2) the token's auditor
 /// when the transfer carries its copies, of amount 0, then every leg's position shuffled; both draws by the facade's
 /// `pickDecoys` (its CSPRNG), on public data only. The whole list is the candidates, so the exclusion needs no larger sample.
-/// A payment built again draws nothing: its legs are its earlier attempt's ([`drawn`]'s caller).
-async fn drawn(
+/// `never` are the payment's other parties, no decoy of it. A payment built again draws nothing: its legs are its earlier attempt's ([`drawn`]'s caller).
+pub(super) async fn drawn(
     sdk: &Sdk,
     key: &HolderKey,
     (chain, token, ua): (&str, &str, &W),
     legs: &[(W, u64)],
     decoys: u32,
+    never: &[W],
 ) -> Result<Vec<(W, u64)>, SdkError> {
     let real: Vec<W> = legs.iter().map(|l| l.0).collect();
     let mut all = real.clone();
@@ -958,6 +973,7 @@ async fn drawn(
         let cands = crate::line::distinct_by_key(&crate::line::decoy_lists(&pool, registry).await?);
         let mut exclude = vec![*ua];
         exclude.extend(&real);
+        exclude.extend(never);
         exclude.extend(super::pqz::auditor_party(sdk, chain, token).await?);
         let count = usize::try_from(decoys).map_err(|_| SdkError::Argument)?;
         all.extend(picked(sdk, key, &cands, &exclude, count).await?);
@@ -967,7 +983,7 @@ async fn drawn(
 }
 
 /// The legs `order`, each with what `legs` owe it: a decoy, 0.
-fn owing(order: &[W], legs: &[(W, u64)]) -> Vec<(W, u64)> {
+pub(super) fn owing(order: &[W], legs: &[(W, u64)]) -> Vec<(W, u64)> {
     let owes = |u: &W| legs.iter().find(|l| l.0 == *u).map_or((*u, 0), |l| *l);
     order.iter().map(owes).collect()
 }

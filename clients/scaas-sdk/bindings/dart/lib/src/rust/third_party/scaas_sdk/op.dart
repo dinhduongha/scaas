@@ -135,6 +135,13 @@ abstract class Op implements RustOpaqueInterface {
     required BigInt gas,
   });
 
+  /// The quote that waits for the person's confirmation, of an operation that would cost more than what was confirmed on a chain
+  /// whose fees follow the signed call (`L1Fee::Linea`; docs/clients/scaas-sdk.md#linea-local-quote): its refusal is
+  /// `QuoteRaised`, nothing was sent, and it goes out by [`Op::resend`] with this quote. An endpoint has seen the signed call, so
+  /// whoever holds it may still land it: the operation holds its lane's nonce until a chain fact ends it. `None`: no quote
+  /// waits. `Argument`: no such operation.
+  Future<SubmitQuote?> raisedQuote({required String op});
+
   /// Why a self-relay's simulation refused the operation (`InFlight { SimRefused }`; the wave-2 fix round's EXTRA (i)): the
   /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
   /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
@@ -168,6 +175,7 @@ abstract class Op implements RustOpaqueInterface {
   /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
   /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
   /// [`Op::follow_imported`]): `Argument`.
+  /// On a `Linea` chain a cost above `quote.max_cost` is `QuoteRaised` with the new quote: nothing sent, the row kept.
   /// A pool entry that names no sender goes from another own account than the one that sent it only by [`Op::resend_linked`]
   /// (`ConfirmationMissing` here).
   /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
@@ -228,7 +236,9 @@ abstract class Op implements RustOpaqueInterface {
   /// owner 2026-11-19, ruling A); the simulation of a self-relay and the send run on and report as `Event::OpState`. An
   /// `OFFCHAIN` PQZ debit's verdict is asked after the write: refused, unreachable, or its payer transaction refused at the
   /// attach, the row's id is answered all the same, its state `InFlight { VerdictPending }` and `Op::refusal` the code,
-  /// nothing sent (module doc; core-l0 G-1). An `Err` means nothing was written or sent (a signature made before a failed
+  /// nothing sent (module doc; core-l0 G-1). So is a self-relay on a `Linea` chain that costs more than `quote.max_cost`: its
+  /// state is `InFlight { SimRefused }`, `Op::refusal` `QuoteRaised`, and [`Op::raised_quote`] the quote to confirm by
+  /// [`Op::resend`] (docs/clients/scaas-sdk.md#linea-local-quote). An `Err` means nothing was written or sent (a signature made before a failed
   /// write never leaves the SDK): `PreparedUnknown`,
   /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ChainProfileMismatch`, a store failure; a self-relay's
   /// gas recomputed from the signed calldata (owner 2026-11-19, G3: never below the quote's, its transaction sent with it)
@@ -544,6 +554,9 @@ sealed class SubmitPath with _$SubmitPath {
   /// an EIP-1559 transaction from the holder's own native EVM key, which pays the gas
   const factory SubmitPath.selfRelay({required KeyRef payer}) =
       SubmitPath_SelfRelay;
+
+  static Future<SubmitPath> default_() =>
+      ScaasSdk.instance.api.scaasSdkOpSubmitPathDefault();
 }
 
 /// A quote the user confirms (spec §13.3); `submit` takes exactly it. Amounts are decimal strings of wei.
@@ -573,6 +586,10 @@ class SubmitQuote {
   final GasSources? gasFrom;
   final String maxFeePerGas;
   final String maxPriorityFeePerGas;
+
+  /// the gas limit times the maximum fee, with an L1 data fee beside it. Empty: known only once the proof is made, on a chain
+  /// whose fee parameters could not be read (`L1Fee::Linea`): `submit` then answers the cost for a second confirmation
+  /// ([`Op::raised_quote`](crate::op::Op::raised_quote))
   final String maxCost;
 
   /// the operation's own fee to its relayer, as signed
@@ -602,6 +619,9 @@ class SubmitQuote {
     required this.txNonce,
     required this.txType,
   });
+
+  static Future<SubmitQuote> default_() =>
+      ScaasSdk.instance.api.scaasSdkOpSubmitQuoteDefault();
 
   @override
   int get hashCode =>

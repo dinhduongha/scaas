@@ -202,6 +202,7 @@ async fn an_opening_tokens_holder_reads_and_debits() {
             envelope: env(),
             rebuilds: None,
             accept_token_key_exposure: None,
+            second_auditor: None,
         };
         let several = o.s.confidential().prepare_pqz_transfer_multi(several).await;
         assert_eq!(code(several), "PqzOpeningUnsupported");
@@ -211,6 +212,54 @@ async fn an_opening_tokens_holder_reads_and_debits() {
             !asked.iter().any(|r| r.contains(&hx(&account)[2..])),
             "its account"
         );
+    }
+}
+
+/// CLI-SDK-0009: a debit of a token with the opening has rows of its own. Where the chain has those of a token without one alone there is no
+/// figure, neither for a transfer nor for a burn, and no transaction of the holder's own is quoted; it is prepared all the same. Control: its own row.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_opening_debit_is_priced_by_its_own_row() {
+    use scaas_sdk::confidential::PqzUnshield;
+    for (has, want) in [(false, "GasUnquoted"), (true, "Ok")] {
+        let (c, mut pr) = debit_chain(true, None).await;
+        if has {
+            let of = |b: &&mut scaas_sdk::GasBase| b.variant.as_deref() == Some("path=offchain");
+            for b in pr.gas.base.iter_mut().filter(of) {
+                b.variant = Some("path=offchain,opening=1".into());
+            }
+        }
+        let o = opened_over(false, (c, pr)).await;
+        let burn = PqzUnshield {
+            accept_token_key_exposure: None,
+            signer: signer(&o.seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            recipient: hx(&{
+                let mut to = [0u8; 32];
+                to[31] = 7;
+                to
+            }),
+            amount: "7".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+        };
+        let all = [
+            debit(&o.s, &o.seed, &o.a, 1, "100").await,
+            o.s.confidential().prepare_pqz_unshield(burn).await,
+        ];
+        for p in all {
+            let p = p.unwrap();
+            let payer = KeyRef::Native {
+                seed: o.seed.clone(),
+                network: "evm".into(),
+                index: 0,
+            };
+            let own = scaas_sdk::op::SubmitPath::SelfRelay { payer };
+            let q = o.s.op().quote(p.clone(), own).await;
+            assert_eq!(code(q), want, "{}", p.entry());
+        }
     }
 }
 

@@ -29,6 +29,8 @@ pub(crate) struct Modes {
     pub pqzh_value: bool,
     /// `poolAssocStep()`
     pub assoc_step: u8,
+    /// the payout names a second auditor: its function is the twin's own, with rows of its own under the same columns
+    pub second: bool,
 }
 
 /// A pool entry with the operation's fields its cost depends on; `delivery`: one is carried (`None`: not known to the caller).
@@ -78,6 +80,17 @@ impl Entry {
             Entry::Ragequit { .. } => "mtxPoolRagequit",
             Entry::PostAspRoot => "mtxPoolPostAspRoot",
             Entry::Exclude => "poolExclude",
+        }
+    }
+
+    /// The contract function of this entry under `m`: a payout's that names a second auditor is its twin's own (SAU-0030, SAU-0033).
+    pub(crate) fn called(self, m: &Modes) -> &'static str {
+        match self {
+            Entry::WithdrawHidden { .. } if m.second => "mtxPoolWithdrawHiddenSecondAuditor",
+            Entry::StepA { .. } if m.second => "mtxPoolWithdrawStepASecondAuditor",
+            Entry::StepB if m.second => "mtxPoolWithdrawStepBSecondAuditor",
+            Entry::PayWithTax if m.second => super::tax::ENTRY_SECOND,
+            _ => self.name(),
         }
     }
 
@@ -168,7 +181,7 @@ impl Tables<'_> {
             let dearest = (a.0.max(b.0), a.1.max(b.1));
             return Some((dearest, gas::coarser(from, &other)));
         }
-        let key = (e.name(), KIND);
+        let key = (e.called(m), KIND);
         gas::variant_gas(self.rows, self.opt_in, self.tables, key, &e.variant(m))
     }
 

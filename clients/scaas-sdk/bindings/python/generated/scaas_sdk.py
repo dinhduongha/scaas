@@ -929,7 +929,15 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer() != 51230:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review() != 17218:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_received() != 9411:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose() != 28295:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list() != 11168:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read() != 44678:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm() != 47628:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -946,6 +954,8 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match() != 5346:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent() != 60923:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review() != 19467:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over() != 45706:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -1228,6 +1238,8 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi() != 14540:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas() != 30578:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_op_raised_quote() != 29062:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_refusal() != 33165:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -3384,11 +3396,31 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer.argtypes = 
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_received.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_received.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -3439,6 +3471,12 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent.argtypes = (
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.c_int8,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_owner_roll_over.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -4230,6 +4268,11 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_op_quote_with_gas.argtypes = (
     ctypes.c_uint64,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_quote_with_gas.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_raised_quote.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_raised_quote.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_refusal.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -5712,9 +5755,21 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all.restype
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_received.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_received.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm.restype = ctypes.c_uint16
@@ -5739,6 +5794,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match.re
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over.restype = ctypes.c_uint16
@@ -6162,6 +6220,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi.restype 
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_raised_quote.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_raised_quote.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_refusal.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_refusal.restype = ctypes.c_uint16
@@ -11405,7 +11466,7 @@ class L1Fee(enum.Enum):
     LINEA = 2
     """
     the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
-    transaction, never below the chain's own
+    transaction, never below the chain's own, and a decrypting operation's quote is priced from the newest block's header
 """
     
 
@@ -19454,41 +19515,34 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.SecondAuditorFormUnsupported({})".format(repr(str(self)))
     _UniffiTempSdkError.SecondAuditorFormUnsupported = SecondAuditorFormUnsupported # type: ignore
-    class Tax(_UniffiTempSdkError):
-        """
-        A taxed payment that is not built, by the names of its rule (PTX-0012).
-"""
-        def __repr__(self):
-            return "SdkError.Tax({})".format(repr(str(self)))
-    _UniffiTempSdkError.Tax = Tax # type: ignore
     class TxExceedsChainLimit(_UniffiTempSdkError):
         """
-        `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
-        compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
-        CLI-SDK-0042).
+        A taxed payment above a limit of the connected chain, a Zether multi transfer whose compact entry is not, or a payment with a
+        second auditor above one, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+        CLI-SDK-0042, SAU-0070).
 """
         def __repr__(self):
             return "SdkError.TxExceedsChainLimit({})".format(repr(str(self)))
     _UniffiTempSdkError.TxExceedsChainLimit = TxExceedsChainLimit # type: ignore
     class PayIdPaid(_UniffiTempSdkError):
         """
-        A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
-        it. The operations that say so, all of which are handed back (OPL-0010, 8).
+        A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed it. The
+        operations that say so, all of which are handed back (OPL-0010, 8).
 """
         def __repr__(self):
             return "SdkError.PayIdPaid({})".format(repr(str(self)))
     _UniffiTempSdkError.PayIdPaid = PayIdPaid # type: ignore
     class RegistrationPqzKeyInUse(_UniffiTempSdkError):
         """
-        The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
-        and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+        The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account and index
+        among them. The way out is another account index (spec §7; CTR-UA-0016).
 """
         def __repr__(self):
             return "SdkError.RegistrationPqzKeyInUse({})".format(repr(str(self)))
     _UniffiTempSdkError.RegistrationPqzKeyInUse = RegistrationPqzKeyInUse # type: ignore
     class SecondAuditorKeyMissing(_UniffiTempSdkError):
         """
-        The token's own name (SAU-0004): no registered, listed or shared Zether key of the second auditor, this UA (`0x` hex).
+        The token's own name (SAU-0004): the second auditor has no key where the token reads one, and which one is missing (SAU-0027).
 """
         def __repr__(self):
             return "SdkError.SecondAuditorKeyMissing({})".format(repr(str(self)))
@@ -19508,6 +19562,38 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.HiddenFeeUnfit({})".format(repr(str(self)))
     _UniffiTempSdkError.HiddenFeeUnfit = HiddenFeeUnfit # type: ignore
+    class SecondAuditorPayeesOverCap(_UniffiTempSdkError):
+        """
+        The token's own name (SAU-0022): more payees than it takes in one payment with both auditors, by its view and no other list. A
+        larger payment is several payments, each with a signature, a proof and a landing of its own; the SDK splits none.
+"""
+        def __repr__(self):
+            return "SdkError.SecondAuditorPayeesOverCap({})".format(repr(str(self)))
+    _UniffiTempSdkError.SecondAuditorPayeesOverCap = SecondAuditorPayeesOverCap # type: ignore
+    class OpUnsupported(_UniffiTempSdkError):
+        """
+        The token's own name: a form of a payment with a second auditor that this token does not take (SAU-0030, SAU-0070): several payees
+        on a token with the sealed opening, a number of payees no proof is made for, a token of the other proof system.
+"""
+        def __repr__(self):
+            return "SdkError.OpUnsupported({})".format(repr(str(self)))
+    _UniffiTempSdkError.OpUnsupported = OpUnsupported # type: ignore
+    class QuoteRaised(_UniffiTempSdkError):
+        """
+        What the operation costs is above the cost the person confirmed, on a chain whose fees follow the signed call
+        (`L1Fee::Linea`): nothing was sent. The new quote, to confirm in its turn; an operation's is also
+        [`crate::op::Op::raised_quote`]'s.
+"""
+        def __repr__(self):
+            return "SdkError.QuoteRaised({})".format(repr(str(self)))
+    _UniffiTempSdkError.QuoteRaised = QuoteRaised # type: ignore
+    class Tax(_UniffiTempSdkError):
+        """
+        A taxed payment that is not built, by the names of its rule (PTX-0012).
+"""
+        def __repr__(self):
+            return "SdkError.Tax({})".format(repr(str(self)))
+    _UniffiTempSdkError.Tax = Tax # type: ignore
     class Ua(_UniffiTempSdkError):
         """
         A `scaas-ua` wallet error, by its own code.
@@ -20218,46 +20304,58 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 169:
-            return SdkError.Tax(
-                _UniffiFfiConverterString.read(buf),
-            )
-        if variant == 170:
             return SdkError.TxExceedsChainLimit(
                 _UniffiFfiConverterString.read(buf),
             )
-        if variant == 171:
+        if variant == 170:
             return SdkError.PayIdPaid(
                 _UniffiFfiConverterString.read(buf),
             )
-        if variant == 172:
+        if variant == 171:
             return SdkError.RegistrationPqzKeyInUse(
                 _UniffiFfiConverterString.read(buf),
             )
-        if variant == 173:
+        if variant == 172:
             return SdkError.SecondAuditorKeyMissing(
                 _UniffiFfiConverterString.read(buf),
             )
-        if variant == 174:
+        if variant == 173:
             return SdkError.SecondAuditorAsParty(
                 _UniffiFfiConverterString.read(buf),
             )
-        if variant == 175:
+        if variant == 174:
             return SdkError.HiddenFeeUnfit(
                 _UniffiFfiConverterString.read(buf),
             )
+        if variant == 175:
+            return SdkError.SecondAuditorPayeesOverCap(
+                _UniffiFfiConverterString.read(buf),
+            )
         if variant == 176:
-            return SdkError.Ua(
+            return SdkError.OpUnsupported(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 177:
-            return SdkError.Rpc(
+            return SdkError.QuoteRaised(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 178:
-            return SdkError.Qr(
+            return SdkError.Tax(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 179:
+            return SdkError.Ua(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 180:
+            return SdkError.Rpc(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 181:
+            return SdkError.Qr(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 182:
             return SdkError.PayEnvelopeNoKey(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -20601,8 +20699,6 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             return
         if isinstance(value, SdkError.SecondAuditorFormUnsupported):
             return
-        if isinstance(value, SdkError.Tax):
-            return
         if isinstance(value, SdkError.TxExceedsChainLimit):
             return
         if isinstance(value, SdkError.PayIdPaid):
@@ -20614,6 +20710,14 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
         if isinstance(value, SdkError.SecondAuditorAsParty):
             return
         if isinstance(value, SdkError.HiddenFeeUnfit):
+            return
+        if isinstance(value, SdkError.SecondAuditorPayeesOverCap):
+            return
+        if isinstance(value, SdkError.OpUnsupported):
+            return
+        if isinstance(value, SdkError.QuoteRaised):
+            return
+        if isinstance(value, SdkError.Tax):
             return
         if isinstance(value, SdkError.Ua):
             return
@@ -20962,28 +21066,34 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(167)
         if isinstance(value, SdkError.SecondAuditorFormUnsupported):
             buf.write_i32(168)
-        if isinstance(value, SdkError.Tax):
-            buf.write_i32(169)
         if isinstance(value, SdkError.TxExceedsChainLimit):
-            buf.write_i32(170)
+            buf.write_i32(169)
         if isinstance(value, SdkError.PayIdPaid):
-            buf.write_i32(171)
+            buf.write_i32(170)
         if isinstance(value, SdkError.RegistrationPqzKeyInUse):
-            buf.write_i32(172)
+            buf.write_i32(171)
         if isinstance(value, SdkError.SecondAuditorKeyMissing):
-            buf.write_i32(173)
+            buf.write_i32(172)
         if isinstance(value, SdkError.SecondAuditorAsParty):
-            buf.write_i32(174)
+            buf.write_i32(173)
         if isinstance(value, SdkError.HiddenFeeUnfit):
+            buf.write_i32(174)
+        if isinstance(value, SdkError.SecondAuditorPayeesOverCap):
             buf.write_i32(175)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.OpUnsupported):
             buf.write_i32(176)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.QuoteRaised):
             buf.write_i32(177)
-        if isinstance(value, SdkError.Qr):
+        if isinstance(value, SdkError.Tax):
             buf.write_i32(178)
-        if isinstance(value, SdkError.PayEnvelopeNoKey):
+        if isinstance(value, SdkError.Ua):
             buf.write_i32(179)
+        if isinstance(value, SdkError.Rpc):
+            buf.write_i32(180)
+        if isinstance(value, SdkError.Qr):
+            buf.write_i32(181)
+        if isinstance(value, SdkError.PayEnvelopeNoKey):
+            buf.write_i32(182)
 
 
 class SeedBackupProtocol(typing.Protocol):
@@ -22077,6 +22187,45 @@ class _UniffiFfiConverterTypePayeeFee(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.fee, buf)
         _UniffiFfiConverterString.write(value.fee_recipient, buf)
         _UniffiFfiConverterUInt64.write(value.valid_until, buf)
+
+@dataclass
+class PayeesOverCap:
+    """
+    The payees of a payment with both auditors and how many the token takes in one (`secondAuditorBothMaxPayees()`).
+"""
+    def __init__(self, *, payees:int, cap:int):
+        self.payees = payees
+        self.cap = cap
+        
+        
+
+    
+    def __str__(self):
+        return "PayeesOverCap(payees={}, cap={})".format(self.payees, self.cap)
+    def __eq__(self, other):
+        if self.payees != other.payees:
+            return False
+        if self.cap != other.cap:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePayeesOverCap(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PayeesOverCap(
+            payees=_UniffiFfiConverterUInt64.read(buf),
+            cap=_UniffiFfiConverterUInt64.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt64.check_lower(value.payees)
+        _UniffiFfiConverterUInt64.check_lower(value.cap)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt64.write(value.payees, buf)
+        _UniffiFfiConverterUInt64.write(value.cap, buf)
 
 @dataclass
 class PaymentKemAttrs:
@@ -28572,7 +28721,7 @@ class PqzAnonTaxPay:
     """
     A taxed payment from a note of the PQZ pool: [`Confidential::pqz_anon_tax_review`].
 """
-    def __init__(self, *, scan:PqzAnonScanRequest, note:PqzAnonNoteId, position:int, payment:str, terms:PqzAnonTaxTerms, by:PqzAnonCarrier, payee:typing.Optional[AnonPayee], confirmed:typing.Optional[AnonPayeeTerms], change:typing.Optional[str], valid_blocks:int, after_blocks:int, read_with:typing.List[str], read_agreed:bool, paid_confirmed:typing.List[str], least_deposits:typing.Optional[int]):
+    def __init__(self, *, scan:PqzAnonScanRequest, note:PqzAnonNoteId, position:int, payment:str, terms:PqzAnonTaxTerms, by:PqzAnonCarrier, payee:typing.Optional[AnonPayee], confirmed:typing.Optional[AnonPayeeTerms], change:typing.Optional[str], valid_blocks:int, after_blocks:int, read_with:typing.List[str], read_agreed:bool, paid_confirmed:typing.List[str], least_deposits:typing.Optional[int], second_auditor:typing.Optional[str] = _DEFAULT):
         self.scan = scan
         self.note = note
         self.position = position
@@ -28588,12 +28737,16 @@ class PqzAnonTaxPay:
         self.read_agreed = read_agreed
         self.paid_confirmed = paid_confirmed
         self.least_deposits = least_deposits
+        if second_auditor is _DEFAULT:
+            self.second_auditor = None
+        else:
+            self.second_auditor = second_auditor
         
         
 
     
     def __str__(self):
-        return "PqzAnonTaxPay(scan={}, note={}, position={}, payment={}, terms={}, by={}, payee={}, confirmed={}, change={}, valid_blocks={}, after_blocks={}, read_with={}, read_agreed={}, paid_confirmed={}, least_deposits={})".format(self.scan, self.note, self.position, self.payment, self.terms, self.by, self.payee, self.confirmed, self.change, self.valid_blocks, self.after_blocks, self.read_with, self.read_agreed, self.paid_confirmed, self.least_deposits)
+        return "PqzAnonTaxPay(scan={}, note={}, position={}, payment={}, terms={}, by={}, payee={}, confirmed={}, change={}, valid_blocks={}, after_blocks={}, read_with={}, read_agreed={}, paid_confirmed={}, least_deposits={}, second_auditor={})".format(self.scan, self.note, self.position, self.payment, self.terms, self.by, self.payee, self.confirmed, self.change, self.valid_blocks, self.after_blocks, self.read_with, self.read_agreed, self.paid_confirmed, self.least_deposits, self.second_auditor)
     def __eq__(self, other):
         if self.scan != other.scan:
             return False
@@ -28625,6 +28778,8 @@ class PqzAnonTaxPay:
             return False
         if self.least_deposits != other.least_deposits:
             return False
+        if self.second_auditor != other.second_auditor:
+            return False
         return True
 
 class _UniffiFfiConverterTypePqzAnonTaxPay(_UniffiConverterRustBuffer):
@@ -28646,6 +28801,7 @@ class _UniffiFfiConverterTypePqzAnonTaxPay(_UniffiConverterRustBuffer):
             read_agreed=_UniffiFfiConverterBoolean.read(buf),
             paid_confirmed=_UniffiFfiConverterSequenceString.read(buf),
             least_deposits=_UniffiFfiConverterOptionalUInt64.read(buf),
+            second_auditor=_UniffiFfiConverterOptionalString.read(buf),
         )
 
     @staticmethod
@@ -28665,6 +28821,7 @@ class _UniffiFfiConverterTypePqzAnonTaxPay(_UniffiConverterRustBuffer):
         _UniffiFfiConverterBoolean.check_lower(value.read_agreed)
         _UniffiFfiConverterSequenceString.check_lower(value.paid_confirmed)
         _UniffiFfiConverterOptionalUInt64.check_lower(value.least_deposits)
+        _UniffiFfiConverterOptionalString.check_lower(value.second_auditor)
 
     @staticmethod
     def write(value, buf):
@@ -28683,6 +28840,7 @@ class _UniffiFfiConverterTypePqzAnonTaxPay(_UniffiConverterRustBuffer):
         _UniffiFfiConverterBoolean.write(value.read_agreed, buf)
         _UniffiFfiConverterSequenceString.write(value.paid_confirmed, buf)
         _UniffiFfiConverterOptionalUInt64.write(value.least_deposits, buf)
+        _UniffiFfiConverterOptionalString.write(value.second_auditor, buf)
 
 
 
@@ -29299,11 +29457,88 @@ class _UniffiFfiConverterTypePqzAnonPayout(_UniffiConverterRustBuffer):
 
 
 @dataclass
+class PqzSecondAuditor:
+    """
+    A second auditor the payer names on one payment (SAU-0070): it reads that payment beside the token's own auditor, and its UA is
+    public on the payment for good.
+"""
+    def __init__(self, *, ua:str, pay_id:typing.Optional[str] = _DEFAULT, confirm:typing.Optional[str] = _DEFAULT):
+        self.ua = ua
+        if pay_id is _DEFAULT:
+            self.pay_id = None
+        else:
+            self.pay_id = pay_id
+        if confirm is _DEFAULT:
+            self.confirm = None
+        else:
+            self.confirm = confirm
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondAuditor(ua={}, pay_id={}, confirm={})".format(self.ua, self.pay_id, self.confirm)
+    def __eq__(self, other):
+        if self.ua != other.ua:
+            return False
+        if self.pay_id != other.pay_id:
+            return False
+        if self.confirm != other.confirm:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondAuditor(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondAuditor(
+            ua=_UniffiFfiConverterString.read(buf),
+            pay_id=_UniffiFfiConverterOptionalString.read(buf),
+            confirm=_UniffiFfiConverterOptionalString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.ua)
+        _UniffiFfiConverterOptionalString.check_lower(value.pay_id)
+        _UniffiFfiConverterOptionalString.check_lower(value.confirm)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.ua, buf)
+        _UniffiFfiConverterOptionalString.write(value.pay_id, buf)
+        _UniffiFfiConverterOptionalString.write(value.confirm, buf)
+
+class _UniffiFfiConverterOptionalTypePqzSecondAuditor(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzSecondAuditor.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzSecondAuditor.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzSecondAuditor.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
 class PqzAnonWithdraw:
     """
     `pqz_anon_withdraw`: a payout of a note, the rest its change.
 """
-    def __init__(self, *, scan:PqzAnonScanRequest, note:PqzAnonNoteId, position:int, payout:PqzAnonPayout, amount:str, by:PqzAnonCarrier, payee:typing.Optional[AnonPayee], confirmed:typing.Optional[AnonPayeeTerms], change:typing.Optional[str], valid_blocks:int):
+    def __init__(self, *, scan:PqzAnonScanRequest, note:PqzAnonNoteId, position:int, payout:PqzAnonPayout, amount:str, by:PqzAnonCarrier, payee:typing.Optional[AnonPayee], confirmed:typing.Optional[AnonPayeeTerms], change:typing.Optional[str], valid_blocks:int, second_auditor:typing.Optional[PqzSecondAuditor] = _DEFAULT):
         self.scan = scan
         self.note = note
         self.position = position
@@ -29314,12 +29549,16 @@ class PqzAnonWithdraw:
         self.confirmed = confirmed
         self.change = change
         self.valid_blocks = valid_blocks
+        if second_auditor is _DEFAULT:
+            self.second_auditor = None
+        else:
+            self.second_auditor = second_auditor
         
         
 
     
     def __str__(self):
-        return "PqzAnonWithdraw(scan={}, note={}, position={}, payout={}, amount={}, by={}, payee={}, confirmed={}, change={}, valid_blocks={})".format(self.scan, self.note, self.position, self.payout, self.amount, self.by, self.payee, self.confirmed, self.change, self.valid_blocks)
+        return "PqzAnonWithdraw(scan={}, note={}, position={}, payout={}, amount={}, by={}, payee={}, confirmed={}, change={}, valid_blocks={}, second_auditor={})".format(self.scan, self.note, self.position, self.payout, self.amount, self.by, self.payee, self.confirmed, self.change, self.valid_blocks, self.second_auditor)
     def __eq__(self, other):
         if self.scan != other.scan:
             return False
@@ -29341,6 +29580,8 @@ class PqzAnonWithdraw:
             return False
         if self.valid_blocks != other.valid_blocks:
             return False
+        if self.second_auditor != other.second_auditor:
+            return False
         return True
 
 class _UniffiFfiConverterTypePqzAnonWithdraw(_UniffiConverterRustBuffer):
@@ -29357,6 +29598,7 @@ class _UniffiFfiConverterTypePqzAnonWithdraw(_UniffiConverterRustBuffer):
             confirmed=_UniffiFfiConverterOptionalTypeAnonPayeeTerms.read(buf),
             change=_UniffiFfiConverterOptionalString.read(buf),
             valid_blocks=_UniffiFfiConverterUInt64.read(buf),
+            second_auditor=_UniffiFfiConverterOptionalTypePqzSecondAuditor.read(buf),
         )
 
     @staticmethod
@@ -29371,6 +29613,7 @@ class _UniffiFfiConverterTypePqzAnonWithdraw(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalTypeAnonPayeeTerms.check_lower(value.confirmed)
         _UniffiFfiConverterOptionalString.check_lower(value.change)
         _UniffiFfiConverterUInt64.check_lower(value.valid_blocks)
+        _UniffiFfiConverterOptionalTypePqzSecondAuditor.check_lower(value.second_auditor)
 
     @staticmethod
     def write(value, buf):
@@ -29384,6 +29627,7 @@ class _UniffiFfiConverterTypePqzAnonWithdraw(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalTypeAnonPayeeTerms.write(value.confirmed, buf)
         _UniffiFfiConverterOptionalString.write(value.change, buf)
         _UniffiFfiConverterUInt64.write(value.valid_blocks, buf)
+        _UniffiFfiConverterOptionalTypePqzSecondAuditor.write(value.second_auditor, buf)
 
 class _UniffiFfiConverterSequenceTypePqzAnonAttempt(_UniffiConverterRustBuffer):
     @classmethod
@@ -30526,23 +30770,95 @@ class _UniffiFfiConverterTypePqzReceivedFrom(_UniffiConverterRustBuffer):
 
 
 @dataclass
+class PqzSecondAuditorOf:
+    """
+    The second auditor a payment names, as its receiver reads it out of the record. A receiver compares it with the one it agreed on, before
+    it delivers: another one, or none, is told apart here alone.
+"""
+    def __init__(self, *, ua:str, state_copy:bool, pay_id:str):
+        self.ua = ua
+        self.state_copy = state_copy
+        self.pay_id = pay_id
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondAuditorOf(ua={}, state_copy={}, pay_id={})".format(self.ua, self.state_copy, self.pay_id)
+    def __eq__(self, other):
+        if self.ua != other.ua:
+            return False
+        if self.state_copy != other.state_copy:
+            return False
+        if self.pay_id != other.pay_id:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondAuditorOf(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondAuditorOf(
+            ua=_UniffiFfiConverterString.read(buf),
+            state_copy=_UniffiFfiConverterBoolean.read(buf),
+            pay_id=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.ua)
+        _UniffiFfiConverterBoolean.check_lower(value.state_copy)
+        _UniffiFfiConverterString.check_lower(value.pay_id)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.ua, buf)
+        _UniffiFfiConverterBoolean.write(value.state_copy, buf)
+        _UniffiFfiConverterString.write(value.pay_id, buf)
+
+class _UniffiFfiConverterOptionalTypePqzSecondAuditorOf(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzSecondAuditorOf.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzSecondAuditorOf.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzSecondAuditorOf.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
 class PqzReceived:
     """
     One credit of the UA.
 """
-    def __init__(self, *, key_version:int, index:int, block:int, amount:typing.Optional[str], unread:typing.Optional[PqzUnread], _from:PqzReceivedFrom):
+    def __init__(self, *, key_version:int, index:int, block:int, amount:typing.Optional[str], unread:typing.Optional[PqzUnread], _from:PqzReceivedFrom, second_auditor:typing.Optional[PqzSecondAuditorOf]):
         self.key_version = key_version
         self.index = index
         self.block = block
         self.amount = amount
         self.unread = unread
         self._from = _from
+        self.second_auditor = second_auditor
         
         
 
     
     def __str__(self):
-        return "PqzReceived(key_version={}, index={}, block={}, amount={}, unread={}, _from={})".format(self.key_version, self.index, self.block, self.amount, self.unread, self._from)
+        return "PqzReceived(key_version={}, index={}, block={}, amount={}, unread={}, _from={}, second_auditor={})".format(self.key_version, self.index, self.block, self.amount, self.unread, self._from, self.second_auditor)
     def __eq__(self, other):
         if self.key_version != other.key_version:
             return False
@@ -30556,6 +30872,8 @@ class PqzReceived:
             return False
         if self._from != other._from:
             return False
+        if self.second_auditor != other.second_auditor:
+            return False
         return True
 
 class _UniffiFfiConverterTypePqzReceived(_UniffiConverterRustBuffer):
@@ -30568,6 +30886,7 @@ class _UniffiFfiConverterTypePqzReceived(_UniffiConverterRustBuffer):
             amount=_UniffiFfiConverterOptionalString.read(buf),
             unread=_UniffiFfiConverterOptionalTypePqzUnread.read(buf),
             _from=_UniffiFfiConverterTypePqzReceivedFrom.read(buf),
+            second_auditor=_UniffiFfiConverterOptionalTypePqzSecondAuditorOf.read(buf),
         )
 
     @staticmethod
@@ -30578,6 +30897,7 @@ class _UniffiFfiConverterTypePqzReceived(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalString.check_lower(value.amount)
         _UniffiFfiConverterOptionalTypePqzUnread.check_lower(value.unread)
         _UniffiFfiConverterTypePqzReceivedFrom.check_lower(value._from)
+        _UniffiFfiConverterOptionalTypePqzSecondAuditorOf.check_lower(value.second_auditor)
 
     @staticmethod
     def write(value, buf):
@@ -30587,6 +30907,7 @@ class _UniffiFfiConverterTypePqzReceived(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalString.write(value.amount, buf)
         _UniffiFfiConverterOptionalTypePqzUnread.write(value.unread, buf)
         _UniffiFfiConverterTypePqzReceivedFrom.write(value._from, buf)
+        _UniffiFfiConverterOptionalTypePqzSecondAuditorOf.write(value.second_auditor, buf)
 
 class _UniffiFfiConverterSequenceTypePqzReceived(_UniffiConverterRustBuffer):
     @classmethod
@@ -30986,6 +31307,677 @@ class _UniffiFfiConverterTypePqzScopedKeyReview(_UniffiConverterRustBuffer):
         _UniffiFfiConverterSequenceTypeReviewField.write(value.fields, buf)
 
 @dataclass
+class PqzSecondAuditorPlace:
+    """
+    Where an entry was read (SAU-0077): its reference holds the chain and the token, which this SDK recomputed it over.
+"""
+    def __init__(self, *, chain:str, chain_uid:str, token:str, entry_ref:str, landed_block:int, block:int, block_hash:str, sources:typing.List[str]):
+        self.chain = chain
+        self.chain_uid = chain_uid
+        self.token = token
+        self.entry_ref = entry_ref
+        self.landed_block = landed_block
+        self.block = block
+        self.block_hash = block_hash
+        self.sources = sources
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondAuditorPlace(chain={}, chain_uid={}, token={}, entry_ref={}, landed_block={}, block={}, block_hash={}, sources={})".format(self.chain, self.chain_uid, self.token, self.entry_ref, self.landed_block, self.block, self.block_hash, self.sources)
+    def __eq__(self, other):
+        if self.chain != other.chain:
+            return False
+        if self.chain_uid != other.chain_uid:
+            return False
+        if self.token != other.token:
+            return False
+        if self.entry_ref != other.entry_ref:
+            return False
+        if self.landed_block != other.landed_block:
+            return False
+        if self.block != other.block:
+            return False
+        if self.block_hash != other.block_hash:
+            return False
+        if self.sources != other.sources:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondAuditorPlace(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondAuditorPlace(
+            chain=_UniffiFfiConverterString.read(buf),
+            chain_uid=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            entry_ref=_UniffiFfiConverterString.read(buf),
+            landed_block=_UniffiFfiConverterUInt64.read(buf),
+            block=_UniffiFfiConverterUInt64.read(buf),
+            block_hash=_UniffiFfiConverterString.read(buf),
+            sources=_UniffiFfiConverterSequenceString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.chain_uid)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterString.check_lower(value.entry_ref)
+        _UniffiFfiConverterUInt64.check_lower(value.landed_block)
+        _UniffiFfiConverterUInt64.check_lower(value.block)
+        _UniffiFfiConverterString.check_lower(value.block_hash)
+        _UniffiFfiConverterSequenceString.check_lower(value.sources)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.chain_uid, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterString.write(value.entry_ref, buf)
+        _UniffiFfiConverterUInt64.write(value.landed_block, buf)
+        _UniffiFfiConverterUInt64.write(value.block, buf)
+        _UniffiFfiConverterString.write(value.block_hash, buf)
+        _UniffiFfiConverterSequenceString.write(value.sources, buf)
+
+@dataclass
+class PqzSecondAuditorDisclosure:
+    """
+    The second auditor's opening of one copy (SAU-0050): a proof of the amount for the token's `verifyTransferAmountSecondAuditor`.
+"""
+    def __init__(self, *, place:PqzSecondAuditorPlace, index:int, amount:str, kind:int, key_version:int, opening:str):
+        self.place = place
+        self.index = index
+        self.amount = amount
+        self.kind = kind
+        self.key_version = key_version
+        self.opening = opening
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondAuditorDisclosure(place={}, index={}, amount={}, kind={}, key_version={}, opening={})".format(self.place, self.index, self.amount, self.kind, self.key_version, self.opening)
+    def __eq__(self, other):
+        if self.place != other.place:
+            return False
+        if self.index != other.index:
+            return False
+        if self.amount != other.amount:
+            return False
+        if self.kind != other.kind:
+            return False
+        if self.key_version != other.key_version:
+            return False
+        if self.opening != other.opening:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondAuditorDisclosure(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondAuditorDisclosure(
+            place=_UniffiFfiConverterTypePqzSecondAuditorPlace.read(buf),
+            index=_UniffiFfiConverterUInt32.read(buf),
+            amount=_UniffiFfiConverterString.read(buf),
+            kind=_UniffiFfiConverterUInt8.read(buf),
+            key_version=_UniffiFfiConverterUInt64.read(buf),
+            opening=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzSecondAuditorPlace.check_lower(value.place)
+        _UniffiFfiConverterUInt32.check_lower(value.index)
+        _UniffiFfiConverterString.check_lower(value.amount)
+        _UniffiFfiConverterUInt8.check_lower(value.kind)
+        _UniffiFfiConverterUInt64.check_lower(value.key_version)
+        _UniffiFfiConverterString.check_lower(value.opening)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzSecondAuditorPlace.write(value.place, buf)
+        _UniffiFfiConverterUInt32.write(value.index, buf)
+        _UniffiFfiConverterString.write(value.amount, buf)
+        _UniffiFfiConverterUInt8.write(value.kind, buf)
+        _UniffiFfiConverterUInt64.write(value.key_version, buf)
+        _UniffiFfiConverterString.write(value.opening, buf)
+
+@dataclass
+class PqzSecondAuditorReadRequest:
+    """
+    One entry for its second auditor to read.
+"""
+    def __init__(self, *, second_auditor:KeyRef, chain:str, token:str, entry_ref:str):
+        self.second_auditor = second_auditor
+        self.chain = chain
+        self.token = token
+        self.entry_ref = entry_ref
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondAuditorReadRequest(second_auditor={}, chain={}, token={}, entry_ref={})".format(self.second_auditor, self.chain, self.token, self.entry_ref)
+    def __eq__(self, other):
+        if self.second_auditor != other.second_auditor:
+            return False
+        if self.chain != other.chain:
+            return False
+        if self.token != other.token:
+            return False
+        if self.entry_ref != other.entry_ref:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondAuditorReadRequest(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondAuditorReadRequest(
+            second_auditor=_UniffiFfiConverterTypeKeyRef.read(buf),
+            chain=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            entry_ref=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypeKeyRef.check_lower(value.second_auditor)
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterString.check_lower(value.entry_ref)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypeKeyRef.write(value.second_auditor, buf)
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterString.write(value.entry_ref, buf)
+
+@dataclass
+class PqzSecondAuditorDisclosureRequest:
+    """
+    One copy for its second auditor to open to someone else.
+"""
+    def __init__(self, *, entry:PqzSecondAuditorReadRequest, index:int):
+        self.entry = entry
+        self.index = index
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondAuditorDisclosureRequest(entry={}, index={})".format(self.entry, self.index)
+    def __eq__(self, other):
+        if self.entry != other.entry:
+            return False
+        if self.index != other.index:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondAuditorDisclosureRequest(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondAuditorDisclosureRequest(
+            entry=_UniffiFfiConverterTypePqzSecondAuditorReadRequest.read(buf),
+            index=_UniffiFfiConverterUInt32.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzSecondAuditorReadRequest.check_lower(value.entry)
+        _UniffiFfiConverterUInt32.check_lower(value.index)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzSecondAuditorReadRequest.write(value.entry, buf)
+        _UniffiFfiConverterUInt32.write(value.index, buf)
+
+
+
+
+
+
+class PqzSecondAuditorForm(enum.Enum):
+    """
+    What a payment with a second auditor is.
+"""
+    
+    TRANSFER = 0
+    """
+    from a balance, to one recipient or several
+"""
+    
+    TAXED = 1
+    """
+    from a balance, with tax
+"""
+    
+    POOL_WITHDRAW = 2
+    """
+    a hidden payout of the token's pool
+"""
+    
+    POOL_TAXED = 3
+    """
+    a taxed payment from the token's pool
+"""
+    
+
+
+class _UniffiFfiConverterTypePqzSecondAuditorForm(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzSecondAuditorForm.TRANSFER
+        if variant == 2:
+            return PqzSecondAuditorForm.TAXED
+        if variant == 3:
+            return PqzSecondAuditorForm.POOL_WITHDRAW
+        if variant == 4:
+            return PqzSecondAuditorForm.POOL_TAXED
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == PqzSecondAuditorForm.TRANSFER:
+            return
+        if value == PqzSecondAuditorForm.TAXED:
+            return
+        if value == PqzSecondAuditorForm.POOL_WITHDRAW:
+            return
+        if value == PqzSecondAuditorForm.POOL_TAXED:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == PqzSecondAuditorForm.TRANSFER:
+            buf.write_i32(1)
+        if value == PqzSecondAuditorForm.TAXED:
+            buf.write_i32(2)
+        if value == PqzSecondAuditorForm.POOL_WITHDRAW:
+            buf.write_i32(3)
+        if value == PqzSecondAuditorForm.POOL_TAXED:
+            buf.write_i32(4)
+
+
+
+@dataclass
+class PqzSecondAuditorEntry:
+    """
+    One entry of the list, by its public words.
+"""
+    def __init__(self, *, index:int, entry_ref:str, form:PqzSecondAuditorForm, legs:int, state_copy:bool, landed_block:int):
+        self.index = index
+        self.entry_ref = entry_ref
+        self.form = form
+        self.legs = legs
+        self.state_copy = state_copy
+        self.landed_block = landed_block
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondAuditorEntry(index={}, entry_ref={}, form={}, legs={}, state_copy={}, landed_block={})".format(self.index, self.entry_ref, self.form, self.legs, self.state_copy, self.landed_block)
+    def __eq__(self, other):
+        if self.index != other.index:
+            return False
+        if self.entry_ref != other.entry_ref:
+            return False
+        if self.form != other.form:
+            return False
+        if self.legs != other.legs:
+            return False
+        if self.state_copy != other.state_copy:
+            return False
+        if self.landed_block != other.landed_block:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondAuditorEntry(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondAuditorEntry(
+            index=_UniffiFfiConverterUInt64.read(buf),
+            entry_ref=_UniffiFfiConverterString.read(buf),
+            form=_UniffiFfiConverterTypePqzSecondAuditorForm.read(buf),
+            legs=_UniffiFfiConverterUInt32.read(buf),
+            state_copy=_UniffiFfiConverterBoolean.read(buf),
+            landed_block=_UniffiFfiConverterUInt64.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt64.check_lower(value.index)
+        _UniffiFfiConverterString.check_lower(value.entry_ref)
+        _UniffiFfiConverterTypePqzSecondAuditorForm.check_lower(value.form)
+        _UniffiFfiConverterUInt32.check_lower(value.legs)
+        _UniffiFfiConverterBoolean.check_lower(value.state_copy)
+        _UniffiFfiConverterUInt64.check_lower(value.landed_block)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt64.write(value.index, buf)
+        _UniffiFfiConverterString.write(value.entry_ref, buf)
+        _UniffiFfiConverterTypePqzSecondAuditorForm.write(value.form, buf)
+        _UniffiFfiConverterUInt32.write(value.legs, buf)
+        _UniffiFfiConverterBoolean.write(value.state_copy, buf)
+        _UniffiFfiConverterUInt64.write(value.landed_block, buf)
+
+class _UniffiFfiConverterSequenceTypePqzSecondAuditorEntry(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypePqzSecondAuditorEntry.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypePqzSecondAuditorEntry.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypePqzSecondAuditorEntry.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class PqzSecondAuditorList:
+    """
+    The entries from `from` to `next`, each payment once: two entries are two payments, whatever reference they carry.
+"""
+    def __init__(self, *, chain_uid:str, token:str, entries:typing.List[PqzSecondAuditorEntry], refused:typing.List[int], next:int, complete:bool, block:int, block_hash:str, sources:typing.List[str]):
+        self.chain_uid = chain_uid
+        self.token = token
+        self.entries = entries
+        self.refused = refused
+        self.next = next
+        self.complete = complete
+        self.block = block
+        self.block_hash = block_hash
+        self.sources = sources
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondAuditorList(chain_uid={}, token={}, entries={}, refused={}, next={}, complete={}, block={}, block_hash={}, sources={})".format(self.chain_uid, self.token, self.entries, self.refused, self.next, self.complete, self.block, self.block_hash, self.sources)
+    def __eq__(self, other):
+        if self.chain_uid != other.chain_uid:
+            return False
+        if self.token != other.token:
+            return False
+        if self.entries != other.entries:
+            return False
+        if self.refused != other.refused:
+            return False
+        if self.next != other.next:
+            return False
+        if self.complete != other.complete:
+            return False
+        if self.block != other.block:
+            return False
+        if self.block_hash != other.block_hash:
+            return False
+        if self.sources != other.sources:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondAuditorList(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondAuditorList(
+            chain_uid=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            entries=_UniffiFfiConverterSequenceTypePqzSecondAuditorEntry.read(buf),
+            refused=_UniffiFfiConverterSequenceUInt64.read(buf),
+            next=_UniffiFfiConverterUInt64.read(buf),
+            complete=_UniffiFfiConverterBoolean.read(buf),
+            block=_UniffiFfiConverterUInt64.read(buf),
+            block_hash=_UniffiFfiConverterString.read(buf),
+            sources=_UniffiFfiConverterSequenceString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.chain_uid)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterSequenceTypePqzSecondAuditorEntry.check_lower(value.entries)
+        _UniffiFfiConverterSequenceUInt64.check_lower(value.refused)
+        _UniffiFfiConverterUInt64.check_lower(value.next)
+        _UniffiFfiConverterBoolean.check_lower(value.complete)
+        _UniffiFfiConverterUInt64.check_lower(value.block)
+        _UniffiFfiConverterString.check_lower(value.block_hash)
+        _UniffiFfiConverterSequenceString.check_lower(value.sources)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.chain_uid, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterSequenceTypePqzSecondAuditorEntry.write(value.entries, buf)
+        _UniffiFfiConverterSequenceUInt64.write(value.refused, buf)
+        _UniffiFfiConverterUInt64.write(value.next, buf)
+        _UniffiFfiConverterBoolean.write(value.complete, buf)
+        _UniffiFfiConverterUInt64.write(value.block, buf)
+        _UniffiFfiConverterString.write(value.block_hash, buf)
+        _UniffiFfiConverterSequenceString.write(value.sources, buf)
+
+@dataclass
+class PqzSecondAuditorListRequest:
+    """
+    A part of a second auditor's list on one token.
+"""
+    def __init__(self, *, chain:str, token:str, ua:str, _from:int):
+        self.chain = chain
+        self.token = token
+        self.ua = ua
+        self._from = _from
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondAuditorListRequest(chain={}, token={}, ua={}, _from={})".format(self.chain, self.token, self.ua, self._from)
+    def __eq__(self, other):
+        if self.chain != other.chain:
+            return False
+        if self.token != other.token:
+            return False
+        if self.ua != other.ua:
+            return False
+        if self._from != other._from:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondAuditorListRequest(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondAuditorListRequest(
+            chain=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            ua=_UniffiFfiConverterString.read(buf),
+            _from=_UniffiFfiConverterUInt64.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterString.check_lower(value.ua)
+        _UniffiFfiConverterUInt64.check_lower(value._from)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterString.write(value.ua, buf)
+        _UniffiFfiConverterUInt64.write(value._from, buf)
+
+@dataclass
+class PqzSecondAuditorPayer:
+    """
+    The payer of a payment from a balance, and its send counter then.
+"""
+    def __init__(self, *, ua:str, send_counter:int):
+        self.ua = ua
+        self.send_counter = send_counter
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondAuditorPayer(ua={}, send_counter={})".format(self.ua, self.send_counter)
+    def __eq__(self, other):
+        if self.ua != other.ua:
+            return False
+        if self.send_counter != other.send_counter:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondAuditorPayer(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondAuditorPayer(
+            ua=_UniffiFfiConverterString.read(buf),
+            send_counter=_UniffiFfiConverterUInt64.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.ua)
+        _UniffiFfiConverterUInt64.check_lower(value.send_counter)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.ua, buf)
+        _UniffiFfiConverterUInt64.write(value.send_counter, buf)
+
+class _UniffiFfiConverterOptionalTypePqzSecondAuditorPayer(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzSecondAuditorPayer.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzSecondAuditorPayer.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzSecondAuditorPayer.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class PqzSecondAuditorRead:
+    """
+    One payment as its second auditor reads it (SAU-0042).
+"""
+    def __init__(self, *, place:PqzSecondAuditorPlace, payer:typing.Optional[PqzSecondAuditorPayer], pay_id:str, legs:typing.List[PqzAuditLeg]):
+        self.place = place
+        self.payer = payer
+        self.pay_id = pay_id
+        self.legs = legs
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondAuditorRead(place={}, payer={}, pay_id={}, legs={})".format(self.place, self.payer, self.pay_id, self.legs)
+    def __eq__(self, other):
+        if self.place != other.place:
+            return False
+        if self.payer != other.payer:
+            return False
+        if self.pay_id != other.pay_id:
+            return False
+        if self.legs != other.legs:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondAuditorRead(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondAuditorRead(
+            place=_UniffiFfiConverterTypePqzSecondAuditorPlace.read(buf),
+            payer=_UniffiFfiConverterOptionalTypePqzSecondAuditorPayer.read(buf),
+            pay_id=_UniffiFfiConverterString.read(buf),
+            legs=_UniffiFfiConverterSequenceTypePqzAuditLeg.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzSecondAuditorPlace.check_lower(value.place)
+        _UniffiFfiConverterOptionalTypePqzSecondAuditorPayer.check_lower(value.payer)
+        _UniffiFfiConverterString.check_lower(value.pay_id)
+        _UniffiFfiConverterSequenceTypePqzAuditLeg.check_lower(value.legs)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzSecondAuditorPlace.write(value.place, buf)
+        _UniffiFfiConverterOptionalTypePqzSecondAuditorPayer.write(value.payer, buf)
+        _UniffiFfiConverterString.write(value.pay_id, buf)
+        _UniffiFfiConverterSequenceTypePqzAuditLeg.write(value.legs, buf)
+
+@dataclass
+class PqzSecondReview:
+    """
+    What a payment with a second auditor will do, for the person to see before anything is proven.
+"""
+    def __init__(self, *, fields:typing.List[ReviewField], confirm:str):
+        self.fields = fields
+        self.confirm = confirm
+        
+        
+
+    
+    def __str__(self):
+        return "PqzSecondReview(fields={}, confirm={})".format(self.fields, self.confirm)
+    def __eq__(self, other):
+        if self.fields != other.fields:
+            return False
+        if self.confirm != other.confirm:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzSecondReview(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzSecondReview(
+            fields=_UniffiFfiConverterSequenceTypeReviewField.read(buf),
+            confirm=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterSequenceTypeReviewField.check_lower(value.fields)
+        _UniffiFfiConverterString.check_lower(value.confirm)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterSequenceTypeReviewField.write(value.fields, buf)
+        _UniffiFfiConverterString.write(value.confirm, buf)
+
+@dataclass
 class PqzShield:
     """
     `pqz_shield` (`UAShield` on a PQZ token): `amount` of the signer's public balance into `to_ua`'s pending window.
@@ -31191,7 +32183,7 @@ class PqzTaxPayment:
     """
     A taxed confidential payment from the holder's account (the UA key `signer`, PQZ key version `key_version`).
 """
-    def __init__(self, *, signer:KeyRef, chain:str, token:str, batch:str, key_version:int, payment:str, pay:PqzTaxPay, hidden_fee:typing.Optional[PqzHiddenFee], audited:bool, reference:PqzTaxReference, valid_until_block:int, envelope:Envelope, read_with:typing.List[str], read_agreed:bool, paid_confirmed:typing.List[str], accept_token_key_exposure:typing.Optional[AcceptPqzTokenKeyExposure] = _DEFAULT):
+    def __init__(self, *, signer:KeyRef, chain:str, token:str, batch:str, key_version:int, payment:str, pay:PqzTaxPay, hidden_fee:typing.Optional[PqzHiddenFee], audited:bool, reference:PqzTaxReference, valid_until_block:int, envelope:Envelope, read_with:typing.List[str], read_agreed:bool, paid_confirmed:typing.List[str], accept_token_key_exposure:typing.Optional[AcceptPqzTokenKeyExposure] = _DEFAULT, second_auditor:typing.Optional[PqzSecondAuditor] = _DEFAULT):
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -31211,12 +32203,16 @@ class PqzTaxPayment:
             self.accept_token_key_exposure = None
         else:
             self.accept_token_key_exposure = accept_token_key_exposure
+        if second_auditor is _DEFAULT:
+            self.second_auditor = None
+        else:
+            self.second_auditor = second_auditor
         
         
 
     
     def __str__(self):
-        return "PqzTaxPayment(signer={}, chain={}, token={}, batch={}, key_version={}, payment={}, pay={}, hidden_fee={}, audited={}, reference={}, valid_until_block={}, envelope={}, read_with={}, read_agreed={}, paid_confirmed={}, accept_token_key_exposure={})".format(self.signer, self.chain, self.token, self.batch, self.key_version, self.payment, self.pay, self.hidden_fee, self.audited, self.reference, self.valid_until_block, self.envelope, self.read_with, self.read_agreed, self.paid_confirmed, self.accept_token_key_exposure)
+        return "PqzTaxPayment(signer={}, chain={}, token={}, batch={}, key_version={}, payment={}, pay={}, hidden_fee={}, audited={}, reference={}, valid_until_block={}, envelope={}, read_with={}, read_agreed={}, paid_confirmed={}, accept_token_key_exposure={}, second_auditor={})".format(self.signer, self.chain, self.token, self.batch, self.key_version, self.payment, self.pay, self.hidden_fee, self.audited, self.reference, self.valid_until_block, self.envelope, self.read_with, self.read_agreed, self.paid_confirmed, self.accept_token_key_exposure, self.second_auditor)
     def __eq__(self, other):
         if self.signer != other.signer:
             return False
@@ -31250,6 +32246,8 @@ class PqzTaxPayment:
             return False
         if self.accept_token_key_exposure != other.accept_token_key_exposure:
             return False
+        if self.second_auditor != other.second_auditor:
+            return False
         return True
 
 class _UniffiFfiConverterTypePqzTaxPayment(_UniffiConverterRustBuffer):
@@ -31272,6 +32270,7 @@ class _UniffiFfiConverterTypePqzTaxPayment(_UniffiConverterRustBuffer):
             read_agreed=_UniffiFfiConverterBoolean.read(buf),
             paid_confirmed=_UniffiFfiConverterSequenceString.read(buf),
             accept_token_key_exposure=_UniffiFfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
+            second_auditor=_UniffiFfiConverterOptionalTypePqzSecondAuditor.read(buf),
         )
 
     @staticmethod
@@ -31292,6 +32291,7 @@ class _UniffiFfiConverterTypePqzTaxPayment(_UniffiConverterRustBuffer):
         _UniffiFfiConverterBoolean.check_lower(value.read_agreed)
         _UniffiFfiConverterSequenceString.check_lower(value.paid_confirmed)
         _UniffiFfiConverterOptionalTypeAcceptPqzTokenKeyExposure.check_lower(value.accept_token_key_exposure)
+        _UniffiFfiConverterOptionalTypePqzSecondAuditor.check_lower(value.second_auditor)
 
     @staticmethod
     def write(value, buf):
@@ -31311,6 +32311,7 @@ class _UniffiFfiConverterTypePqzTaxPayment(_UniffiConverterRustBuffer):
         _UniffiFfiConverterBoolean.write(value.read_agreed, buf)
         _UniffiFfiConverterSequenceString.write(value.paid_confirmed, buf)
         _UniffiFfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.accept_token_key_exposure, buf)
+        _UniffiFfiConverterOptionalTypePqzSecondAuditor.write(value.second_auditor, buf)
 
 @dataclass
 class TaxLanding:
@@ -31642,27 +32643,58 @@ class _UniffiFfiConverterOptionalTypeTaxFit(_UniffiConverterRustBuffer):
         else:
             raise InternalError("Unexpected flag byte for optional type")
 
+class _UniffiFfiConverterOptionalTypePqzSecondReview(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzSecondReview.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzSecondReview.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzSecondReview.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
 @dataclass
 class PqzTaxReview:
     """
     What a taxed payment comes to before anything of it is proven.
 """
-    def __init__(self, *, fit:typing.Optional[TaxFit], warnings:typing.List[ReviewField], paid:typing.List[str]):
+    def __init__(self, *, fit:typing.Optional[TaxFit], warnings:typing.List[ReviewField], paid:typing.List[str], second:typing.Optional[PqzSecondReview] = _DEFAULT):
         self.fit = fit
         self.warnings = warnings
         self.paid = paid
+        if second is _DEFAULT:
+            self.second = None
+        else:
+            self.second = second
         
         
 
     
     def __str__(self):
-        return "PqzTaxReview(fit={}, warnings={}, paid={})".format(self.fit, self.warnings, self.paid)
+        return "PqzTaxReview(fit={}, warnings={}, paid={}, second={})".format(self.fit, self.warnings, self.paid, self.second)
     def __eq__(self, other):
         if self.fit != other.fit:
             return False
         if self.warnings != other.warnings:
             return False
         if self.paid != other.paid:
+            return False
+        if self.second != other.second:
             return False
         return True
 
@@ -31673,6 +32705,7 @@ class _UniffiFfiConverterTypePqzTaxReview(_UniffiConverterRustBuffer):
             fit=_UniffiFfiConverterOptionalTypeTaxFit.read(buf),
             warnings=_UniffiFfiConverterSequenceTypeReviewField.read(buf),
             paid=_UniffiFfiConverterSequenceString.read(buf),
+            second=_UniffiFfiConverterOptionalTypePqzSecondReview.read(buf),
         )
 
     @staticmethod
@@ -31680,12 +32713,14 @@ class _UniffiFfiConverterTypePqzTaxReview(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalTypeTaxFit.check_lower(value.fit)
         _UniffiFfiConverterSequenceTypeReviewField.check_lower(value.warnings)
         _UniffiFfiConverterSequenceString.check_lower(value.paid)
+        _UniffiFfiConverterOptionalTypePqzSecondReview.check_lower(value.second)
 
     @staticmethod
     def write(value, buf):
         _UniffiFfiConverterOptionalTypeTaxFit.write(value.fit, buf)
         _UniffiFfiConverterSequenceTypeReviewField.write(value.warnings, buf)
         _UniffiFfiConverterSequenceString.write(value.paid, buf)
+        _UniffiFfiConverterOptionalTypePqzSecondReview.write(value.second, buf)
 
 class _UniffiFfiConverterOptionalTypePqzTaxSentAmounts(_UniffiConverterRustBuffer):
     @classmethod
@@ -32069,7 +33104,7 @@ class PqzTransferMulti:
     line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
     `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
 """
-    def __init__(self, *, signer:KeyRef, chain:str, token:str, batch:str, key_version:int, legs:typing.List[PqzLeg], decoys:int, decoy_fee:str, valid_until_block:int, envelope:Envelope, rebuilds:typing.Optional[str] = _DEFAULT, accept_token_key_exposure:typing.Optional[AcceptPqzTokenKeyExposure] = _DEFAULT):
+    def __init__(self, *, signer:KeyRef, chain:str, token:str, batch:str, key_version:int, legs:typing.List[PqzLeg], decoys:int, decoy_fee:str, valid_until_block:int, envelope:Envelope, rebuilds:typing.Optional[str] = _DEFAULT, accept_token_key_exposure:typing.Optional[AcceptPqzTokenKeyExposure] = _DEFAULT, second_auditor:typing.Optional[PqzSecondAuditor] = _DEFAULT):
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -32088,12 +33123,16 @@ class PqzTransferMulti:
             self.accept_token_key_exposure = None
         else:
             self.accept_token_key_exposure = accept_token_key_exposure
+        if second_auditor is _DEFAULT:
+            self.second_auditor = None
+        else:
+            self.second_auditor = second_auditor
         
         
 
     
     def __str__(self):
-        return "PqzTransferMulti(signer={}, chain={}, token={}, batch={}, key_version={}, legs={}, decoys={}, decoy_fee={}, valid_until_block={}, envelope={}, rebuilds={}, accept_token_key_exposure={})".format(self.signer, self.chain, self.token, self.batch, self.key_version, self.legs, self.decoys, self.decoy_fee, self.valid_until_block, self.envelope, self.rebuilds, self.accept_token_key_exposure)
+        return "PqzTransferMulti(signer={}, chain={}, token={}, batch={}, key_version={}, legs={}, decoys={}, decoy_fee={}, valid_until_block={}, envelope={}, rebuilds={}, accept_token_key_exposure={}, second_auditor={})".format(self.signer, self.chain, self.token, self.batch, self.key_version, self.legs, self.decoys, self.decoy_fee, self.valid_until_block, self.envelope, self.rebuilds, self.accept_token_key_exposure, self.second_auditor)
     def __eq__(self, other):
         if self.signer != other.signer:
             return False
@@ -32119,6 +33158,8 @@ class PqzTransferMulti:
             return False
         if self.accept_token_key_exposure != other.accept_token_key_exposure:
             return False
+        if self.second_auditor != other.second_auditor:
+            return False
         return True
 
 class _UniffiFfiConverterTypePqzTransferMulti(_UniffiConverterRustBuffer):
@@ -32137,6 +33178,7 @@ class _UniffiFfiConverterTypePqzTransferMulti(_UniffiConverterRustBuffer):
             envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
             rebuilds=_UniffiFfiConverterOptionalString.read(buf),
             accept_token_key_exposure=_UniffiFfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
+            second_auditor=_UniffiFfiConverterOptionalTypePqzSecondAuditor.read(buf),
         )
 
     @staticmethod
@@ -32153,6 +33195,7 @@ class _UniffiFfiConverterTypePqzTransferMulti(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
         _UniffiFfiConverterOptionalString.check_lower(value.rebuilds)
         _UniffiFfiConverterOptionalTypeAcceptPqzTokenKeyExposure.check_lower(value.accept_token_key_exposure)
+        _UniffiFfiConverterOptionalTypePqzSecondAuditor.check_lower(value.second_auditor)
 
     @staticmethod
     def write(value, buf):
@@ -32168,6 +33211,7 @@ class _UniffiFfiConverterTypePqzTransferMulti(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
         _UniffiFfiConverterOptionalString.write(value.rebuilds, buf)
         _UniffiFfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.accept_token_key_exposure, buf)
+        _UniffiFfiConverterOptionalTypePqzSecondAuditor.write(value.second_auditor, buf)
 
 @dataclass
 class PqzUnshield:
@@ -61745,7 +62789,15 @@ class ConfidentialProtocol(typing.Protocol):
         raise NotImplementedError
     async def pqz_invoice_offer(self, chain: str,buyer: str,invoice: IssuedInvoice) -> InvoiceOffer:
         raise NotImplementedError
+    async def pqz_pool_withdraw_second_auditor_review(self, req: PqzAnonWithdraw) -> PqzSecondReview:
+        raise NotImplementedError
     async def pqz_received(self, r: PqzReceivedRequest) -> PqzReceivedPage:
+        raise NotImplementedError
+    async def pqz_second_auditor_disclose(self, r: PqzSecondAuditorDisclosureRequest) -> PqzSecondAuditorDisclosure:
+        raise NotImplementedError
+    async def pqz_second_auditor_list(self, r: PqzSecondAuditorListRequest) -> PqzSecondAuditorList:
+        raise NotImplementedError
+    async def pqz_second_auditor_read(self, r: PqzSecondAuditorReadRequest) -> PqzSecondAuditorRead:
         raise NotImplementedError
     async def pqz_tax_confirm(self, signer: KeyRef,payment: str,payee: str,confirm: str) -> None:
         raise NotImplementedError
@@ -61762,6 +62814,8 @@ class ConfidentialProtocol(typing.Protocol):
     async def pqz_tax_seller_match(self, received: TaxReceived,invoice: TaxInvoice,opened: typing.Optional[TaxOpened]) -> TaxSellerMatch:
         raise NotImplementedError
     async def pqz_tax_sent(self, r: PqzTaxSentRequest) -> PqzTaxSent:
+        raise NotImplementedError
+    async def pqz_transfer_second_auditor_review(self, r: PqzTransferMulti,compact: bool) -> PqzSecondReview:
         raise NotImplementedError
     async def prepare_pqz_owner_roll_over(self, r: PqzOwnerRollOver) -> Prepared:
         raise NotImplementedError
@@ -63236,6 +64290,23 @@ class Confidential(ConfidentialProtocol):
             _uniffi_lift_return,
             _uniffi_error_converter,
         )
+    async def pqz_pool_withdraw_second_auditor_review(self, req: PqzAnonWithdraw) -> PqzSecondReview:
+        
+        _UniffiFfiConverterTypePqzAnonWithdraw.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonWithdraw.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzSecondReview.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
     async def pqz_received(self, r: PqzReceivedRequest) -> PqzReceivedPage:
         
         _UniffiFfiConverterTypePqzReceivedRequest.check_lower(r)
@@ -63247,6 +64318,57 @@ class Confidential(ConfidentialProtocol):
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_received(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_second_auditor_disclose(self, r: PqzSecondAuditorDisclosureRequest) -> PqzSecondAuditorDisclosure:
+        
+        _UniffiFfiConverterTypePqzSecondAuditorDisclosureRequest.check_lower(r)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzSecondAuditorDisclosureRequest.lower(r),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzSecondAuditorDisclosure.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_second_auditor_list(self, r: PqzSecondAuditorListRequest) -> PqzSecondAuditorList:
+        
+        _UniffiFfiConverterTypePqzSecondAuditorListRequest.check_lower(r)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzSecondAuditorListRequest.lower(r),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzSecondAuditorList.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_second_auditor_read(self, r: PqzSecondAuditorReadRequest) -> PqzSecondAuditorRead:
+        
+        _UniffiFfiConverterTypePqzSecondAuditorReadRequest.check_lower(r)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzSecondAuditorReadRequest.lower(r),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzSecondAuditorRead.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read(*_uniffi_lowered_args),
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
@@ -63413,6 +64535,26 @@ class Confidential(ConfidentialProtocol):
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_transfer_second_auditor_review(self, r: PqzTransferMulti,compact: bool) -> PqzSecondReview:
+        
+        _UniffiFfiConverterTypePqzTransferMulti.check_lower(r)
+
+        _UniffiFfiConverterBoolean.check_lower(compact)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzTransferMulti.lower(r),
+            _UniffiFfiConverterBoolean.lower(compact),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzSecondReview.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review(*_uniffi_lowered_args),
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
@@ -66924,6 +68066,8 @@ class OpProtocol(typing.Protocol):
         raise NotImplementedError
     async def quote_with_gas(self, prepared: Prepared,path: SubmitPath,gas: int) -> SubmitQuote:
         raise NotImplementedError
+    async def raised_quote(self, op: str) -> typing.Optional[SubmitQuote]:
+        raise NotImplementedError
     async def refusal(self, op: str) -> typing.Optional[str]:
         raise NotImplementedError
     async def register_bls_multi(self, chain: str,key_data: str,parts: typing.List[BlsMultiPart],quote: SubmitQuote) -> str:
@@ -67236,6 +68380,23 @@ class Op(OpProtocol):
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_op_quote_with_gas(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def raised_quote(self, op: str) -> typing.Optional[SubmitQuote]:
+        
+        _UniffiFfiConverterString.check_lower(op)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(op),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterOptionalTypeSubmitQuote.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_op_raised_quote(*_uniffi_lowered_args),
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
@@ -71051,6 +72212,7 @@ __all__ = [
     "PqzTaxRole",
     "PqzReceivedFrom",
     "ScopedKeyStage",
+    "PqzSecondAuditorForm",
     "PublicWrapWarning",
     "NotPossible",
     "NotNow",
@@ -71239,6 +72401,7 @@ __all__ = [
     "Payment",
     "PayerAuth",
     "PayeeFee",
+    "PayeesOverCap",
     "PaymentKemAttrs",
     "PqzAccountOp",
     "PqzAnonAskedSigner",
@@ -71289,6 +72452,7 @@ __all__ = [
     "PqzAnonViewExport",
     "PqzAnonViewImport",
     "PqzAnonViewScope",
+    "PqzSecondAuditor",
     "PqzAnonWithdraw",
     "PqzAnonWithdrawState",
     "PqzAuditRead",
@@ -71300,12 +72464,23 @@ __all__ = [
     "PqzOwnerRollOver",
     "PqzShieldPayer",
     "PqzReceivedTax",
+    "PqzSecondAuditorOf",
     "PqzReceived",
     "PqzReceivedPage",
     "PqzReceivedRequest",
     "RegistryJob",
     "PqzScopedKeyRegistration",
     "PqzScopedKeyReview",
+    "PqzSecondAuditorPlace",
+    "PqzSecondAuditorDisclosure",
+    "PqzSecondAuditorReadRequest",
+    "PqzSecondAuditorDisclosureRequest",
+    "PqzSecondAuditorEntry",
+    "PqzSecondAuditorList",
+    "PqzSecondAuditorListRequest",
+    "PqzSecondAuditorPayer",
+    "PqzSecondAuditorRead",
+    "PqzSecondReview",
     "PqzShield",
     "PqzTaxChange",
     "PqzTaxInvoiceRequest",

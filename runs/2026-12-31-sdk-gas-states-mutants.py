@@ -152,7 +152,7 @@ TASKS = {
         ),
         (
             "an-offchain-debit-at-a-precompiles-row",
-            [(PREPARED, "            .or(offchain.then_some(super::gas::OFFCHAIN))\n", "            .or(None.filter(|_| offchain))\n")],
+            [(PREPARED, "            .or(offchain.then_some(super::gas::offchain(true, self.sealed)))\n", "            .or(None.filter(|_| offchain))\n")],
             _PATH,
             "op 1:",
         ),
@@ -161,8 +161,8 @@ TASKS = {
             [
                 (
                     PREPARED,
-                    "            .or(offchain.then_some(super::gas::OFFCHAIN))\n",
-                    "            .or((offchain && parts.iter().all(|p| p.1 == 0)).then_some(super::gas::OFFCHAIN))\n",
+                    "            .or(offchain.then_some(super::gas::offchain(true, self.sealed)))\n",
+                    "            .or((offchain && parts.iter().all(|p| p.1 == 0)).then_some(super::gas::offchain(true, self.sealed)))\n",
                 )
             ],
             _PATH,

@@ -17,15 +17,15 @@ TASKS["34"] = [
     _m34(
         "one-request-after-a-successful-proof-withdraw",
         "spend.rs",
-        "    let built = prove(sdk, h, d.call, std::mem::take(&mut d.body)).await?;\n",
-        "    let built = prove(sdk, h, d.call, std::mem::take(&mut d.body)).await?;\n    crate::op::head(&evm(sdk, &d.r.scan.chain)?.2).await?;\n",
+        "    };\n    entered(sdk, d, built).await\n",
+        "    };\n    crate::op::head(&evm(sdk, &d.r.scan.chain)?.2).await?;\n    entered(sdk, d, built).await\n",
         "pool_withdraw_prepare_requests_equal_for_every_outcome",
     ),
     _m34(
         "one-request-after-a-successful-proof-step-b",
         "owed.rs",
-        "    let built = prove(sdk, h, call, body).await?;\n",
-        "    let built = prove(sdk, h, call, body).await?;\n" + _ASK.format(chain="&r.chain"),
+        "            second::step_b(sdk, h, step, c).await?\n        }\n    };\n",
+        "            second::step_b(sdk, h, step, c).await?\n        }\n    };\n" + _ASK.format(chain="&r.chain"),
         "pool_step_b_prepare_requests_equal_for_every_outcome",
     ),
     _m34(

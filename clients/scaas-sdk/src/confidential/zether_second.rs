@@ -7,15 +7,16 @@
 //! The SDK never names a second auditor by itself: not from the token's list, not from an assignment, not from a payment before.
 //! UNAUDITED.
 use super::read::{auditor_key, point_words, Auditor, ListSlots};
+use super::second_shared::{own, visible_fee, Named};
 use super::tax_shared::bytes;
 use super::words::{add, map_slot, W};
-use super::zether_tax::{num, own, shown, w32};
+use super::zether_tax::num;
 use super::zether_tax_fit::figures;
 use super::zether_tax_read::key_of;
 use super::ZETHER_KIND;
+use crate::error::SecondAuditorNoKey;
 use crate::line::At;
 use crate::op::{hex, Limits, ReviewField};
-use crate::tax::fit::{within, TaxFit};
 use crate::vault::OpenSeed;
 use crate::wallet::Envelope;
 use crate::{ChainProfile, Sdk, SdkError};
@@ -65,62 +66,20 @@ pub struct ZetherSecondReview {
     pub confirm: String,
 }
 
-/// The option as a payment builds with it.
-#[derive(Clone)]
-pub(super) struct Named {
-    pub ua: W,
-    pub pay_id: W,
-    pub confirm: Option<String>,
-}
-
-/// `s` as a UA somebody can be: `SecondAuditorRequired` for the zero one, as the token names it.
-pub(super) fn ua(s: &str) -> Result<W, SdkError> {
-    match w32(s)? {
-        ua if ua == [0; 32] => Err(SdkError::SecondAuditorRequired),
-        ua => Ok(ua),
-    }
-}
-
 impl ZetherSecondAuditor {
     /// The option of a payment to build (`review`: of one to show). `ConfirmationMissing`: a payment that carries no word.
     pub(super) fn named(&self, review: bool) -> Result<Named, SdkError> {
-        let n = Named {
-            ua: ua(&self.ua)?,
-            pay_id: self
-                .pay_id
-                .as_deref()
-                .map(w32)
-                .transpose()?
-                .unwrap_or_default(),
-            confirm: self.confirm.clone().filter(|_| !review),
-        };
-        match review || n.confirm.is_some() {
-            true => Ok(n),
-            false => Err(SdkError::ConfirmationMissing),
-        }
+        let of = (&*self.ua, self.pay_id.as_deref(), self.confirm.as_ref());
+        super::second_shared::named(of, review)
     }
 }
 
-impl Named {
-    /// The review of `fields`; of a payment to build, `ConfirmationMissing` unless it is the one confirmed.
-    pub(super) fn review(&self, fields: &[ReviewField]) -> Result<ZetherSecondReview, SdkError> {
-        let confirm = shown(fields, &[])?;
-        if self.confirm.as_ref().is_some_and(|c| *c != confirm) {
-            return Err(SdkError::ConfirmationMissing);
-        }
-        Ok(ZetherSecondReview {
-            fields: fields.to_vec(),
-            confirm,
-        })
-    }
-}
-
-/// `SecondAuditorFormUnsupported` for a call that has no form with a second auditor and was asked for one (SAU-0070).
-pub(super) fn unsupported(second: Option<&String>) -> Result<(), SdkError> {
-    match second {
-        Some(_) => Err(SdkError::SecondAuditorFormUnsupported),
-        None => Ok(()),
-    }
+/// The review of `fields`; of a payment to build, `ConfirmationMissing` unless it is the one confirmed.
+pub(super) fn reviewed(n: &Named, fields: &[ReviewField]) -> Result<ZetherSecondReview, SdkError> {
+    Ok(ZetherSecondReview {
+        confirm: n.word(fields)?,
+        fields: fields.to_vec(),
+    })
 }
 
 /// Where the token finds C's key (SAU-0004, step 2).
@@ -194,7 +153,11 @@ impl RawSecond {
         }
         match shared.filter(|a| a.ua == ua) {
             Some(a) => of(a.y.clone(), Line::Shared),
-            None => Err(SdkError::SecondAuditorKeyMissing(hex(&ua))),
+            None => Err(SdkError::SecondAuditorKeyMissing(SecondAuditorNoKey {
+                ua: hex(&ua),
+                registration:
+                    "its Zether key in the registry, or an entry of the token's auditor list".into(),
+            })),
         }
     }
 }
@@ -290,39 +253,6 @@ gets no auditor link"
     }
 }
 
-/// That a fee is public, for the person who had chosen a hidden one: `fee` base units to `payee`, or to whoever relays it.
-pub(super) fn visible_fee(fee: &str, payee: Option<&str>) -> ReviewField {
-    let to = payee.unwrap_or("whoever relays the payment");
-    own(
-        "warning.fee",
-        format!("this fee is PUBLIC on the chain, its amount and its payee too: {fee} to {to}"),
-    )
-}
-
-/// The gas a payment asks against the chain's two limits, as [`TaxFit`] reports it.
-pub(super) fn over(cost: (u64, u64), l: &Limits) -> Option<TaxFit> {
-    (!within(cost, l.regular, l.block)).then_some(TaxFit {
-        regular_gas: cost.0,
-        total_gas: cost.1,
-        regular_cap: l.regular,
-        block_gas_limit: l.block,
-        fits: vec![],
-    })
-}
-
-/// A hidden fee that does not fit the connected chain where a public one does (SAU-0070): refused, never replaced. The payment with
-/// the public fee is built only when the caller asks for that one.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-#[serde(deny_unknown_fields)]
-pub struct HiddenFeeFit {
-    /// the payment as asked, with the chain's limits; what fits is `WithoutHiddenFee`
-    pub hidden: TaxFit,
-    /// the same payment with a public fee in its place
-    pub public_regular_gas: u64,
-    pub public_total_gas: u64,
-}
-
 /// What moves the gas of a relayed transfer with a second auditor and is known before its proof.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct TransferForm {
@@ -384,10 +314,7 @@ impl TransferForm {
             self.calldata(),
             (0, 0),
         )?;
-        match over(cost.ok_or(SdkError::GasUnquoted)?, l) {
-            Some(f) => Err(SdkError::TxExceedsChainLimit(Box::new(f))),
-            None => Ok(()),
-        }
+        super::second_shared::fits(cost, || Ok(None), l)
     }
 }
 

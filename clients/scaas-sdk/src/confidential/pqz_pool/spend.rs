@@ -14,6 +14,7 @@ use super::keys::Current;
 use super::lines::{number, Line, Words};
 use super::ops::{over, Class, End, OpEnd, Tx};
 use super::pages::{node_fault, token_json, Reader, HIDDEN};
+use super::paid_second::{self as second, Paid};
 use super::price;
 use super::public::{finish, line, paid, At, Built, Keep, Outgoing, Place, Terms};
 use super::records::Kind;
@@ -27,6 +28,7 @@ use super::tries::{kept, rows_of, Choice, Tries};
 use super::withdraw::{bound_relayer, ends, hidden_payee, Account, Form};
 use crate::confidential::pool_shelf::Scope;
 use crate::confidential::pqz_debit::no_verdict;
+use crate::confidential::pqz_second::{PqzSecondAuditor, PqzSecondReview};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::confidential::words::W;
 use crate::confidential::Confidential;
@@ -115,6 +117,12 @@ pub struct PqzAnonWithdraw {
     pub change: Option<String>,
     /// the blocks from the head to its `validUntilBlock`
     pub valid_blocks: u64,
+    /// a second auditor for a hidden payout alone ([`PqzSecondAuditor`]; none: none, and the SDK never proposes one), reviewed first by
+    /// [`Confidential::pqz_pool_withdraw_second_auditor_review`]. `SecondAuditorFormUnsupported` with a public one. A next attempt keeps
+    /// it, its reference too
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub second_auditor: Option<PqzSecondAuditor>,
 }
 
 crate::text::name_only!(PqzAnonPayout, PqzAnonWithdraw);
@@ -266,6 +274,8 @@ pub(super) async fn pay_to(
 /// Which attempt of an operation is built.
 pub(super) enum Turn {
     First,
+    /// none yet: what the first would be, for its review
+    Shown,
     /// the next of the operation `of`, for the carrier the person named; none: the next free relayer
     Next {
         of: String,
@@ -298,6 +308,10 @@ pub(super) struct Drafted {
     tries: Option<Tries>,
     /// of a taxed payment alone
     pub taxed: Option<TaxedDraft>,
+    /// the payout's second auditor, with the token's own where that has a copy
+    second: Option<(Paid, Option<(W, Current)>)>,
+    /// what the person confirms of it, the word with it; a taxed payment's review says it itself
+    said: Option<PqzSecondReview>,
 }
 
 /// `Unconfirmed` until the person was shown what an own account's transaction links.
@@ -315,7 +329,11 @@ async fn withdraw(
 ) -> Result<Arc<Prepared>, SdkError> {
     let mut d = draft(sdk, r, turn, None).await?;
     let h = spend_handle(sdk, &d.r.scan)?;
-    let built = prove(sdk, h, d.call, std::mem::take(&mut d.body)).await?;
+    let body = std::mem::take(&mut d.body);
+    let built = match d.second.clone() {
+        Some((c, auditor)) => second::first(sdk, h, body, (d.entry, c), auditor).await?,
+        None => prove(sdk, h, d.call, body).await?,
+    };
     entered(sdk, d, built).await
 }
 
@@ -346,9 +364,16 @@ pub(super) async fn draft(
             Ok(serde_json::from_str::<Value>(request).map_err(|_| SdkError::Argument)?)
         }
     };
+    // a next attempt is of what was confirmed once; a taxed payment is confirmed as a whole
+    let whole = taxed.is_some() || !matches!(turn, Turn::First);
+    let named = r.second_auditor.as_ref().map(|s| s.named(whole));
+    let named = named.transpose()?;
+    if named.is_some() && payout.is_err() {
+        return Err(SdkError::SecondAuditorFormUnsupported);
+    }
     // the own account is confirmed before anything is read
     let by = match &turn {
-        Turn::First => Some(&r.by),
+        Turn::First | Turn::Shown => Some(&r.by),
         Turn::Next { by, .. } => by.as_ref(),
     };
     own_confirmed(by)?;
@@ -360,6 +385,10 @@ pub(super) async fn draft(
     let (chain_profile, _, pool) = evm(sdk, &r.scan.chain)?;
     let from = at.terms(final_block(&chain_profile)).await?.from;
     let t = at.terms(BlockChoice::Latest).await?;
+    let modes = match named.is_some() {
+        true => second::modes(modes_of(&t))?,
+        false => modes_of(&t),
+    };
     let request = paid(&at, &t, r.payee.as_ref(), r.confirmed.as_ref()).await?;
     // the request kept with the operation is the one every build takes, never the caller's again (PQP-0093)
     if let Some(q) = &request {
@@ -368,7 +397,7 @@ pub(super) async fn draft(
         });
     }
     let (tries, by) = match turn {
-        Turn::First => (None, Some(r.by.clone())),
+        Turn::First | Turn::Shown => (None, Some(r.by.clone())),
         Turn::Next { of, by } => {
             let t = Tries::read(sdk, &of).await?;
             t.open()?;
@@ -397,8 +426,8 @@ pub(super) async fn draft(
         ua: on.who.ua,
     };
     // the gas check before the pages (CLI-SDK-0042): by the request and the token's own words, never by a note
-    let word = reader_.withdraw_form().await?;
-    let form = Form::of(payout.is_ok(), word)?;
+    let has = reader_.withdraw_form().await?;
+    let form = Form::of(payout.is_ok(), has)?;
     // the token has the merged form on `PRECOMPILE` alone: a node that says otherwise is not believed
     if t.offchain && form == Form::Merged {
         return Err(node_fault());
@@ -428,7 +457,6 @@ pub(super) async fn draft(
         }
     };
     bound_relayer(t.offchain, &o.relayer)?;
-    let modes = modes_of(&t);
     let d = Some(request.is_some());
     let entry = match form {
         Form::Public => Entry::Withdraw { delivery: d },
@@ -438,6 +466,10 @@ pub(super) async fn draft(
     let owed: Vec<_> = form.owed(t.link).into_iter().map(|x| x.0).collect();
     // a taxed payment's transactions have a rule and a name of their own (PTX-0041)
     if taxed.is_none() {
+        // no figure is guessed for a payout with a second auditor (SAU-0070)
+        if modes.second {
+            fit.cost((sdk, &chain_profile), &modes, (entry, 0))?;
+        }
         fit.takes((sdk, &chain_profile), &modes, entry, 0)?;
     }
     if taxed.is_none() && !owed.is_empty() {
@@ -457,13 +489,21 @@ pub(super) async fn draft(
     let seen = pages.seen.clone().ok_or(SdkError::Internal)?;
     let tip = reader_.tip(st.held.leaves.len(), false).await?;
     // both are fixed at the token's creation
-    if (tip.form, tip.link) != (word, t.link) {
+    if (tip.form, tip.link) != (has, t.link) {
         return Err(node_fault());
     }
     // the ways out of a taxed payment depend on who decides that a payout lands
     let verifier = match taxed {
         Some(_) => Some(reader_.verifier().await?),
         None => None,
+    };
+    // a taxed payment's own read has its key, and its review says everything of it
+    let seconded = match &named {
+        Some(n) if taxed.is_none() => {
+            let (key, has_tax) = reader_.second_key(n.ua).await?;
+            Some((Paid::of(&tip, (n.ua, n.pay_id), key)?, has_tax))
+        }
+        _ => None,
     };
     let signer = |ua: &str| KeyRef::Signed { signer: ua.into() };
     let to = match &payout {
@@ -477,6 +517,19 @@ pub(super) async fn draft(
         .await?
         .checked(fit.check((sdk, &chain_profile))?)?;
     // --- and nothing asked from here ---
+    let mut of_second = vec![];
+    if let Some((c, has_tax)) = &seconded {
+        let to = word(to.ok_or(SdkError::Argument)?)?;
+        second::apart(&c.ua, &to, tip.reader.as_ref().map(|a| &a.0))?;
+        of_second = c.told(&tip, form == Form::TwoStep)?;
+        // the record a step A leaves has two ways out on such a token: what is said where the other one does not fit
+        if form == Form::TwoStep && *has_tax {
+            let c = (sdk.as_ref(), &chain_profile);
+            if !super::tax_pay::way_fits(c, (&fit, &modes), &reads)? {
+                of_second.push(second::only_untaxed());
+            }
+        }
+    }
     let mut said_of = vec![];
     if let (Some(x), Some(v)) = (taxed, &verifier) {
         let c = (sdk.as_ref(), &chain_profile);
@@ -544,7 +597,8 @@ pub(super) async fn draft(
     };
     match form {
         Form::TwoStep => super::door::set(&mut body, "feeB", o.fees.fee_b.unwrap_or(0).into())?,
-        Form::Merged if tip.auditor => {
+        // a payout with a second auditor takes the token's own beside it
+        Form::Merged if tip.auditor && named.is_none() => {
             let (ua, k) = tip.reader.as_ref().ok_or(SdkError::Argument)?;
             super::door::set(&mut body, "auditor", reader(ua, k)?)?;
         }
@@ -559,6 +613,17 @@ pub(super) async fn draft(
     };
     drop(w);
     drop((l, pages, st));
+    let said = match (&named, taxed.is_none()) {
+        (Some(n), true) => {
+            let fields = payment((&at, &r), (&recipient, rest), (&o, &tip));
+            Some(second::reviewed(n, fields, &of_second)?)
+        }
+        _ => None,
+    };
+    let auditor = match (&named, tip.auditor) {
+        (Some(_), true) => Some(tip.reader.clone().ok_or(SdkError::Argument)?),
+        _ => None,
+    };
     // with the rows of what it owes, a first spend being the last moment they can be refused at
     super::public::room(sdk, owed.len().saturating_add(1)).await?;
     r.by = carrier(&o, by_gateway);
@@ -584,7 +649,69 @@ pub(super) async fn draft(
         request,
         tries,
         taxed,
+        second: seconded.map(|(c, _)| (c, auditor)),
+        said,
     })
+}
+
+/// The payout itself as the review of its second auditor begins with: what the person asked for, the note it spends, whom the change pays
+/// and how much, and every fee it fixes. Its last block is of each build's own head, and no line of it.
+fn payment(
+    (at, r): (&At<'_>, &PqzAnonWithdraw),
+    (recipient, rest): (&str, u64),
+    (o, tip): (&Offer, &Tip),
+) -> Vec<ReviewField> {
+    let mut out = vec![
+        line("payment.chain", at.chain),
+        line("payment.token", &hex(&at.token)),
+        line("payment.recipient", recipient),
+        line("payment.amount", &r.amount),
+        line(
+            "note",
+            &match r.note {
+                PqzAnonNoteId::Deposit { deposit_no } => format!("deposit {deposit_no}"),
+                PqzAnonNoteId::Leaf { index } => format!("leaf {index}"),
+            },
+        ),
+        line("note.position", &r.position.to_string()),
+        line("payment.validBlocks", &r.valid_blocks.to_string()),
+        line("payment.relayer", &hex(&o.relayer)),
+        line("payment.feeRecipient", &hex(&o.fee_recipient)),
+        line("payment.fee", &o.fees.fee.to_string()),
+    ];
+    for (n, f) in [
+        ("payment.feeB", o.fees.fee_b),
+        ("payment.feeL", o.fees.fee_l),
+    ] {
+        out.extend(f.map(|f| line(n, &f.to_string())));
+    }
+    match &tip.reader {
+        Some((ua, k)) => out.extend([
+            line("payment.auditor", &hex(ua)),
+            line("payment.auditorKeyVersion", &k.version.to_string()),
+        ]),
+        None => out.push(line("payment.auditor", "none")),
+    }
+    out.extend(change(r, rest));
+    out
+}
+
+/// The change `rest` and whom it pays, by the terms the person confirmed.
+fn change(r: &PqzAnonWithdraw, rest: u64) -> Vec<ReviewField> {
+    let named = |n: &str, v: &str| field(n, v, v, Source::Request);
+    let mut out = vec![line("change", &rest.to_string())];
+    match &r.confirmed {
+        None => out.push(line("payee", "self")),
+        Some(p) => out.extend([
+            named("payee.recipient", &p.recipient),
+            named("payee.kemVersion", &p.kem_version.to_string()),
+            named("payee.kemPkHash", &p.kem_pk_hash),
+            named("payee.k", &p.k.to_string()),
+            named("payee.aK", &p.a_k),
+            line("payee.amount", &rest.to_string()),
+        ]),
+    }
+    out
 }
 
 /// The prepared entry of `d` from what its proving call answered; nothing is asked.
@@ -613,8 +740,10 @@ pub(super) async fn entered(
         request,
         tries,
         taxed,
+        said,
         ..
     } = d;
+    let seconded = modes.second;
     let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
     let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
     let op = of("op")?;
@@ -622,9 +751,17 @@ pub(super) async fn entered(
     if form == Form::Merged {
         super::door::set(&mut args, "out", of("out")?)?;
     }
+    let name = match (seconded, form) {
+        (false, _) => name,
+        (true, Form::Merged) => "PqzPoolWithdrawHiddenSecondAuditor",
+        (true, _) => "PqzPoolWithdrawStepASecondAuditor",
+    };
+    if seconded {
+        super::door::set(&mut args, "a", of("a")?)?;
+    }
     // the caller's own account, or the payout's recipient: never the note's owner as such (VS-0003)
     let (subject, by) = party(!by_gateway, &o.relayer, &word(&recipient)?, &r.scan)?;
-    let of_entry = (entry.name(), &args);
+    let of_entry = (entry.called(&modes), &args);
     let verdict = super::auth::verdict((&at, &t), of_entry, &built, (&subject, Some(by)), None)?;
     let keep = Keep {
         seed: r.scan.seed.clone(),
@@ -648,19 +785,24 @@ pub(super) async fn entered(
         at: &at,
         name,
         class: Class::FirstSpend,
-        args,
         signer,
         kind: NATIVE_EVM,
         reads,
         hash_carry: t.hash_carry,
-        review: review(
-            &r,
-            (form, &recipient),
-            (&o, by_gateway),
-            (rest, owed.saturating_add(1), &lines),
-        ),
-        ends: ends(form, &op)?,
-        message: op,
+        review: {
+            let mut all = review(
+                &r,
+                (form, &recipient),
+                (&o, by_gateway),
+                (rest, owed.saturating_add(1), &lines),
+            );
+            let of_second = said.into_iter().flat_map(|s| s.fields);
+            all.extend(of_second.filter(|f| f.name.starts_with("secondAuditor.")));
+            all
+        },
+        ends: ends((form, seconded), &op)?,
+        message: second::message(op, &args)?,
+        args,
         until,
         from,
         entry,
@@ -885,9 +1027,15 @@ async fn operation(sdk: &Arc<Sdk>, op: &str) -> Result<PqzAnonWithdrawState, Sdk
                 .clone()
         }
     };
+    // what its step A named decides which step B it owes
+    let second = landed.is_some_and(|a| a.row.entry.ends_with("SecondAuditor"));
+    let modes = Modes {
+        second,
+        ..Modes::default()
+    };
     let owes = owed.iter().map(|tx| match tx {
         Tx::Link => Entry::Link.name().to_owned(),
-        _ => Entry::StepB.name().to_owned(),
+        _ => Entry::StepB.called(&modes).to_owned(),
     });
     let mut attempts = vec![];
     for a in &t.all {
@@ -930,7 +1078,6 @@ fn review(
     let mut out = vec![
         named("request.amount", &r.amount),
         named("request.recipient", recipient),
-        line("change", &rest.to_string()),
         line("fee", &o.fees.fee.to_string()),
         line("feeRecipient", &hex(&o.fee_recipient)),
         line("transactions", &transactions.to_string()),
@@ -952,17 +1099,7 @@ fn review(
             "this account sends it: the chain shows it beside this withdrawal, its nullifier and its payout, for good",
         ));
     }
-    match &r.confirmed {
-        None => out.push(line("payee", "self")),
-        Some(p) => out.extend([
-            named("payee.recipient", &p.recipient),
-            named("payee.kemVersion", &p.kem_version.to_string()),
-            named("payee.kemPkHash", &p.kem_pk_hash),
-            named("payee.k", &p.k.to_string()),
-            named("payee.aK", &p.a_k),
-            line("payee.amount", &rest.to_string()),
-        ]),
-    }
+    out.extend(change(r, rest));
     out.extend(told(lines));
     out
 }
@@ -1034,6 +1171,29 @@ impl Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move { reviewed(&sdk, withdraw(&sdk, req, Turn::First).await?).await })
+            .await
+    }
+
+    /// What [`Self::pqz_anon_withdraw`] with a second auditor ([`PqzAnonWithdraw::second_auditor`]) will do, before anything is proved: the
+    /// payout and its fees, who the second auditor is and under which version of its key, that its UA stands on the payment for good and
+    /// what that costs in the pool, the private way in its place, what it reads, its reference, and, before a step A, that only a payout
+    /// that names it can follow and which of the ways out fit this chain. The payout takes the word of it in
+    /// [`PqzSecondAuditor::confirm`]. `Argument`: no second auditor; `SecondAuditorFormUnsupported`: a public payout;
+    /// `SecondAuditorKeyMissing`, `SecondAuditorAsParty`; `AnonContinuationUnfit`: its step B does not fit; `GasUnquoted`: this chain has no
+    /// measured row of one of its transactions; `PoolReleaseUnsupported`: a token of an off-chain verifier.
+    pub async fn pqz_pool_withdraw_second_auditor_review(
+        &self,
+        req: PqzAnonWithdraw,
+    ) -> Result<PqzSecondReview, SdkError> {
+        if req.second_auditor.is_none() {
+            return Err(SdkError::Argument);
+        }
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let d = draft(&sdk, req, Turn::Shown, None).await?;
+                d.said.ok_or(SdkError::Internal)
+            })
             .await
     }
 

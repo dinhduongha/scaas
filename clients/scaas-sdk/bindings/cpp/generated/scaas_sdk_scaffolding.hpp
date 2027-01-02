@@ -264,7 +264,11 @@ RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_audit_read_blocking(uint6
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_balance_all_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_balance_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer_blocking(uint64_t ptr, RustBuffer chain, RustBuffer buyer, RustBuffer invoice, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review_blocking(uint64_t ptr, RustBuffer req, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_received_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 void uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm_blocking(uint64_t ptr, RustBuffer signer, RustBuffer payment, RustBuffer payee, RustBuffer confirm, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_fit_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_invoice_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
@@ -273,6 +277,7 @@ RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_received_blocking(uin
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread_blocking(uint64_t ptr, RustBuffer signer, RustBuffer payment, RustBuffer payee, RustBuffer fee_payee, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_seller_match_blocking(uint64_t ptr, RustBuffer received, RustBuffer invoice, RustBuffer opened, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review_blocking(uint64_t ptr, RustBuffer r, int8_t compact, RustBuffer cancel, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_owner_roll_over_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_prepare_acc_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_roll_over_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
@@ -402,6 +407,7 @@ RustBuffer uniffi_scaas_sdk_fn_method_op_member_sign_blocking(uint64_t ptr, uint
 RustBuffer uniffi_scaas_sdk_fn_method_op_quote_blocking(uint64_t ptr, uint64_t prepared, RustBuffer path, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_op_quote_register_bls_multi_blocking(uint64_t ptr, RustBuffer chain, RustBuffer key_data, RustBuffer payer, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_op_quote_with_gas_blocking(uint64_t ptr, uint64_t prepared, RustBuffer path, uint64_t gas, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_op_raised_quote_blocking(uint64_t ptr, RustBuffer op, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_op_refusal_blocking(uint64_t ptr, RustBuffer op, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_op_register_bls_multi_blocking(uint64_t ptr, RustBuffer chain, RustBuffer key_data, RustBuffer parts, RustBuffer quote, RustBuffer cancel, RustCallStatus *out_status);
 void uniffi_scaas_sdk_fn_method_op_resend_blocking(uint64_t ptr, RustBuffer op, RustBuffer quote, RustBuffer cancel, RustCallStatus *out_status);
@@ -868,7 +874,11 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read_blocking()
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_received_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_invoice_blocking();
@@ -877,6 +887,7 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received_blocking
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_roll_over_blocking();
@@ -1002,6 +1013,7 @@ uint16_t uniffi_scaas_sdk_checksum_method_op_member_sign_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_quote_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_quote_with_gas_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_op_raised_quote_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_refusal_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_register_bls_multi_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_resend_blocking();

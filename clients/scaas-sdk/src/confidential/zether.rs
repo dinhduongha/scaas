@@ -9,7 +9,8 @@
 //! signed struct holds them encrypted. The order (CLI-SDK-0010, core-l0 T5a): every request of a proof's `prepare` (the words,
 //! the lane's nonce, the chain's time: [`Op::reads`]) precedes the facade's prove call; after it the operation is built
 //! offline ([`Op::build`]) and nothing is sent. UNAUDITED.
-use super::zether_second::{payees, unsupported, SecondAsk, SecondProof, TransferForm, TRANSFER};
+use super::second_shared::unsupported;
+use super::zether_second::{payees, reviewed, SecondAsk, SecondProof, TransferForm, TRANSFER};
 use super::zether_tax::num;
 use super::{at, call, handle, read, set, ZetherSecondAuditor, ZetherSecondReview, ZETHER_KIND};
 use crate::op::rebuild::{self, attempt, payment_words, reopened, Owed};
@@ -1382,7 +1383,7 @@ impl super::Confidential {
                         let (token, until) = (hex(&t), p.valid_until_block);
                         let at = (&*p.chain, &*token, &ua);
                         p.review.extend(s.lines(c, legs, until, at, &p.envelope));
-                        Some(s.named.review(&p.review)?)
+                        Some(reviewed(&s.named, &p.review)?)
                     }
                     (Some(_), None) => return Err(SdkError::Internal),
                 };

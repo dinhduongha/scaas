@@ -711,7 +711,19 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer_blocking() != 46168) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review_blocking() != 32380) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_received_blocking() != 30726) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose_blocking() != 34743) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list_blocking() != 42813) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read_blocking() != 21304) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm_blocking() != 42359) {
@@ -736,6 +748,9 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent_blocking() != 18930) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review_blocking() != 2113) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over_blocking() != 17636) {
@@ -1111,6 +1126,9 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_op_quote_with_gas_blocking() != 52997) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_raised_quote_blocking() != 39183) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_op_refusal_blocking() != 20112) {
@@ -3317,11 +3335,35 @@ InvoiceOffer Confidential::pqz_invoice_offer_blocking(const std::string &chain, 
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(chain), uniffi::FfiConverterString::lower(buyer), uniffi::FfiConverterTypeIssuedInvoice::lower(invoice), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
+PqzSecondReview Confidential::pqz_pool_withdraw_second_auditor_review_blocking(const PqzAnonWithdraw &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzSecondReview::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonWithdraw::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
 PqzReceivedPage Confidential::pqz_received_blocking(const PqzReceivedRequest &r, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterTypePqzReceivedPage::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_confidential_pqz_received_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzReceivedRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzSecondAuditorDisclosure Confidential::pqz_second_auditor_disclose_blocking(const PqzSecondAuditorDisclosureRequest &r, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzSecondAuditorDisclosure::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzSecondAuditorDisclosureRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzSecondAuditorList Confidential::pqz_second_auditor_list_blocking(const PqzSecondAuditorListRequest &r, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzSecondAuditorList::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzSecondAuditorListRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzSecondAuditorRead Confidential::pqz_second_auditor_read_blocking(const PqzSecondAuditorReadRequest &r, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzSecondAuditorRead::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzSecondAuditorReadRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 void Confidential::pqz_tax_confirm_blocking(KeyRef signer, const std::string &payment, const std::string &payee, const std::string &confirm, std::shared_ptr<CancelToken> cancel) {
     uniffi::rust_call(
@@ -3370,6 +3412,12 @@ PqzTaxSent Confidential::pqz_tax_sent_blocking(const PqzTaxSentRequest &r, std::
         uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzTaxSentRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzSecondReview Confidential::pqz_transfer_second_auditor_review_blocking(const PqzTransferMulti &r, bool compact, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzSecondReview::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzTransferMulti::lower(r), uniffi::FfiConverterBool::lower(compact), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 std::shared_ptr<Prepared> Confidential::prepare_pqz_owner_roll_over_blocking(const PqzOwnerRollOver &r, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
@@ -4261,6 +4309,12 @@ SubmitQuote Op::quote_with_gas_blocking(const std::shared_ptr<Prepared> &prepare
         uniffi_scaas_sdk_fn_method_op_quote_with_gas_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterPrepared::lower(prepared), uniffi::FfiConverterSubmitPath::lower(path), uniffi::FfiConverterUInt64::lower(gas), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::optional<SubmitQuote> Op::raised_quote_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterOptionalTypeSubmitQuote::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_op_raised_quote_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(op), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 std::optional<std::string> Op::refusal_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterOptionalString::lift(uniffi::rust_call(
@@ -6183,6 +6237,53 @@ uint64_t ZetherAnonViewKey::_uniffi_internal_clone_handle() const {
         this->instance
     );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -14141,6 +14242,45 @@ uint64_t FfiConverterTypePayeeFee::allocation_size(const PayeeFee &val) {
 }
 
 
+PayeesOverCap FfiConverterTypePayeesOverCap::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePayeesOverCap::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePayeesOverCap::lower(const PayeesOverCap &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePayeesOverCap::write(stream, val);
+
+    return std::move(buf);
+}
+
+PayeesOverCap FfiConverterTypePayeesOverCap::read(RustStream &stream) {
+    return {
+        FfiConverterUInt64::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePayeesOverCap::write(RustStream &stream, const PayeesOverCap &val) {
+    FfiConverterUInt64::write(stream, val.payees);
+    FfiConverterUInt64::write(stream, val.cap);
+}
+
+uint64_t FfiConverterTypePayeesOverCap::allocation_size(const PayeesOverCap &val) {
+    
+    return 
+        FfiConverterUInt64::allocation_size(val.payees) +
+        FfiConverterUInt64::allocation_size(val.cap);
+    
+}
+
+
 PayerAuth FfiConverterTypePayerAuth::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterTypePayerAuth::read(stream);
@@ -16314,7 +16454,8 @@ PqzAnonTaxPay FfiConverterTypePqzAnonTaxPay::read(RustStream &stream) {
         FfiConverterSequenceString::read(stream),
         FfiConverterBool::read(stream),
         FfiConverterSequenceString::read(stream),
-        FfiConverterOptionalUInt64::read(stream)
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -16334,6 +16475,7 @@ void FfiConverterTypePqzAnonTaxPay::write(RustStream &stream, const PqzAnonTaxPa
     FfiConverterBool::write(stream, val.read_agreed);
     FfiConverterSequenceString::write(stream, val.paid_confirmed);
     FfiConverterOptionalUInt64::write(stream, val.least_deposits);
+    FfiConverterOptionalString::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypePqzAnonTaxPay::allocation_size(const PqzAnonTaxPay &val) {
@@ -16353,7 +16495,8 @@ uint64_t FfiConverterTypePqzAnonTaxPay::allocation_size(const PqzAnonTaxPay &val
         FfiConverterSequenceString::allocation_size(val.read_with) +
         FfiConverterBool::allocation_size(val.read_agreed) +
         FfiConverterSequenceString::allocation_size(val.paid_confirmed) +
-        FfiConverterOptionalUInt64::allocation_size(val.least_deposits);
+        FfiConverterOptionalUInt64::allocation_size(val.least_deposits) +
+        FfiConverterOptionalString::allocation_size(val.second_auditor);
     
 }
 
@@ -16651,7 +16794,8 @@ PqzAnonWithdraw FfiConverterTypePqzAnonWithdraw::read(RustStream &stream) {
         FfiConverterOptionalAnonPayee::read(stream),
         FfiConverterOptionalTypeAnonPayeeTerms::read(stream),
         FfiConverterOptionalString::read(stream),
-        FfiConverterUInt64::read(stream)
+        FfiConverterUInt64::read(stream),
+        FfiConverterOptionalTypePqzSecondAuditor::read(stream)
     };
 }
 
@@ -16666,6 +16810,7 @@ void FfiConverterTypePqzAnonWithdraw::write(RustStream &stream, const PqzAnonWit
     FfiConverterOptionalTypeAnonPayeeTerms::write(stream, val.confirmed);
     FfiConverterOptionalString::write(stream, val.change);
     FfiConverterUInt64::write(stream, val.valid_blocks);
+    FfiConverterOptionalTypePqzSecondAuditor::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypePqzAnonWithdraw::allocation_size(const PqzAnonWithdraw &val) {
@@ -16680,7 +16825,8 @@ uint64_t FfiConverterTypePqzAnonWithdraw::allocation_size(const PqzAnonWithdraw 
         FfiConverterOptionalAnonPayee::allocation_size(val.payee) +
         FfiConverterOptionalTypeAnonPayeeTerms::allocation_size(val.confirmed) +
         FfiConverterOptionalString::allocation_size(val.change) +
-        FfiConverterUInt64::allocation_size(val.valid_blocks);
+        FfiConverterUInt64::allocation_size(val.valid_blocks) +
+        FfiConverterOptionalTypePqzSecondAuditor::allocation_size(val.second_auditor);
     
 }
 
@@ -17232,7 +17378,8 @@ PqzReceived FfiConverterTypePqzReceived::read(RustStream &stream) {
         FfiConverterUInt64::read(stream),
         FfiConverterOptionalString::read(stream),
         FfiConverterOptionalPqzUnread::read(stream),
-        FfiConverterPqzReceivedFrom::read(stream)
+        FfiConverterPqzReceivedFrom::read(stream),
+        FfiConverterOptionalTypePqzSecondAuditorOf::read(stream)
     };
 }
 
@@ -17243,6 +17390,7 @@ void FfiConverterTypePqzReceived::write(RustStream &stream, const PqzReceived &v
     FfiConverterOptionalString::write(stream, val.amount);
     FfiConverterOptionalPqzUnread::write(stream, val.unread);
     FfiConverterPqzReceivedFrom::write(stream, val.from);
+    FfiConverterOptionalTypePqzSecondAuditorOf::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypePqzReceived::allocation_size(const PqzReceived &val) {
@@ -17253,7 +17401,8 @@ uint64_t FfiConverterTypePqzReceived::allocation_size(const PqzReceived &val) {
         FfiConverterUInt64::allocation_size(val.block) +
         FfiConverterOptionalString::allocation_size(val.amount) +
         FfiConverterOptionalPqzUnread::allocation_size(val.unread) +
-        FfiConverterPqzReceivedFrom::allocation_size(val.from);
+        FfiConverterPqzReceivedFrom::allocation_size(val.from) +
+        FfiConverterOptionalTypePqzSecondAuditorOf::allocation_size(val.second_auditor);
     
 }
 
@@ -17479,6 +17628,561 @@ uint64_t FfiConverterTypePqzScopedKeyReview::allocation_size(const PqzScopedKeyR
     
     return 
         FfiConverterSequenceTypeReviewField::allocation_size(val.fields);
+    
+}
+
+
+PqzSecondAuditor FfiConverterTypePqzSecondAuditor::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondAuditor::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondAuditor::lower(const PqzSecondAuditor &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondAuditor::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditor FfiConverterTypePqzSecondAuditor::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondAuditor::write(RustStream &stream, const PqzSecondAuditor &val) {
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterOptionalString::write(stream, val.pay_id);
+    FfiConverterOptionalString::write(stream, val.confirm);
+}
+
+uint64_t FfiConverterTypePqzSecondAuditor::allocation_size(const PqzSecondAuditor &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterOptionalString::allocation_size(val.pay_id) +
+        FfiConverterOptionalString::allocation_size(val.confirm);
+    
+}
+
+
+PqzSecondAuditorDisclosure FfiConverterTypePqzSecondAuditorDisclosure::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondAuditorDisclosure::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondAuditorDisclosure::lower(const PqzSecondAuditorDisclosure &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondAuditorDisclosure::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditorDisclosure FfiConverterTypePqzSecondAuditorDisclosure::read(RustStream &stream) {
+    return {
+        FfiConverterTypePqzSecondAuditorPlace::read(stream),
+        FfiConverterUInt32::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt8::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondAuditorDisclosure::write(RustStream &stream, const PqzSecondAuditorDisclosure &val) {
+    FfiConverterTypePqzSecondAuditorPlace::write(stream, val.place);
+    FfiConverterUInt32::write(stream, val.index);
+    FfiConverterString::write(stream, val.amount);
+    FfiConverterUInt8::write(stream, val.kind);
+    FfiConverterUInt64::write(stream, val.key_version);
+    FfiConverterString::write(stream, val.opening);
+}
+
+uint64_t FfiConverterTypePqzSecondAuditorDisclosure::allocation_size(const PqzSecondAuditorDisclosure &val) {
+    
+    return 
+        FfiConverterTypePqzSecondAuditorPlace::allocation_size(val.place) +
+        FfiConverterUInt32::allocation_size(val.index) +
+        FfiConverterString::allocation_size(val.amount) +
+        FfiConverterUInt8::allocation_size(val.kind) +
+        FfiConverterUInt64::allocation_size(val.key_version) +
+        FfiConverterString::allocation_size(val.opening);
+    
+}
+
+
+PqzSecondAuditorDisclosureRequest FfiConverterTypePqzSecondAuditorDisclosureRequest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondAuditorDisclosureRequest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondAuditorDisclosureRequest::lower(const PqzSecondAuditorDisclosureRequest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondAuditorDisclosureRequest::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditorDisclosureRequest FfiConverterTypePqzSecondAuditorDisclosureRequest::read(RustStream &stream) {
+    return {
+        FfiConverterTypePqzSecondAuditorReadRequest::read(stream),
+        FfiConverterUInt32::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondAuditorDisclosureRequest::write(RustStream &stream, const PqzSecondAuditorDisclosureRequest &val) {
+    FfiConverterTypePqzSecondAuditorReadRequest::write(stream, val.entry);
+    FfiConverterUInt32::write(stream, val.index);
+}
+
+uint64_t FfiConverterTypePqzSecondAuditorDisclosureRequest::allocation_size(const PqzSecondAuditorDisclosureRequest &val) {
+    
+    return 
+        FfiConverterTypePqzSecondAuditorReadRequest::allocation_size(val.entry) +
+        FfiConverterUInt32::allocation_size(val.index);
+    
+}
+
+
+PqzSecondAuditorEntry FfiConverterTypePqzSecondAuditorEntry::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondAuditorEntry::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondAuditorEntry::lower(const PqzSecondAuditorEntry &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondAuditorEntry::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditorEntry FfiConverterTypePqzSecondAuditorEntry::read(RustStream &stream) {
+    return {
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterPqzSecondAuditorForm::read(stream),
+        FfiConverterUInt32::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondAuditorEntry::write(RustStream &stream, const PqzSecondAuditorEntry &val) {
+    FfiConverterUInt64::write(stream, val.index);
+    FfiConverterString::write(stream, val.entry_ref);
+    FfiConverterPqzSecondAuditorForm::write(stream, val.form);
+    FfiConverterUInt32::write(stream, val.legs);
+    FfiConverterBool::write(stream, val.state_copy);
+    FfiConverterUInt64::write(stream, val.landed_block);
+}
+
+uint64_t FfiConverterTypePqzSecondAuditorEntry::allocation_size(const PqzSecondAuditorEntry &val) {
+    
+    return 
+        FfiConverterUInt64::allocation_size(val.index) +
+        FfiConverterString::allocation_size(val.entry_ref) +
+        FfiConverterPqzSecondAuditorForm::allocation_size(val.form) +
+        FfiConverterUInt32::allocation_size(val.legs) +
+        FfiConverterBool::allocation_size(val.state_copy) +
+        FfiConverterUInt64::allocation_size(val.landed_block);
+    
+}
+
+
+PqzSecondAuditorList FfiConverterTypePqzSecondAuditorList::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondAuditorList::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondAuditorList::lower(const PqzSecondAuditorList &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondAuditorList::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditorList FfiConverterTypePqzSecondAuditorList::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterSequenceTypePqzSecondAuditorEntry::read(stream),
+        FfiConverterSequenceUInt64::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterSequenceString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondAuditorList::write(RustStream &stream, const PqzSecondAuditorList &val) {
+    FfiConverterString::write(stream, val.chain_uid);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterSequenceTypePqzSecondAuditorEntry::write(stream, val.entries);
+    FfiConverterSequenceUInt64::write(stream, val.refused);
+    FfiConverterUInt64::write(stream, val.next);
+    FfiConverterBool::write(stream, val.complete);
+    FfiConverterUInt64::write(stream, val.block);
+    FfiConverterString::write(stream, val.block_hash);
+    FfiConverterSequenceString::write(stream, val.sources);
+}
+
+uint64_t FfiConverterTypePqzSecondAuditorList::allocation_size(const PqzSecondAuditorList &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.chain_uid) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterSequenceTypePqzSecondAuditorEntry::allocation_size(val.entries) +
+        FfiConverterSequenceUInt64::allocation_size(val.refused) +
+        FfiConverterUInt64::allocation_size(val.next) +
+        FfiConverterBool::allocation_size(val.complete) +
+        FfiConverterUInt64::allocation_size(val.block) +
+        FfiConverterString::allocation_size(val.block_hash) +
+        FfiConverterSequenceString::allocation_size(val.sources);
+    
+}
+
+
+PqzSecondAuditorListRequest FfiConverterTypePqzSecondAuditorListRequest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondAuditorListRequest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondAuditorListRequest::lower(const PqzSecondAuditorListRequest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondAuditorListRequest::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditorListRequest FfiConverterTypePqzSecondAuditorListRequest::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondAuditorListRequest::write(RustStream &stream, const PqzSecondAuditorListRequest &val) {
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterUInt64::write(stream, val.from);
+}
+
+uint64_t FfiConverterTypePqzSecondAuditorListRequest::allocation_size(const PqzSecondAuditorListRequest &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterUInt64::allocation_size(val.from);
+    
+}
+
+
+PqzSecondAuditorOf FfiConverterTypePqzSecondAuditorOf::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondAuditorOf::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondAuditorOf::lower(const PqzSecondAuditorOf &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondAuditorOf::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditorOf FfiConverterTypePqzSecondAuditorOf::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondAuditorOf::write(RustStream &stream, const PqzSecondAuditorOf &val) {
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterBool::write(stream, val.state_copy);
+    FfiConverterString::write(stream, val.pay_id);
+}
+
+uint64_t FfiConverterTypePqzSecondAuditorOf::allocation_size(const PqzSecondAuditorOf &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterBool::allocation_size(val.state_copy) +
+        FfiConverterString::allocation_size(val.pay_id);
+    
+}
+
+
+PqzSecondAuditorPayer FfiConverterTypePqzSecondAuditorPayer::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondAuditorPayer::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondAuditorPayer::lower(const PqzSecondAuditorPayer &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondAuditorPayer::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditorPayer FfiConverterTypePqzSecondAuditorPayer::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondAuditorPayer::write(RustStream &stream, const PqzSecondAuditorPayer &val) {
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterUInt64::write(stream, val.send_counter);
+}
+
+uint64_t FfiConverterTypePqzSecondAuditorPayer::allocation_size(const PqzSecondAuditorPayer &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterUInt64::allocation_size(val.send_counter);
+    
+}
+
+
+PqzSecondAuditorPlace FfiConverterTypePqzSecondAuditorPlace::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondAuditorPlace::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondAuditorPlace::lower(const PqzSecondAuditorPlace &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondAuditorPlace::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditorPlace FfiConverterTypePqzSecondAuditorPlace::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterSequenceString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondAuditorPlace::write(RustStream &stream, const PqzSecondAuditorPlace &val) {
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.chain_uid);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.entry_ref);
+    FfiConverterUInt64::write(stream, val.landed_block);
+    FfiConverterUInt64::write(stream, val.block);
+    FfiConverterString::write(stream, val.block_hash);
+    FfiConverterSequenceString::write(stream, val.sources);
+}
+
+uint64_t FfiConverterTypePqzSecondAuditorPlace::allocation_size(const PqzSecondAuditorPlace &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.chain_uid) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.entry_ref) +
+        FfiConverterUInt64::allocation_size(val.landed_block) +
+        FfiConverterUInt64::allocation_size(val.block) +
+        FfiConverterString::allocation_size(val.block_hash) +
+        FfiConverterSequenceString::allocation_size(val.sources);
+    
+}
+
+
+PqzSecondAuditorRead FfiConverterTypePqzSecondAuditorRead::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondAuditorRead::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondAuditorRead::lower(const PqzSecondAuditorRead &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondAuditorRead::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditorRead FfiConverterTypePqzSecondAuditorRead::read(RustStream &stream) {
+    return {
+        FfiConverterTypePqzSecondAuditorPlace::read(stream),
+        FfiConverterOptionalTypePqzSecondAuditorPayer::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterSequenceTypePqzAuditLeg::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondAuditorRead::write(RustStream &stream, const PqzSecondAuditorRead &val) {
+    FfiConverterTypePqzSecondAuditorPlace::write(stream, val.place);
+    FfiConverterOptionalTypePqzSecondAuditorPayer::write(stream, val.payer);
+    FfiConverterString::write(stream, val.pay_id);
+    FfiConverterSequenceTypePqzAuditLeg::write(stream, val.legs);
+}
+
+uint64_t FfiConverterTypePqzSecondAuditorRead::allocation_size(const PqzSecondAuditorRead &val) {
+    
+    return 
+        FfiConverterTypePqzSecondAuditorPlace::allocation_size(val.place) +
+        FfiConverterOptionalTypePqzSecondAuditorPayer::allocation_size(val.payer) +
+        FfiConverterString::allocation_size(val.pay_id) +
+        FfiConverterSequenceTypePqzAuditLeg::allocation_size(val.legs);
+    
+}
+
+
+PqzSecondAuditorReadRequest FfiConverterTypePqzSecondAuditorReadRequest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondAuditorReadRequest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondAuditorReadRequest::lower(const PqzSecondAuditorReadRequest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondAuditorReadRequest::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditorReadRequest FfiConverterTypePqzSecondAuditorReadRequest::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondAuditorReadRequest::write(RustStream &stream, const PqzSecondAuditorReadRequest &val) {
+    FfiConverterKeyRef::write(stream, val.second_auditor);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.entry_ref);
+}
+
+uint64_t FfiConverterTypePqzSecondAuditorReadRequest::allocation_size(const PqzSecondAuditorReadRequest &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.second_auditor) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.entry_ref);
+    
+}
+
+
+PqzSecondReview FfiConverterTypePqzSecondReview::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzSecondReview::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzSecondReview::lower(const PqzSecondReview &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzSecondReview::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondReview FfiConverterTypePqzSecondReview::read(RustStream &stream) {
+    return {
+        FfiConverterSequenceTypeReviewField::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzSecondReview::write(RustStream &stream, const PqzSecondReview &val) {
+    FfiConverterSequenceTypeReviewField::write(stream, val.fields);
+    FfiConverterString::write(stream, val.confirm);
+}
+
+uint64_t FfiConverterTypePqzSecondReview::allocation_size(const PqzSecondReview &val) {
+    
+    return 
+        FfiConverterSequenceTypeReviewField::allocation_size(val.fields) +
+        FfiConverterString::allocation_size(val.confirm);
     
 }
 
@@ -17809,7 +18513,8 @@ PqzTaxPayment FfiConverterTypePqzTaxPayment::read(RustStream &stream) {
         FfiConverterSequenceString::read(stream),
         FfiConverterBool::read(stream),
         FfiConverterSequenceString::read(stream),
-        FfiConverterOptionalTypeAcceptPqzTokenKeyExposure::read(stream)
+        FfiConverterOptionalTypeAcceptPqzTokenKeyExposure::read(stream),
+        FfiConverterOptionalTypePqzSecondAuditor::read(stream)
     };
 }
 
@@ -17830,6 +18535,7 @@ void FfiConverterTypePqzTaxPayment::write(RustStream &stream, const PqzTaxPaymen
     FfiConverterBool::write(stream, val.read_agreed);
     FfiConverterSequenceString::write(stream, val.paid_confirmed);
     FfiConverterOptionalTypeAcceptPqzTokenKeyExposure::write(stream, val.accept_token_key_exposure);
+    FfiConverterOptionalTypePqzSecondAuditor::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypePqzTaxPayment::allocation_size(const PqzTaxPayment &val) {
@@ -17850,7 +18556,8 @@ uint64_t FfiConverterTypePqzTaxPayment::allocation_size(const PqzTaxPayment &val
         FfiConverterSequenceString::allocation_size(val.read_with) +
         FfiConverterBool::allocation_size(val.read_agreed) +
         FfiConverterSequenceString::allocation_size(val.paid_confirmed) +
-        FfiConverterOptionalTypeAcceptPqzTokenKeyExposure::allocation_size(val.accept_token_key_exposure);
+        FfiConverterOptionalTypeAcceptPqzTokenKeyExposure::allocation_size(val.accept_token_key_exposure) +
+        FfiConverterOptionalTypePqzSecondAuditor::allocation_size(val.second_auditor);
     
 }
 
@@ -18009,7 +18716,8 @@ PqzTaxReview FfiConverterTypePqzTaxReview::read(RustStream &stream) {
     return {
         FfiConverterOptionalTypeTaxFit::read(stream),
         FfiConverterSequenceTypeReviewField::read(stream),
-        FfiConverterSequenceString::read(stream)
+        FfiConverterSequenceString::read(stream),
+        FfiConverterOptionalTypePqzSecondReview::read(stream)
     };
 }
 
@@ -18017,6 +18725,7 @@ void FfiConverterTypePqzTaxReview::write(RustStream &stream, const PqzTaxReview 
     FfiConverterOptionalTypeTaxFit::write(stream, val.fit);
     FfiConverterSequenceTypeReviewField::write(stream, val.warnings);
     FfiConverterSequenceString::write(stream, val.paid);
+    FfiConverterOptionalTypePqzSecondReview::write(stream, val.second);
 }
 
 uint64_t FfiConverterTypePqzTaxReview::allocation_size(const PqzTaxReview &val) {
@@ -18024,7 +18733,8 @@ uint64_t FfiConverterTypePqzTaxReview::allocation_size(const PqzTaxReview &val) 
     return 
         FfiConverterOptionalTypeTaxFit::allocation_size(val.fit) +
         FfiConverterSequenceTypeReviewField::allocation_size(val.warnings) +
-        FfiConverterSequenceString::allocation_size(val.paid);
+        FfiConverterSequenceString::allocation_size(val.paid) +
+        FfiConverterOptionalTypePqzSecondReview::allocation_size(val.second);
     
 }
 
@@ -18327,7 +19037,8 @@ PqzTransferMulti FfiConverterTypePqzTransferMulti::read(RustStream &stream) {
         FfiConverterUInt64::read(stream),
         FfiConverterTypeEnvelope::read(stream),
         FfiConverterOptionalString::read(stream),
-        FfiConverterOptionalTypeAcceptPqzTokenKeyExposure::read(stream)
+        FfiConverterOptionalTypeAcceptPqzTokenKeyExposure::read(stream),
+        FfiConverterOptionalTypePqzSecondAuditor::read(stream)
     };
 }
 
@@ -18344,6 +19055,7 @@ void FfiConverterTypePqzTransferMulti::write(RustStream &stream, const PqzTransf
     FfiConverterTypeEnvelope::write(stream, val.envelope);
     FfiConverterOptionalString::write(stream, val.rebuilds);
     FfiConverterOptionalTypeAcceptPqzTokenKeyExposure::write(stream, val.accept_token_key_exposure);
+    FfiConverterOptionalTypePqzSecondAuditor::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypePqzTransferMulti::allocation_size(const PqzTransferMulti &val) {
@@ -18360,7 +19072,8 @@ uint64_t FfiConverterTypePqzTransferMulti::allocation_size(const PqzTransferMult
         FfiConverterUInt64::allocation_size(val.valid_until_block) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope) +
         FfiConverterOptionalString::allocation_size(val.rebuilds) +
-        FfiConverterOptionalTypeAcceptPqzTokenKeyExposure::allocation_size(val.accept_token_key_exposure);
+        FfiConverterOptionalTypeAcceptPqzTokenKeyExposure::allocation_size(val.accept_token_key_exposure) +
+        FfiConverterOptionalTypePqzSecondAuditor::allocation_size(val.second_auditor);
     
 }
 
@@ -36843,6 +37556,76 @@ uint64_t FfiConverterPqzReceivedFrom::allocation_size(const PqzReceivedFrom &val
 }
 
 
+PqzSecondAuditorForm FfiConverterPqzSecondAuditorForm::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzSecondAuditorForm::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzSecondAuditorForm::lower(const PqzSecondAuditorForm &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzSecondAuditorForm::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzSecondAuditorForm::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzSecondAuditorForm FfiConverterPqzSecondAuditorForm::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzSecondAuditorForm::kTransfer;
+        
+    case 2:
+        return PqzSecondAuditorForm::kTaxed;
+        
+    case 3:
+        return PqzSecondAuditorForm::kPoolWithdraw;
+        
+    case 4:
+        return PqzSecondAuditorForm::kPoolTaxed;
+        
+    default:
+        throw std::runtime_error("No matching PqzSecondAuditorForm variant");
+    }
+}
+
+void FfiConverterPqzSecondAuditorForm::write(RustStream &stream, const PqzSecondAuditorForm &val) {
+    switch (val) {
+        
+    case PqzSecondAuditorForm::kTransfer:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzSecondAuditorForm::kTaxed:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case PqzSecondAuditorForm::kPoolWithdraw:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    case PqzSecondAuditorForm::kPoolTaxed:
+        stream << static_cast<int32_t>(4);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzSecondAuditorForm variant");
+    }
+}
+
+uint64_t FfiConverterPqzSecondAuditorForm::allocation_size(const PqzSecondAuditorForm &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
 PqzTaxPay FfiConverterPqzTaxPay::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterPqzTaxPay::read(stream);
@@ -38174,36 +38957,45 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::SecondAuditorFormUnsupported>(FfiConverterString::read(stream));
     
     case 169:
-        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
-    
-    case 170:
         return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
     
-    case 171:
+    case 170:
         return std::make_shared<sdk_error::PayIdPaid>(FfiConverterString::read(stream));
     
-    case 172:
+    case 171:
         return std::make_shared<sdk_error::RegistrationPqzKeyInUse>(FfiConverterString::read(stream));
     
-    case 173:
+    case 172:
         return std::make_shared<sdk_error::SecondAuditorKeyMissing>(FfiConverterString::read(stream));
     
-    case 174:
+    case 173:
         return std::make_shared<sdk_error::SecondAuditorAsParty>(FfiConverterString::read(stream));
     
-    case 175:
+    case 174:
         return std::make_shared<sdk_error::HiddenFeeUnfit>(FfiConverterString::read(stream));
     
+    case 175:
+        return std::make_shared<sdk_error::SecondAuditorPayeesOverCap>(FfiConverterString::read(stream));
+    
     case 176:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::OpUnsupported>(FfiConverterString::read(stream));
     
     case 177:
-        return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::QuoteRaised>(FfiConverterString::read(stream));
     
     case 178:
-        return std::make_shared<sdk_error::Qr>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
     
     case 179:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 180:
+        return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
+    
+    case 181:
+        return std::make_shared<sdk_error::Qr>(FfiConverterString::read(stream));
+    
+    case 182:
         return std::make_shared<sdk_error::PayEnvelopeNoKey>(FfiConverterString::read(stream));
     
     default:
@@ -43711,6 +44503,194 @@ uint64_t FfiConverterOptionalTypePqzReceivedTax::allocation_size(const std::opti
     return ret;
 }
 
+std::optional<PqzSecondAuditor> FfiConverterOptionalTypePqzSecondAuditor::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzSecondAuditor::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzSecondAuditor::lower(const std::optional<PqzSecondAuditor>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzSecondAuditor::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzSecondAuditor::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzSecondAuditor> FfiConverterOptionalTypePqzSecondAuditor::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzSecondAuditor::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzSecondAuditor::write(RustStream &stream, const std::optional<PqzSecondAuditor>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzSecondAuditor::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzSecondAuditor::allocation_size(const std::optional<PqzSecondAuditor> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzSecondAuditor::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzSecondAuditorOf> FfiConverterOptionalTypePqzSecondAuditorOf::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzSecondAuditorOf::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzSecondAuditorOf::lower(const std::optional<PqzSecondAuditorOf>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzSecondAuditorOf::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzSecondAuditorOf::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzSecondAuditorOf> FfiConverterOptionalTypePqzSecondAuditorOf::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzSecondAuditorOf::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzSecondAuditorOf::write(RustStream &stream, const std::optional<PqzSecondAuditorOf>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzSecondAuditorOf::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzSecondAuditorOf::allocation_size(const std::optional<PqzSecondAuditorOf> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzSecondAuditorOf::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzSecondAuditorPayer> FfiConverterOptionalTypePqzSecondAuditorPayer::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzSecondAuditorPayer::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzSecondAuditorPayer::lower(const std::optional<PqzSecondAuditorPayer>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzSecondAuditorPayer::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzSecondAuditorPayer::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzSecondAuditorPayer> FfiConverterOptionalTypePqzSecondAuditorPayer::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzSecondAuditorPayer::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzSecondAuditorPayer::write(RustStream &stream, const std::optional<PqzSecondAuditorPayer>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzSecondAuditorPayer::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzSecondAuditorPayer::allocation_size(const std::optional<PqzSecondAuditorPayer> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzSecondAuditorPayer::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzSecondReview> FfiConverterOptionalTypePqzSecondReview::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzSecondReview::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzSecondReview::lower(const std::optional<PqzSecondReview>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzSecondReview::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzSecondReview::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzSecondReview> FfiConverterOptionalTypePqzSecondReview::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzSecondReview::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzSecondReview::write(RustStream &stream, const std::optional<PqzSecondReview>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzSecondReview::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzSecondReview::allocation_size(const std::optional<PqzSecondReview> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzSecondReview::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
 std::optional<PqzTaxSentAmounts> FfiConverterOptionalTypePqzTaxSentAmounts::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterOptionalTypePqzTaxSentAmounts::read(stream);
@@ -47814,6 +48794,57 @@ uint64_t FfiConverterSequenceTypePqzReceived::allocation_size(const std::vector<
 
     for (const auto &elem : val) {
         size += FfiConverterTypePqzReceived::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<PqzSecondAuditorEntry> FfiConverterSequenceTypePqzSecondAuditorEntry::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzSecondAuditorEntry::lower(const std::vector<PqzSecondAuditorEntry> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzSecondAuditorEntry> FfiConverterSequenceTypePqzSecondAuditorEntry::read(RustStream &stream) {
+    std::vector<PqzSecondAuditorEntry> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzSecondAuditorEntry::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzSecondAuditorEntry::write(RustStream &stream, const std::vector<PqzSecondAuditorEntry> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzSecondAuditorEntry::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzSecondAuditorEntry::allocation_size(const std::vector<PqzSecondAuditorEntry> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzSecondAuditorEntry::allocation_size(elem);
     }
 
     return size;

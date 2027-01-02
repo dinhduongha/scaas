@@ -70,6 +70,7 @@ fn withdraw(w: &World, (note, position): (PqzAnonNoteId, u32), amount: u64) -> P
         confirmed: None,
         change: None,
         valid_blocks: 100,
+        second_auditor: None,
     }
 }
 

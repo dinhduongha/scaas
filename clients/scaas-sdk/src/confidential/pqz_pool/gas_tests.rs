@@ -35,6 +35,7 @@ const AUDITED: Modes = Modes {
     opening: false,
     pqzh_value: false,
     assoc_step: 0,
+    second: false,
 };
 
 /// Each entry's columns are the generator's, by name and order, and every reference row is one an entry here can name.

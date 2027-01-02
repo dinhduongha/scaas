@@ -2278,6 +2278,11 @@ fn main() {
                 "{ua} has published no payment key: review the payment again once it has, or pay with no envelope to it; a tax account that the seller has replaced since is read anew under a new payment id"
             ),
             Fail::Sdk(SdkError::PayIdPaid(ops)) => format!("already paid or being paid by {}", ops.join(", ")),
+            Fail::Sdk(SdkError::SecondAuditorKeyMissing(k)) => format!("{} has not registered {}", k.ua, k.registration),
+            Fail::Sdk(SdkError::SecondAuditorPayeesOverCap(c)) => format!(
+                "{} payees, this token takes {} in one payment with both auditors: a larger payment is several payments",
+                c.payees, c.cap
+            ),
             Fail::Sdk(_) => String::new(),
         };
         if json {

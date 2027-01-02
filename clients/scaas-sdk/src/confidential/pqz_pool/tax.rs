@@ -7,7 +7,7 @@
 use crate::confidential::tax_read::Kept;
 use crate::tax::fit::{self, pad, Tables, TaxFit, TaxForm};
 use crate::SdkError;
-use scaas_ua::facade::pqz::lengths::MAX_PROOF_PQZL;
+use scaas_ua::facade::pqz::lengths::{MAX_PROOF_PQZL, MLKEM_CT, SEALED};
 use scaas_ua::facade::pqz::{BlobRefusal, FeeBlob, MainBlob, TaxedBlob};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use serde_json::Value;
@@ -21,6 +21,13 @@ type Cost = (u64, u64);
 /// The entry of the taxed step B.
 pub(crate) const ENTRY: &str = "mtxPoolPayWithTax";
 
+/// The same of a payout that names a second auditor.
+pub(crate) const ENTRY_SECOND: &str = "mtxPoolPayWithTaxSecondAuditor";
+
+/// What a second auditor adds to [`WORDS`]: its copy's and the tax leg's own group's place and length, its opening's six. The version of its
+/// key stands in the place of the reference, which step A fixed.
+const WORDS_SECOND: usize = 10;
+
 /// The words of the entry's calldata with every `bytes` empty.
 const WORDS: usize = 95;
 
@@ -29,7 +36,18 @@ const WORDS: usize = 95;
 fn calldata_at(f: &TaxForm, proof: usize) -> usize {
     let [fee, a] = [f.hidden_fee, f.audited].map(usize::from);
     let ciphertexts = (1 + fee) * pad(PKP) + (2 + fee) * (1 + a) * pad(VP);
-    4 + 32 * WORDS + ciphertexts + f.sealed() + pad(proof)
+    4 + 32 * WORDS + ciphertexts + second(f) + f.sealed() + pad(proof)
+}
+
+/// What a second auditor adds: its words, its copy of the net leg, its opening, and a group of the tax leg's own where the set's groups
+/// part it from the payee's and no fee's group holds it (SAU-0024, SAU-0028).
+fn second(f: &TaxForm) -> usize {
+    if !f.second {
+        return 0;
+    }
+    let apart = f.apart() && !f.hidden_fee;
+    let opening = usize::from(f.opening) * (MLKEM_CT + pad(SEALED));
+    32 * WORDS_SECOND + pad(VP) + usize::from(apart) * pad(PKP) + opening
 }
 
 /// [`calldata_at`] the longest proof the verifier takes: none is made yet (PQP-0098's rule).
@@ -80,8 +98,35 @@ pub(crate) fn operation_fits(
             })));
         }
     }
-    fit::fits(t, f, cap, block)?;
+    form_fits(t, f, cap, block)?;
     Ok(within(o.untaxed_step_b))
+}
+
+/// The taxed step B `f` against the chain's two limits; with a second auditor a hidden fee that does not fit is told beside the public one
+/// of step A that does ([`crate::confidential::second_fits`]).
+pub(super) fn form_fits(
+    t: &Tables,
+    f: &TaxForm,
+    cap: Option<u64>,
+    block: u64,
+) -> Result<(), SdkError> {
+    if !f.second {
+        return fit::fits(t, f, cap, block);
+    }
+    let l = crate::op::Limits {
+        regular: cap,
+        block,
+        precompiled: vec![],
+    };
+    let public = TaxForm {
+        hidden_fee: false,
+        ..*f
+    };
+    let public = || match f.hidden_fee {
+        true => t.cost(&public),
+        false => Ok(None),
+    };
+    crate::confidential::second_fits(t.cost(f)?, public, &l)
 }
 
 /// A line of the confirmation: its name and what a wallet shows.
@@ -106,16 +151,22 @@ pub(crate) struct Verifier {
     pub admin: W,
 }
 
-/// What the one confirmation says of the ways out, before step A.
-pub(crate) fn lines(untaxed_fits: bool, v: &Verifier) -> Vec<Line> {
+/// The same of a step A that named a second auditor (SAU-0070).
+pub(crate) const ONLY_TAXED_FITS_SECOND: Line =
+    (ONLY_TAXED_FITS.0, super::paid_second::ONLY_TAXED_FITS);
+
+/// What the one confirmation says of the ways out, before step A; `second`: one that names a second auditor.
+pub(crate) fn lines(untaxed_fits: bool, v: &Verifier, second: bool) -> Vec<Line> {
+    let only = if second {
+        ONLY_TAXED_FITS_SECOND
+    } else {
+        ONLY_TAXED_FITS
+    };
     let revocable = v.offchain && !v.fixed && v.admin != [0; 32];
-    [
-        (!untaxed_fits, ONLY_TAXED_FITS),
-        (revocable, VERIFIER_REVOCABLE),
-    ]
-    .into_iter()
-    .filter_map(|(on, l)| on.then_some(l))
-    .collect()
+    [(!untaxed_fits, only), (revocable, VERIFIER_REVOCABLE)]
+        .into_iter()
+        .filter_map(|(on, l)| on.then_some(l))
+        .collect()
 }
 
 /// Whether the read kept from before step A serves step B, by the auditor epoch the landed record holds: the auditor in force at

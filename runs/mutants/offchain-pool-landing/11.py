@@ -69,8 +69,8 @@ TASKS["11"] = [
         [
             (
                 f"{POOL}/tax_pay.rs",
-                "        let t = tables(c, &l.precompiled, fit.verdict(c)?);\n        let fits",
-                "        let t = tables(c, &l.precompiled, (0, 0));\n        let fits",
+                "        let t = tables(c, &l.precompiled, fit.verdict(c)?, modes.second);\n        let fits",
+                "        let t = tables(c, &l.precompiled, (0, 0), modes.second);\n        let fits",
             )
         ],
         sdk("the_taxed_fit_counts_the_verdict"),

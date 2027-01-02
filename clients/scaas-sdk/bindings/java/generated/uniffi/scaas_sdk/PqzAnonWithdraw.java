@@ -30,6 +30,12 @@ public class PqzAnonWithdraw {
      * the blocks from the head to its `validUntilBlock`
      */
     private long validBlocks;
+    /**
+     * a second auditor for a hidden payout alone ([`PqzSecondAuditor`]; none: none, and the SDK never proposes one), reviewed first by
+     * [`Confidential::pqz_pool_withdraw_second_auditor_review`]. `SecondAuditorFormUnsupported` with a public one. A next attempt keeps
+     * it, its reference too
+     */
+    private PqzSecondAuditor secondAuditor;
 
     public PqzAnonWithdraw(
         PqzAnonScanRequest scan, 
@@ -41,7 +47,8 @@ public class PqzAnonWithdraw {
         AnonPayee payee, 
         AnonPayeeTerms confirmed, 
         java.lang.String change, 
-        long validBlocks
+        long validBlocks, 
+        PqzSecondAuditor secondAuditor
     ) {
         
         this.scan = scan;
@@ -63,6 +70,8 @@ public class PqzAnonWithdraw {
         this.change = change;
         
         this.validBlocks = validBlocks;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public PqzAnonScanRequest scan() {
@@ -104,6 +113,10 @@ public class PqzAnonWithdraw {
     public long validBlocks() {
         return this.validBlocks;
     }
+    
+    public PqzSecondAuditor secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setScan(PqzAnonScanRequest scan) {
         this.scan = scan;
     }
@@ -134,6 +147,9 @@ public class PqzAnonWithdraw {
     public void setValidBlocks(long validBlocks) {
         this.validBlocks = validBlocks;
     }
+    public void setSecondAuditor(PqzSecondAuditor secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -161,7 +177,9 @@ public class PqzAnonWithdraw {
               
               java.util.Objects.equals(change, t.change) && 
               
-              validBlocks == t.validBlocks
+              validBlocks == t.validBlocks && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -180,6 +198,7 @@ public class PqzAnonWithdraw {
         result = 31 * result + java.util.Objects.hashCode(confirmed);
         result = 31 * result + java.util.Objects.hashCode(change);
         result = 31 * result + java.lang.Long.hashCode(validBlocks);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 
