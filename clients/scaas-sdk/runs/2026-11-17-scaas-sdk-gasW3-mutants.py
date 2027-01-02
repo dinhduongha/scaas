@@ -16,7 +16,13 @@ MUTANTS = [
     ("the old 256 KiB bound", [(C, B, "const GAS_TABLE_MAX_BYTES: usize = 256 * 1024;")], PARSE),
     (
         "the bound off by one",
-        [(C, "        if text.len() > GAS_TABLE_MAX_BYTES {", "        if text.len() >= GAS_TABLE_MAX_BYTES {")],
+        [
+            (
+                C,
+                "        if bounded && text.len() > GAS_TABLE_MAX_BYTES {",
+                "        if bounded && text.len() >= GAS_TABLE_MAX_BYTES {",
+            )
+        ],
         PARSE,
     ),
     (
@@ -24,8 +30,8 @@ MUTANTS = [
         [
             (
                 C,
-                "        if text.len() > GAS_TABLE_MAX_BYTES {",
-                "        if false && text.len() > GAS_TABLE_MAX_BYTES {",
+                "        if bounded && text.len() > GAS_TABLE_MAX_BYTES {",
+                "        if false && bounded && text.len() > GAS_TABLE_MAX_BYTES {",
             )
         ],
         PARSE,

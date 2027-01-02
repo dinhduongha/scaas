@@ -2958,8 +2958,16 @@ fn ztax_fit_reference_rows() {
             }
         }
     }
-    let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
-    let rows = |e| t.rows.base.iter().filter(move |r| r.entry == e);
+    let t = crate::GasTable::parse_own(crate::op::gas::reference_file()).unwrap();
+    // the PQZ kind's entry of the same name has rows of its own, by its token's path
+    let zether = |r: &&crate::GasBase| r.kind == "zether";
+    let rows = |e| {
+        t.rows
+            .base
+            .iter()
+            .filter(zether)
+            .filter(move |r| r.entry == e)
+    };
     let rows: Vec<_> = rows(ENTRY)
         .chain(rows("mtxPoolPayWithTax"))
         .filter_map(|r| r.variant.clone())

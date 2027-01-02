@@ -1617,7 +1617,9 @@ async fn an_operation_without_a_gas_row_is_gas_unquoted() {
         let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
         // the reference table's row of the router's cancel on a used lane (the generated file's figure: 55,000 for the old
         // seed pin, regular gas only; since part 3b's measurement regular + state gas)
-        let rows = crate::GasTable::parse(gas::reference_file()).unwrap().rows;
+        let rows = crate::GasTable::parse_own(gas::reference_file())
+            .unwrap()
+            .rows;
         let row = rows
             .base
             .iter()
@@ -1671,7 +1673,9 @@ async fn a_newly_measured_entry_quotes_from_the_reference_table() {
         }
         let q = r.unwrap();
         let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
-        let rows = crate::GasTable::parse(gas::reference_file()).unwrap().rows;
+        let rows = crate::GasTable::parse_own(gas::reference_file())
+            .unwrap()
+            .rows;
         let row = rows
             .base
             .iter()
@@ -2504,7 +2508,9 @@ async fn a_p256_quote_reads_the_verifiers_own_path() {
     };
     let (has, none) = (quoted(Some(true)).await, quoted(Some(false)).await);
     assert_eq!(quoted(None).await, none, "no registry");
-    let rows = crate::GasTable::parse(gas::reference_file()).unwrap().rows;
+    let rows = crate::GasTable::parse_own(gas::reference_file())
+        .unwrap()
+        .rows;
     let of = |pre| {
         gas::verify_row(&rows, 0x0101, None, pre, false)
             .unwrap()
@@ -4112,7 +4118,7 @@ async fn bls_multi_register_quote_by_n() {
     })
     .await;
     let op = t.sdk.op();
-    let reference = crate::GasTable::parse(gas::reference_file()).unwrap();
+    let reference = crate::GasTable::parse_own(gas::reference_file()).unwrap();
     let row = reference
         .rows
         .base

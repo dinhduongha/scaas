@@ -872,7 +872,8 @@ def main():
     m = load_measurements(os.path.join(ROOT, inputs["measurements"]))
     t = table(inputs, m)
     files = outputs(t, a.out)
-    took = f"{time.monotonic() - t0:.1f} s"
+    size = len(json.dumps(t, separators=(",", ":"), ensure_ascii=False).encode())
+    took = f"{len(t['base'])} base, {len(t['verify'])} verify rows, {size:,} bytes as one table; {time.monotonic() - t0:.1f} s"
     gone = stale(a.out, files)
     if a.check:
         bad = list(gone)
@@ -896,7 +897,7 @@ def main():
         os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
         with open(p, "w") as f:
             f.write(text)
-    print(f"[gas] wrote {a.out}: {len(files)} files, {len(t['base'])} base, {len(t['verify'])} verify rows ({took})")
+    print(f"[gas] wrote {a.out}: {len(files)} files ({took})")
 
 
 if __name__ == "__main__":

@@ -594,6 +594,49 @@ async fn second_transfer_refused_first() {
     sent(&bare, &plain).await.unwrap();
 }
 
+/// SAU-0061 over the reference table's measured rows: a transfer of more payees than one transaction holds is refused by name at its review,
+/// nothing signed or proved, under EIP-7825's cap and under a block smaller than its regular and state gas; the largest that fits is
+/// shown. With the token's auditor beside C, and without.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_transfer_refused_where_its_measured_row_does_not_fit() {
+    let mut t = T::over(1, Class::Named, Policy::Failover, vec![]).await;
+    let table = crate::GasTable::parse_own(crate::op::gas::reference_file()).unwrap();
+    t.chain_profile.gas = table.rows;
+    let t = t.peer().await;
+    let payees: Vec<_> = (40..56).map(|a| (a, 1)).collect();
+    t.all(|c| {
+        register(c, LISTED);
+        payees.iter().for_each(|(a, _)| register(c, *a));
+    });
+    let mut all = vec![];
+    for (mode, fee) in [(1, false), (1, true), (0, false), (0, true)] {
+        t.all(|c| set_auditor(c, mode, AUDITOR, false));
+        for limit in [200_000_000, 60_000_000] {
+            block(&t, limit);
+            let mut most = 0;
+            for n in 1..=payees.len() {
+                let mut r = transfer(&t, &payees[..n]);
+                if fee && n > 1 {
+                    r.decoy_fee = "1".into();
+                }
+                let Err(e) = shown(&t, &r).await else {
+                    most = n;
+                    continue;
+                };
+                assert_eq!(e.code(), "TX_EXCEEDS_CHAIN_LIMIT", "{n}");
+                let f = limits(e);
+                let over = (f.regular_gas > 1 << 24, f.total_gas > limit);
+                assert!(over.0 || over.1, "{n}: {f:?}");
+                assert!(over.0 || limit == 60_000_000, "{n}: {f:?}");
+            }
+            all.push(most);
+        }
+    }
+    // both auditors, then C alone: under 2^24 and in 60 M, without a fee to the payees and with one
+    assert_eq!(all, [13, 12, 13, 11, 14, 13, 13, 13]);
+    idle(&t);
+}
+
 /// CLI-SDK-0009's Change of 2026-12-31 for a transfer with a second auditor: the quote is its own form's row, the token's auditor named or not,
 /// never the direct transfer's; and a `decoyFee` paid to every leg is in the figure or, where the row has none of it, refused by name before
 /// the proof.

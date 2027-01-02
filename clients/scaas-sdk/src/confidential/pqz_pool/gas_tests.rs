@@ -5,7 +5,7 @@ use super::*;
 use crate::op::gas::{reference_file, NATIVE_EVM, REFERENCE};
 
 fn table() -> GasTable {
-    GasTable::parse(reference_file()).unwrap()
+    GasTable::parse_own(reference_file()).unwrap()
 }
 
 fn on<T>(tables: &[GasTable], f: impl FnOnce(&Tables) -> T) -> T {
@@ -43,6 +43,8 @@ fn variant_columns_are_the_generators() {
     let inputs: serde_json::Value =
         serde_json::from_str(include_str!("../../../gas/inputs.json")).unwrap();
     let columns = inputs["pqz_pool"]["columns"].as_object().unwrap();
+    // the payouts with a second auditor have no entry here
+    let second = |e: &str| e.ends_with("SecondAuditor");
     let d = Some(false);
     let all = [
         Entry::DepositHidden { delivery: d },
@@ -57,18 +59,21 @@ fn variant_columns_are_the_generators() {
         Entry::PostAspRoot,
         Entry::Exclude,
     ];
-    assert_eq!(all.len(), columns.len());
+    assert_eq!(all.len(), columns.keys().filter(|k| !second(k)).count());
     for e in all {
         let v = e.variant(&AUDITED);
         let names: Vec<_> = v.split(',').map(|c| c.split('=').next().unwrap()).collect();
         assert_eq!(serde_json::json!(names), columns[e.name()], "{}", e.name());
     }
     let rows = table().rows.base;
-    // the PQZ kind's rows alone: the Zether pool's entries have variants of their own (ZAP-0080)
-    let pqz = rows
-        .iter()
-        .filter(|r| r.kind == "pqz" && r.variant.is_some());
-    assert_eq!(pqz.count(), 69);
+    // the PQZ kind's rows alone: the Zether pool's entries have variants of their own (ZAP-0080). Of a token that carries the proof's hash
+    // the same forms have rows too
+    let named = |r: &&crate::GasBase| columns.contains_key(&r.entry) && !second(&r.entry);
+    let pqz = rows.iter().filter(|r| r.kind == "pqz").filter(named);
+    let (hash, proof): (Vec<_>, Vec<_>) = pqz
+        .filter_map(|r| r.variant.as_deref())
+        .partition(|v| v.contains("carry=hash"));
+    assert_eq!((proof.len(), hash.len()), (53 + 174, 174));
 }
 
 /// `A=1,C=1,L=1` under Poseidon2 beside `A=0,C=1,L=0` under Cauchy: each its own run's figure.
@@ -137,8 +142,16 @@ fn withdraw_and_step_a_rows_by_delivery_and_matrix() {
         delivery: Some(false),
     };
     for e in [Entry::StepB, step1] {
-        assert!(on(&t, |t| t.row(e, &off)).is_some(), "the control");
-        assert!(on(&t, |t| t.row(e, &opening)).is_none());
+        let (plain, own) = on(&t, |t| (t.row(e, &off), t.row(e, &opening)));
+        assert!(own.unwrap().0 .1 > plain.unwrap().0 .1, "its own row");
+        let mut none = t.clone();
+        let form = |v: &str| v.contains("opening=1") || v.contains("pqzl-split");
+        none[0]
+            .rows
+            .base
+            .retain(|b| !b.variant.as_deref().is_some_and(form));
+        assert!(on(&none, |t| t.row(e, &off)).is_some(), "the control");
+        assert!(on(&none, |t| t.row(e, &opening)).is_none());
     }
     // a PQZH value proof is a class of its own
     let pqzh = Modes {

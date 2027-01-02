@@ -759,6 +759,11 @@ async fn a_step_one_is_priced_with_both_its_checks() {
         for f in ["PqzToken", "Transaction", "UARegistry"] {
             let p = format!("{}/gas/reference/{f}.json", env!("CARGO_MANIFEST_DIR"));
             let mut rows: Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+            if let Some(base) = rows["base"].as_array_mut() {
+                // a module's table is bounded: the rows of this path alone
+                let of = |b: &Value, k: &str, s: &str| b[k].as_str().is_some_and(|v| v.contains(s));
+                base.retain(|b| !of(b, "entry", "SecondAuditor") && !of(b, "variant", "offchain"));
+            }
             let all = rows.as_object_mut().unwrap();
             for k in ["base", "verify"] {
                 all.entry(k).or_insert(json!([]));

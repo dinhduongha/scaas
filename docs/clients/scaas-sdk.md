@@ -777,7 +777,8 @@ more than 256 credits is taken up to that many. `prepare_pqz_owner_roll_over` is
 (`mtxRollOverSigned`): it folds up to `n` checked credits and marks the failing ones, shown in the review. A mark is for good, so it is made
 only on what a strict majority of at least three nodes said (`PolicyRefused` otherwise). The two public halves of a roll-over
 (`mtxPrepareAcc`) and the age the contract asks are not checked beforehand; the simulation shows them. No payment to several
-recipients exists on such a token (`PqzOpeningUnsupported`). A hidden deposit from it is `GasUnquoted` until its gas row is measured.
+recipients exists on such a token (`PqzOpeningUnsupported`). A hidden deposit from it has gas
+rows of its own (`op1=pqzl-split`); a chain without them is `GasUnquoted`.
 The PQZ debit e2e (`tests/e2e.rs` `e2e_pqz_debit_on_a_node`, ignored by default) ran on a local Nethermind copy with the
 precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`); anvil has no precompile.
 
@@ -926,8 +927,8 @@ check again.
 **The PQZ pool's pricing and its client of a token's verifier** (BUILT, UNAUDITED; internal, under the pool's calls).
 `src/confidential/pqz_pool/gas.rs`: the measured row of a pool
 entry by its `variant` ([PQP-0118](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0118)), a column the quote may
-not read taking the dearest row (none where one of its values is not measured), an unmeasured variant (a populated delivery, an
-opening payout) the app's figure by name, each part of a quote its own source.
+not read taking the dearest row (none where one of its values is not measured), an unmeasured variant
+the app's figure by name, each part of a quote its own source.
 `price.rs`: every transaction still to come priced before the first one is sent, at its relation's longest proof and at
 the dearest list of signers the registry accepts, on both gas sides and against the block with the slots it may create;
 only signers this configuration reaches count

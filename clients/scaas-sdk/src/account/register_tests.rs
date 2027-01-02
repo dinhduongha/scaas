@@ -883,7 +883,7 @@ async fn registration_regular_above_the_cap_refused() {
 /// a row (`musig2`) and a slot of a kind without a verify row (a nested `msig`) give no figure.
 #[test]
 fn reference_rows_cover_every_registry_write() {
-    let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
+    let t = crate::GasTable::parse_own(crate::op::gas::reference_file()).unwrap();
     let opt = [crate::op::gas::REFERENCE.to_string()];
     let none = crate::GasRows::default();
     let fig = |rows: &[(&str, &str)], members: u64, signers: &[u16]| {
@@ -959,7 +959,7 @@ fn reference_rows_cover_every_registry_write() {
 /// `cache` row; the chain's own row answers first, as measured there; no other kind's row changes.
 #[test]
 fn a_registrys_own_check_is_quoted_by_its_verifiers_path() {
-    let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
+    let t = crate::GasTable::parse_own(crate::op::gas::reference_file()).unwrap();
     let opt = [crate::op::gas::REFERENCE.to_string()];
     let none = crate::GasRows::default();
     let fig = |chain: &crate::GasRows, entry: &str, kind: &str, on: &[u16]| {
@@ -1392,7 +1392,7 @@ fn a_slot_without_a_verify_row_by_its_registration() {
 /// transaction at least their sum; and it fits one transaction on a block of 200 M (whole <= 100 M, regular <= 2^24).
 #[test]
 fn registry_quote_never_below_the_m20_receipts() {
-    let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
+    let t = crate::GasTable::parse_own(crate::op::gas::reference_file()).unwrap();
     let opt = [crate::op::gas::REFERENCE.to_string()];
     let none = crate::GasRows::default();
     let v: Value = serde_json::from_str(

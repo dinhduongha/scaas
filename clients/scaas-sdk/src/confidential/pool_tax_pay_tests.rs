@@ -1517,7 +1517,7 @@ const HIDDEN_FEE: &str =
 /// The reference table's rows of the entry are named as the forms that run, each with its regular part.
 #[test]
 fn zpool_tax_fit_reference_rows() {
-    let t = GasTable::parse(crate::op::gas::reference_file()).unwrap();
+    let t = GasTable::parse_own(crate::op::gas::reference_file()).unwrap();
     let rows = t.rows.base.iter().filter(|r| r.entry == ENTRY);
     // the PQZ pool's entry of the same name has rows of its own, by its form
     let rows = rows.filter(|r| !r.kind.starts_with("pqz."));
@@ -2659,7 +2659,9 @@ async fn second_auditor_shown_built_and_landed() {
     let s = S::new(1).await;
     s.register(SECOND);
     let at = s.note(V).await;
-    let s = s.over(|c| c.gas = gas(rows())).await;
+    let s = s
+        .over(|c| (c.gas, c.gas_opt_in) = (gas(rows()), vec![]))
+        .await;
     let before = s.now().await;
     let r = ZetherAnonTaxPay {
         own_account: Some(s.t.d.own(0).1),

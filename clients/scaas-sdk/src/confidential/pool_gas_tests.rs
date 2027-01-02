@@ -322,7 +322,7 @@ fn every_variant(e: impl Fn(bool, bool, bool) -> PoolEntry) -> std::collections:
 /// part, and give the figure through the lookup; a key outside the format is refused, a variant's row taken twice too.
 #[test]
 fn reference_pool_rows_are_variants_that_run() {
-    let t = GasTable::parse(crate::op::gas::reference_file()).unwrap();
+    let t = GasTable::parse_own(crate::op::gas::reference_file()).unwrap();
     let mut seen = 0;
     type Of = fn(bool, bool, bool) -> PoolEntry;
     let entries: [Of; 6] = [

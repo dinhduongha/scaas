@@ -840,7 +840,18 @@ impl GasTable {
     /// on a base or verify row, or inside a row's `per_byte`, `per_item`, `save`, `fee_extra`, `ua_extra` or its
     /// `second_party`; PR A review, finding 1); `Argument` on any other failure.
     pub fn parse(text: &str) -> Result<GasTable, crate::SdkError> {
-        match Self::parse_inner(text) {
+        Self::parse_by(text, true)
+    }
+
+    /// The table compiled into the SDK: every check of [`Self::parse`] but the bounds on its size and its rows, which hold what comes
+    /// from outside.
+    #[cfg(feature = "evm")]
+    pub(crate) fn parse_own(text: &str) -> Result<GasTable, crate::SdkError> {
+        Self::parse_by(text, false)
+    }
+
+    fn parse_by(text: &str, bounded: bool) -> Result<GasTable, crate::SdkError> {
+        match Self::parse_inner(text, bounded) {
             Some((t, None)) => Ok(t),
             Some((_, Some(named))) => Err(named),
             None => Err(crate::SdkError::Argument),
@@ -848,8 +859,8 @@ impl GasTable {
     }
 
     /// The table, and the first fault refused by name (the row read on so the rest is still checked).
-    fn parse_inner(text: &str) -> Option<(GasTable, Option<crate::SdkError>)> {
-        if text.len() > GAS_TABLE_MAX_BYTES {
+    fn parse_inner(text: &str, bounded: bool) -> Option<(GasTable, Option<crate::SdkError>)> {
+        if bounded && text.len() > GAS_TABLE_MAX_BYTES {
             return None;
         }
         let v: serde_json::Value = serde_json::from_str(text).ok()?;
@@ -875,7 +886,7 @@ impl GasTable {
             rounded(gas, measured).then_some(gas)
         };
         let (base, verify) = (v.get("base")?.as_array()?, v.get("verify")?.as_array()?);
-        if base.len().saturating_add(verify.len()) > GAS_TABLE_MAX_ROWS {
+        if bounded && base.len().saturating_add(verify.len()) > GAS_TABLE_MAX_ROWS {
             return None;
         }
         let mut rows = GasRows::default();

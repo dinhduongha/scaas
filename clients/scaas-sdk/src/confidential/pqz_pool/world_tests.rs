@@ -835,7 +835,7 @@ pub(super) async fn sdk_of(
 /// The reference rows, a withdraw's two steps at one measured figure whatever the token.
 pub(super) fn two_steps() -> crate::GasRows {
     let file = crate::op::gas::reference_file();
-    let mut g = crate::op::gas::with_tx(crate::GasTable::parse(file).unwrap().rows);
+    let mut g = crate::op::gas::with_tx(crate::GasTable::parse_own(file).unwrap().rows);
     let bits = |n: u8| [3, 2, 1, 0].map(|i| n >> i & 1);
     for (e, tails) in [
         (
@@ -844,7 +844,10 @@ pub(super) fn two_steps() -> crate::GasRows {
         ),
         ("mtxPoolWithdrawStepB", &[""][..]),
     ] {
-        let row = g.base.iter().find(|b| b.entry == e).unwrap().clone();
+        let on = |v: &Option<String>| v.as_deref().is_some_and(|v| v.contains("path=precompile"));
+        let mut rows = g.base.iter();
+        let row = rows.find(|b| b.entry == e && on(&b.variant)).unwrap();
+        let row = row.clone();
         g.base.retain(|b| b.entry != e);
         for [a, c, l, u] in (0..16).map(bits) {
             for tail in tails {
@@ -865,9 +868,10 @@ pub(super) fn two_steps() -> crate::GasRows {
 /// native verifier's signature; the public payout is then at its own measured figure.
 pub(super) fn priced(kind: u16, check: u64, verdict: Option<u64>) -> crate::GasRows {
     let file = crate::op::gas::reference_file();
-    let mut g = crate::op::gas::with_tx(crate::GasTable::parse(file).unwrap().rows);
+    let mut g = crate::op::gas::with_tx(crate::GasTable::parse_own(file).unwrap().rows);
     let of = |g: &crate::GasRows, payout: &str| {
-        let is = |v: &Option<String>| v.as_deref().is_some_and(|v| v.contains(payout));
+        let has = |v: &str| v.contains(payout) && v.contains("path=precompile");
+        let is = |v: &Option<String>| v.as_deref().is_some_and(has);
         let mut rows = g.base.iter();
         let row = rows.find(|b| b.entry == "mtxPoolRagequit" && b.kind == "pqz" && is(&b.variant));
         row.unwrap().clone()

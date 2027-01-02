@@ -7388,7 +7388,8 @@
         "measured": 3577632,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_env0_listed_regular"
       },
-      "variant": "legs-2.bounds-0-0.audited.envelopes-0"
+      "variant": "legs-2.bounds-0-0.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7402,7 +7403,8 @@
         "measured": 3531108,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_env0_nocopy_regular"
       },
-      "variant": "legs-2.bounds-0-0.no-copy.envelopes-0"
+      "variant": "legs-2.bounds-0-0.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7416,7 +7418,8 @@
         "measured": 4172149,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_c_env0_listed_regular"
       },
-      "variant": "legs-3.bounds-0-0.audited.envelopes-0"
+      "variant": "legs-3.bounds-0-0.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7430,7 +7433,8 @@
         "measured": 4123599,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_c_env0_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-0.no-copy.envelopes-0"
+      "variant": "legs-3.bounds-0-0.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7444,7 +7448,8 @@
         "measured": 5894444,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_d_env0_listed_regular"
       },
-      "variant": "legs-3.bounds-0-1.audited.envelopes-0"
+      "variant": "legs-3.bounds-0-1.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7458,7 +7463,8 @@
         "measured": 5845809,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_d_env0_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-1.no-copy.envelopes-0"
+      "variant": "legs-3.bounds-0-1.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7472,7 +7478,8 @@
         "measured": 5283809,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_env0_listed_regular"
       },
-      "variant": "legs-2.bounds-0-1.audited.envelopes-0"
+      "variant": "legs-2.bounds-0-1.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7486,7 +7493,8 @@
         "measured": 5237234,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_env0_nocopy_regular"
       },
-      "variant": "legs-2.bounds-0-1.no-copy.envelopes-0"
+      "variant": "legs-2.bounds-0-1.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7500,7 +7508,8 @@
         "measured": 6552765,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_d_env0_listed_regular"
       },
-      "variant": "legs-3.bounds-0-2.audited.envelopes-0"
+      "variant": "legs-3.bounds-0-2.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7514,7 +7523,8 @@
         "measured": 6504086,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_d_env0_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-2.no-copy.envelopes-0"
+      "variant": "legs-3.bounds-0-2.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7528,7 +7538,8 @@
         "measured": 4405478,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_env0_listed_regular"
       },
-      "variant": "legs-2.bounds-2-0.audited.envelopes-0"
+      "variant": "legs-2.bounds-2-0.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7542,7 +7553,8 @@
         "measured": 4358903,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_env0_nocopy_regular"
       },
-      "variant": "legs-2.bounds-2-0.no-copy.envelopes-0"
+      "variant": "legs-2.bounds-2-0.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7556,7 +7568,8 @@
         "measured": 5006946,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_c_env0_listed_regular"
       },
-      "variant": "legs-3.bounds-2-0.audited.envelopes-0"
+      "variant": "legs-3.bounds-2-0.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7570,7 +7583,8 @@
         "measured": 4958316,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_c_env0_nocopy_regular"
       },
-      "variant": "legs-3.bounds-2-0.no-copy.envelopes-0"
+      "variant": "legs-3.bounds-2-0.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7584,7 +7598,8 @@
         "measured": 6753793,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_d_env0_listed_regular"
       },
-      "variant": "legs-3.bounds-2-1.audited.envelopes-0"
+      "variant": "legs-3.bounds-2-1.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7598,7 +7613,8 @@
         "measured": 6705078,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_d_env0_nocopy_regular"
       },
-      "variant": "legs-3.bounds-2-1.no-copy.envelopes-0"
+      "variant": "legs-3.bounds-2-1.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7612,7 +7628,8 @@
         "measured": 5938230,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_env0_listed_regular"
       },
-      "variant": "legs-2.bounds-0-2.audited.envelopes-0"
+      "variant": "legs-2.bounds-0-2.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7626,7 +7643,8 @@
         "measured": 5891626,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_env0_nocopy_regular"
       },
-      "variant": "legs-2.bounds-0-2.no-copy.envelopes-0"
+      "variant": "legs-2.bounds-0-2.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7640,7 +7658,8 @@
         "measured": 7214909,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_d_env0_listed_regular"
       },
-      "variant": "legs-3.bounds-0-3.audited.envelopes-0"
+      "variant": "legs-3.bounds-0-3.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7654,7 +7673,8 @@
         "measured": 7166186,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_d_env0_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-3.no-copy.envelopes-0"
+      "variant": "legs-3.bounds-0-3.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7668,7 +7688,8 @@
         "measured": 3990013,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_env0_listed_regular"
       },
-      "variant": "legs-2.bounds-1-0.audited.envelopes-0"
+      "variant": "legs-2.bounds-1-0.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7682,7 +7703,8 @@
         "measured": 3943463,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_env0_nocopy_regular"
       },
-      "variant": "legs-2.bounds-1-0.no-copy.envelopes-0"
+      "variant": "legs-2.bounds-1-0.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7696,7 +7718,8 @@
         "measured": 4588002,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_c_env0_listed_regular"
       },
-      "variant": "legs-3.bounds-1-0.audited.envelopes-0"
+      "variant": "legs-3.bounds-1-0.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7710,7 +7733,8 @@
         "measured": 4539413,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_c_env0_nocopy_regular"
       },
-      "variant": "legs-3.bounds-1-0.no-copy.envelopes-0"
+      "variant": "legs-3.bounds-1-0.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7724,7 +7748,8 @@
         "measured": 6322570,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_d_env0_listed_regular"
       },
-      "variant": "legs-3.bounds-1-1.audited.envelopes-0"
+      "variant": "legs-3.bounds-1-1.audited.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7738,7 +7763,8 @@
         "measured": 6273895,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_d_env0_nocopy_regular"
       },
-      "variant": "legs-3.bounds-1-1.no-copy.envelopes-0"
+      "variant": "legs-3.bounds-1-1.no-copy.envelopes-0",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7752,7 +7778,8 @@
         "measured": 3601020,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_env1_listed_regular"
       },
-      "variant": "legs-2.bounds-0-0.audited.envelopes-1"
+      "variant": "legs-2.bounds-0-0.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7766,7 +7793,8 @@
         "measured": 3554487,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_env1_nocopy_regular"
       },
-      "variant": "legs-2.bounds-0-0.no-copy.envelopes-1"
+      "variant": "legs-2.bounds-0-0.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7780,7 +7808,8 @@
         "measured": 4195746,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_c_env1_listed_regular"
       },
-      "variant": "legs-3.bounds-0-0.audited.envelopes-1"
+      "variant": "legs-3.bounds-0-0.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7794,7 +7823,8 @@
         "measured": 4147187,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_c_env1_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-0.no-copy.envelopes-1"
+      "variant": "legs-3.bounds-0-0.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7808,7 +7838,8 @@
         "measured": 5917719,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_d_env1_listed_regular"
       },
-      "variant": "legs-3.bounds-0-1.audited.envelopes-1"
+      "variant": "legs-3.bounds-0-1.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7822,7 +7853,8 @@
         "measured": 5869079,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_d_env1_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-1.no-copy.envelopes-1"
+      "variant": "legs-3.bounds-0-1.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7836,7 +7868,8 @@
         "measured": 5306825,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_env1_listed_regular"
       },
-      "variant": "legs-2.bounds-0-1.audited.envelopes-1"
+      "variant": "legs-2.bounds-0-1.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7850,7 +7883,8 @@
         "measured": 5260244,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_env1_nocopy_regular"
       },
-      "variant": "legs-2.bounds-0-1.no-copy.envelopes-1"
+      "variant": "legs-2.bounds-0-1.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7864,7 +7898,8 @@
         "measured": 6576283,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_d_env1_listed_regular"
       },
-      "variant": "legs-3.bounds-0-2.audited.envelopes-1"
+      "variant": "legs-3.bounds-0-2.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7878,7 +7913,8 @@
         "measured": 6527598,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_d_env1_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-2.no-copy.envelopes-1"
+      "variant": "legs-3.bounds-0-2.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7892,7 +7928,8 @@
         "measured": 4428662,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_env1_listed_regular"
       },
-      "variant": "legs-2.bounds-2-0.audited.envelopes-1"
+      "variant": "legs-2.bounds-2-0.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7906,7 +7943,8 @@
         "measured": 4382082,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_env1_nocopy_regular"
       },
-      "variant": "legs-2.bounds-2-0.no-copy.envelopes-1"
+      "variant": "legs-2.bounds-2-0.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7920,7 +7958,8 @@
         "measured": 5030415,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_c_env1_listed_regular"
       },
-      "variant": "legs-3.bounds-2-0.audited.envelopes-1"
+      "variant": "legs-3.bounds-2-0.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7934,7 +7973,8 @@
         "measured": 4981779,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_c_env1_nocopy_regular"
       },
-      "variant": "legs-3.bounds-2-0.no-copy.envelopes-1"
+      "variant": "legs-3.bounds-2-0.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7948,7 +7988,8 @@
         "measured": 6777503,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_d_env1_listed_regular"
       },
-      "variant": "legs-3.bounds-2-1.audited.envelopes-1"
+      "variant": "legs-3.bounds-2-1.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7962,7 +8003,8 @@
         "measured": 6728782,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_d_env1_nocopy_regular"
       },
-      "variant": "legs-3.bounds-2-1.no-copy.envelopes-1"
+      "variant": "legs-3.bounds-2-1.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7976,7 +8018,8 @@
         "measured": 5961464,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_env1_listed_regular"
       },
-      "variant": "legs-2.bounds-0-2.audited.envelopes-1"
+      "variant": "legs-2.bounds-0-2.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -7990,7 +8033,8 @@
         "measured": 5914855,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_env1_nocopy_regular"
       },
-      "variant": "legs-2.bounds-0-2.no-copy.envelopes-1"
+      "variant": "legs-2.bounds-0-2.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8004,7 +8048,8 @@
         "measured": 7238671,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_d_env1_listed_regular"
       },
-      "variant": "legs-3.bounds-0-3.audited.envelopes-1"
+      "variant": "legs-3.bounds-0-3.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8018,7 +8063,8 @@
         "measured": 7189943,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_d_env1_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-3.no-copy.envelopes-1"
+      "variant": "legs-3.bounds-0-3.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8032,7 +8078,8 @@
         "measured": 4013070,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_env1_listed_regular"
       },
-      "variant": "legs-2.bounds-1-0.audited.envelopes-1"
+      "variant": "legs-2.bounds-1-0.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8046,7 +8093,8 @@
         "measured": 3966514,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_env1_nocopy_regular"
       },
-      "variant": "legs-2.bounds-1-0.no-copy.envelopes-1"
+      "variant": "legs-2.bounds-1-0.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8060,7 +8108,8 @@
         "measured": 4611253,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_c_env1_listed_regular"
       },
-      "variant": "legs-3.bounds-1-0.audited.envelopes-1"
+      "variant": "legs-3.bounds-1-0.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8074,7 +8123,8 @@
         "measured": 4562659,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_c_env1_nocopy_regular"
       },
-      "variant": "legs-3.bounds-1-0.no-copy.envelopes-1"
+      "variant": "legs-3.bounds-1-0.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8088,7 +8138,8 @@
         "measured": 6346063,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_d_env1_listed_regular"
       },
-      "variant": "legs-3.bounds-1-1.audited.envelopes-1"
+      "variant": "legs-3.bounds-1-1.audited.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8102,7 +8153,8 @@
         "measured": 6297383,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_d_env1_nocopy_regular"
       },
-      "variant": "legs-3.bounds-1-1.no-copy.envelopes-1"
+      "variant": "legs-3.bounds-1-1.no-copy.envelopes-1",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8116,7 +8168,8 @@
         "measured": 3612780,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_env2_listed_regular"
       },
-      "variant": "legs-2.bounds-0-0.audited.envelopes-2"
+      "variant": "legs-2.bounds-0-0.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8130,7 +8183,8 @@
         "measured": 3566235,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_env2_nocopy_regular"
       },
-      "variant": "legs-2.bounds-0-0.no-copy.envelopes-2"
+      "variant": "legs-2.bounds-0-0.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8144,7 +8198,8 @@
         "measured": 4207835,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_c_env2_listed_regular"
       },
-      "variant": "legs-3.bounds-0-0.audited.envelopes-2"
+      "variant": "legs-3.bounds-0-0.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8158,7 +8213,8 @@
         "measured": 4159263,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_c_env2_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-0.no-copy.envelopes-2"
+      "variant": "legs-3.bounds-0-0.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8172,7 +8228,8 @@
         "measured": 5929939,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_d_env2_listed_regular"
       },
-      "variant": "legs-3.bounds-0-1.audited.envelopes-2"
+      "variant": "legs-3.bounds-0-1.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8186,7 +8243,8 @@
         "measured": 5881286,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t3_d_env2_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-1.no-copy.envelopes-2"
+      "variant": "legs-3.bounds-0-1.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8200,7 +8258,8 @@
         "measured": 5318791,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_env2_listed_regular"
       },
-      "variant": "legs-2.bounds-0-1.audited.envelopes-2"
+      "variant": "legs-2.bounds-0-1.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8214,7 +8273,8 @@
         "measured": 5272198,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_env2_nocopy_regular"
       },
-      "variant": "legs-2.bounds-0-1.no-copy.envelopes-2"
+      "variant": "legs-2.bounds-0-1.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8228,7 +8288,8 @@
         "measured": 6588047,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_d_env2_listed_regular"
       },
-      "variant": "legs-3.bounds-0-2.audited.envelopes-2"
+      "variant": "legs-3.bounds-0-2.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8242,7 +8303,8 @@
         "measured": 6539353,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_d_env2_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-2.no-copy.envelopes-2"
+      "variant": "legs-3.bounds-0-2.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8256,7 +8318,8 @@
         "measured": 4440314,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_env2_listed_regular"
       },
-      "variant": "legs-2.bounds-2-0.audited.envelopes-2"
+      "variant": "legs-2.bounds-2-0.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8270,7 +8333,8 @@
         "measured": 4393724,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_env2_nocopy_regular"
       },
-      "variant": "legs-2.bounds-2-0.no-copy.envelopes-2"
+      "variant": "legs-2.bounds-2-0.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8284,7 +8348,8 @@
         "measured": 5042275,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_c_env2_listed_regular"
       },
-      "variant": "legs-3.bounds-2-0.audited.envelopes-2"
+      "variant": "legs-3.bounds-2-0.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8298,7 +8363,8 @@
         "measured": 4993629,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_c_env2_nocopy_regular"
       },
-      "variant": "legs-3.bounds-2-0.no-copy.envelopes-2"
+      "variant": "legs-3.bounds-2-0.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8312,7 +8378,8 @@
         "measured": 6788888,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_d_env2_listed_regular"
       },
-      "variant": "legs-3.bounds-2-1.audited.envelopes-2"
+      "variant": "legs-3.bounds-2-1.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8326,7 +8393,8 @@
         "measured": 6740161,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_d_env2_nocopy_regular"
       },
-      "variant": "legs-3.bounds-2-1.no-copy.envelopes-2"
+      "variant": "legs-3.bounds-2-1.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8340,7 +8408,8 @@
         "measured": 5973024,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_env2_listed_regular"
       },
-      "variant": "legs-2.bounds-0-2.audited.envelopes-2"
+      "variant": "legs-2.bounds-0-2.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8354,7 +8423,8 @@
         "measured": 5926406,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_env2_nocopy_regular"
       },
-      "variant": "legs-2.bounds-0-2.no-copy.envelopes-2"
+      "variant": "legs-2.bounds-0-2.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8368,7 +8438,8 @@
         "measured": 7249993,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_d_env2_listed_regular"
       },
-      "variant": "legs-3.bounds-0-3.audited.envelopes-2"
+      "variant": "legs-3.bounds-0-3.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8382,7 +8453,8 @@
         "measured": 7201259,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t2_bounds_d_env2_nocopy_regular"
       },
-      "variant": "legs-3.bounds-0-3.no-copy.envelopes-2"
+      "variant": "legs-3.bounds-0-3.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8396,7 +8468,8 @@
         "measured": 4025013,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_env2_listed_regular"
       },
-      "variant": "legs-2.bounds-1-0.audited.envelopes-2"
+      "variant": "legs-2.bounds-1-0.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8410,7 +8483,8 @@
         "measured": 3978445,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_env2_nocopy_regular"
       },
-      "variant": "legs-2.bounds-1-0.no-copy.envelopes-2"
+      "variant": "legs-2.bounds-1-0.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8424,7 +8498,8 @@
         "measured": 4623517,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_c_env2_listed_regular"
       },
-      "variant": "legs-3.bounds-1-0.audited.envelopes-2"
+      "variant": "legs-3.bounds-1-0.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8438,7 +8513,8 @@
         "measured": 4574909,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_c_env2_nocopy_regular"
       },
-      "variant": "legs-3.bounds-1-0.no-copy.envelopes-2"
+      "variant": "legs-3.bounds-1-0.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8452,7 +8528,8 @@
         "measured": 6357876,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_d_env2_listed_regular"
       },
-      "variant": "legs-3.bounds-1-1.audited.envelopes-2"
+      "variant": "legs-3.bounds-1-1.audited.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
@@ -8466,7 +8543,8 @@
         "measured": 6309186,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTaxSecondAuditor_fresh_t1_zero_d_env2_nocopy_regular"
       },
-      "variant": "legs-3.bounds-1-1.no-copy.envelopes-2"
+      "variant": "legs-3.bounds-1-1.no-copy.envelopes-2",
+      "stand_in": "the figure keeps the check it was measured with, of the signature of the Zether UA (kind 0x0141): the quote adds the signer's own check beside it, one check too many and never one too few"
     },
     {
       "entry": "mtxPoolPayWithTaxSecondAuditor",

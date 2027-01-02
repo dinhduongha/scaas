@@ -15243,145 +15243,145 @@
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.000",
       "fresh": true,
-      "gas": 28732000,
-      "measured": 28731711,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0_wrapped_reg",
+      "gas": 28558000,
+      "measured": 28557743,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 5827000,
-        "measured": 5826081,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0_wrapped_reg_regular"
+        "gas": 5653000,
+        "measured": 5652113,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0_wrapped_reg_regular-verify_0x0131_delta"
       },
       "fee_extra": {
         "gas": 141000,
         "measured": 140204,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A0_normal_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A0_wrapped_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0_wrapped_reg"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.001",
       "fresh": true,
-      "gas": 29151000,
-      "measured": 29150367,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1_wrapped_reg",
+      "gas": 28977000,
+      "measured": 28976399,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 5951000,
-        "measured": 5950977,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1_wrapped_reg_regular"
+        "gas": 5778000,
+        "measured": 5777009,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1_wrapped_reg_regular-verify_0x0131_delta"
       },
       "fee_extra": {
         "gas": 141000,
         "measured": 140205,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A1_normal_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A1_wrapped_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1_wrapped_reg"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.010",
       "fresh": true,
-      "gas": 51527000,
-      "measured": 51526798,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0_wrapped_reg",
+      "gas": 51353000,
+      "measured": 51352830,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 7705000,
-        "measured": 7704538,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0_wrapped_reg_regular"
+        "gas": 7531000,
+        "measured": 7530570,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0_wrapped_reg_regular-verify_0x0131_delta"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.011",
       "fresh": true,
-      "gas": 51995000,
-      "measured": 51994246,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1_wrapped_reg",
+      "gas": 51821000,
+      "measured": 51820278,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 7726000,
-        "measured": 7725226,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1_wrapped_reg_regular"
+        "gas": 7552000,
+        "measured": 7551258,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1_wrapped_reg_regular-verify_0x0131_delta"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.100",
       "fresh": true,
-      "gas": 52867000,
-      "measured": 52866058,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0_wrapped_reg",
+      "gas": 52693000,
+      "measured": 52692090,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 2127000,
-        "measured": 2126668,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0_wrapped_reg_regular"
+        "gas": 1953000,
+        "measured": 1952700,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0_wrapped_reg_regular-verify_0x0131_delta"
       },
       "fee_extra": {
         "gas": 141000,
         "measured": 140268,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S1F0A0_normal_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S1F0A0_wrapped_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0_wrapped_reg"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.101",
       "fresh": true,
-      "gas": 55765000,
-      "measured": 55764931,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1_wrapped_reg",
+      "gas": 55591000,
+      "measured": 55590963,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 2211000,
-        "measured": 2210341,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1_wrapped_reg_regular"
+        "gas": 2037000,
+        "measured": 2036373,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1_wrapped_reg_regular-verify_0x0131_delta"
       },
       "fee_extra": {
         "gas": 141000,
         "measured": 140272,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S1F0A1_normal_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S1F0A1_wrapped_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1_wrapped_reg"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.110",
       "fresh": true,
-      "gas": 76946000,
-      "measured": 76945147,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0_wrapped_reg",
+      "gas": 76772000,
+      "measured": 76771179,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 2768000,
-        "measured": 2767687,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0_wrapped_reg_regular"
+        "gas": 2594000,
+        "measured": 2593719,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0_wrapped_reg_regular-verify_0x0131_delta"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.111",
       "fresh": true,
-      "gas": 82559000,
-      "measured": 82558114,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1_wrapped_reg",
+      "gas": 82385000,
+      "measured": 82384146,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 2892000,
-        "measured": 2891014,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1_wrapped_reg_regular"
+        "gas": 2718000,
+        "measured": 2717046,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1_wrapped_reg_regular-verify_0x0131_delta"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.000",
       "fresh": true,
-      "gas": 24508000,
-      "measured": 24507214,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchain_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchain_wrapped_reg",
+      "gas": 24334000,
+      "measured": 24333246,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchain_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchain_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 1602000,
-        "measured": 1601584,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchain_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchain_wrapped_reg_regular"
+        "gas": 1428000,
+        "measured": 1427616,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchain_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchain_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain",
       "fee_extra": {
@@ -15389,19 +15389,19 @@
         "measured": 140204,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A0offchain_normal_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchain_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A0offchain_wrapped_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchain_wrapped_reg"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.001",
       "fresh": true,
-      "gas": 24858000,
-      "measured": 24857932,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchain_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchain_wrapped_reg",
+      "gas": 24684000,
+      "measured": 24683964,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchain_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchain_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 1659000,
-        "measured": 1658542,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchain_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchain_wrapped_reg_regular"
+        "gas": 1485000,
+        "measured": 1484574,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchain_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchain_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain",
       "fee_extra": {
@@ -15409,49 +15409,49 @@
         "measured": 140205,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A1offchain_normal_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchain_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A1offchain_wrapped_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchain_wrapped_reg"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.010",
       "fresh": true,
-      "gas": 45999000,
-      "measured": 45998747,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchain_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchain_wrapped_reg",
+      "gas": 45825000,
+      "measured": 45824779,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchain_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchain_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 2177000,
-        "measured": 2176487,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchain_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchain_wrapped_reg_regular"
+        "gas": 2003000,
+        "measured": 2002519,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchain_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchain_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain",
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.011",
       "fresh": true,
-      "gas": 46517000,
-      "measured": 46516238,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchain_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchain_wrapped_reg",
+      "gas": 46343000,
+      "measured": 46342270,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchain_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchain_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 2248000,
-        "measured": 2247218,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchain_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchain_wrapped_reg_regular"
+        "gas": 2074000,
+        "measured": 2073250,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchain_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchain_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain",
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.000",
       "fresh": true,
-      "gas": 24259000,
-      "measured": 24258676,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchainhash_wrapped_reg",
+      "gas": 24085000,
+      "measured": 24084708,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchainhash_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchainhash_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 1354000,
-        "measured": 1353046,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchainhash_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchainhash_wrapped_reg_regular"
+        "gas": 1180000,
+        "measured": 1179078,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchainhash_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchainhash_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain,carry=hash",
       "fee_extra": {
@@ -15459,19 +15459,19 @@
         "measured": 140117,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A0offchainhash_normal_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A0offchainhash_wrapped_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A0offchainhash_wrapped_reg"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.001",
       "fresh": true,
-      "gas": 24602000,
-      "measured": 24601377,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchainhash_wrapped_reg",
+      "gas": 24428000,
+      "measured": 24427409,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchainhash_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchainhash_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 1402000,
-        "measured": 1401987,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchainhash_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchainhash_wrapped_reg_regular"
+        "gas": 1229000,
+        "measured": 1228019,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchainhash_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchainhash_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain,carry=hash",
       "fee_extra": {
@@ -15479,49 +15479,49 @@
         "measured": 140118,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A1offchainhash_normal_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S0F0A1offchainhash_wrapped_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F0A1offchainhash_wrapped_reg"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.010",
       "fresh": true,
-      "gas": 45588000,
-      "measured": 45587395,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchainhash_wrapped_reg",
+      "gas": 45414000,
+      "measured": 45413427,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchainhash_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchainhash_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 1766000,
-        "measured": 1765135,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchainhash_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchainhash_wrapped_reg_regular"
+        "gas": 1592000,
+        "measured": 1591167,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchainhash_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A0offchainhash_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain,carry=hash",
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.011",
       "fresh": true,
-      "gas": 46090000,
-      "measured": 46089274,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchainhash_wrapped_reg",
+      "gas": 45916000,
+      "measured": 45915306,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchainhash_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchainhash_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 1821000,
-        "measured": 1820254,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchainhash_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchainhash_wrapped_reg_regular"
+        "gas": 1647000,
+        "measured": 1646286,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchainhash_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S0F1A1offchainhash_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain,carry=hash",
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.100",
       "fresh": true,
-      "gas": 52458000,
-      "measured": 52457193,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0offchainhash_wrapped_reg",
+      "gas": 52284000,
+      "measured": 52283225,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0offchainhash_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0offchainhash_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 1718000,
-        "measured": 1717803,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0offchainhash_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0offchainhash_wrapped_reg_regular"
+        "gas": 1544000,
+        "measured": 1543835,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0offchainhash_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0offchainhash_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain,carry=hash",
       "fee_extra": {
@@ -15529,19 +15529,19 @@
         "measured": 140157,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S1F0A0offchainhash_normal_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S1F0A0offchainhash_wrapped_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A0offchainhash_wrapped_reg"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.101",
       "fresh": true,
-      "gas": 55340000,
-      "measured": 55339815,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1offchainhash_wrapped_reg",
+      "gas": 55166000,
+      "measured": 55165847,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1offchainhash_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1offchainhash_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 1786000,
-        "measured": 1785225,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1offchainhash_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1offchainhash_wrapped_reg_regular"
+        "gas": 1612000,
+        "measured": 1611257,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1offchainhash_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1offchainhash_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain,carry=hash",
       "fee_extra": {
@@ -15549,37 +15549,37 @@
         "measured": 140160,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S1F0A1offchainhash_normal_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fee_S1F0A1offchainhash_wrapped_reg-pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F0A1offchainhash_wrapped_reg"
       },
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.110",
       "fresh": true,
-      "gas": 76345000,
-      "measured": 76344499,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0offchainhash_wrapped_reg",
+      "gas": 76171000,
+      "measured": 76170531,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0offchainhash_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0offchainhash_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 2168000,
-        "measured": 2167039,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0offchainhash_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0offchainhash_wrapped_reg_regular"
+        "gas": 1994000,
+        "measured": 1993071,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0offchainhash_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A0offchainhash_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain,carry=hash",
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",
       "kind": "pqz.111",
       "fresh": true,
-      "gas": 81927000,
-      "measured": 81926737,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1offchainhash_normal_reg,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1offchainhash_wrapped_reg",
+      "gas": 81753000,
+      "measured": 81752769,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1offchainhash_normal_reg-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1offchainhash_wrapped_reg-verify_0x0131_delta",
       "regular": {
-        "gas": 2260000,
-        "measured": 2259637,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1offchainhash_normal_reg_regular,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1offchainhash_wrapped_reg_regular"
+        "gas": 2086000,
+        "measured": 2085669,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1offchainhash_normal_reg_regular-verify_0x0131_delta,pqz_mtxConfidentialPayWithTaxSecondAuditor_fresh_S1F1A1offchainhash_wrapped_reg_regular-verify_0x0131_delta"
       },
       "variant": "path=offchain,carry=hash",
-      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form"
+      "stand_in": "the PQZ precompile a RowBurner at op 19's row of the tree's schedule (pqz-core/nethermind/chain/engine-pqz.json) for the form's statement and the input charge, none on an `OFFCHAIN` token (every form with openings is of one), whose verdict is one native signature, held by the row (a verifier of another kind adds its own verify row); the holder's ML-DSA-65 authorization a GasBurner at 151,718 less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the length measured for the form; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },
     {
       "entry": "mtxConfidentialPayWithTaxSecondAuditor",

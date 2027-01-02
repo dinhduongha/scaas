@@ -206,12 +206,18 @@ MUTANTS = [
     ),
     (
         "the file: the row bound on base rows only",
-        [(C, "if base.len().saturating_add(verify.len()) > GAS_TABLE_MAX_ROWS", "if base.len() > GAS_TABLE_MAX_ROWS")],
+        [
+            (
+                C,
+                "if bounded && base.len().saturating_add(verify.len()) > GAS_TABLE_MAX_ROWS",
+                "if bounded && base.len() > GAS_TABLE_MAX_ROWS",
+            )
+        ],
         U + "gas_table_parse_checks",
     ),
     (
         "a reference row away from its source",
-        [("clients/scaas-sdk/gas/reference", "\"measured\": 151969,", "\"measured\": 151000,")],  # part 3b's table
+        [("clients/scaas-sdk/gas/reference", '"measured": 151969,', '"measured": 151000,')],  # part 3b's table
         U + "reference_rows_hold_their_sources",
     ),
     (
