@@ -1,0 +1,18 @@
+The payee cap of the PQZ releases (SAU-0022) on a local copy of the PQZ chain: chain id 22780, one signer, set n2304-kmax4096,
+the via-IR release build, test keys. UNAUDITED. Tree: 908acf5b9. No explorer (VERIFY_TARGET=local): the verification was not run.
+
+step | commit | rc | counts
+deploy.sh evm, SECOND_AUDITOR_BOTH_MAX_PAYEES=4 | 908acf5b9 | 0 | 164 txs; kinds 4, 12, 13 version 1, a token of each answers 4; kind 5 not published, no proven PQZ key on the line
+an ML-DSA-65 UA registered with a proven PQZ key (register, storePqzPop) | 908acf5b9 | 0 | 2 txs, uaCount(PQZ_MLWE) 1
+continuePqz(), 4 | 908acf5b9 | 0 | kind 5 version 1
+ReleaseCaps, 4 | 908acf5b9 | 0 | kinds 4, 5, 12, 13: a token of version 1 answers 4
+continuePqz(), 8 | 908acf5b9 | 0 | kinds 4, 5, 12, 13: version 2, the older ones untouched
+ReleaseCaps, 8 | 908acf5b9 | 0 | a token of version 2 answers 8, each kind
+ReleaseCaps, 4 | 908acf5b9 | 0 | a token of version 1 answers 4, each kind; the newest (8) named
+ReleaseCaps, 2 | 908acf5b9 | 1, as it must | RELEASE_CAP: no live release of kind 4 answers 2; version 2 answers 8
+
+Two attempts before these stopped on this chain, not on the contracts:
+- the register with its proof in one call was sent with a gas limit above the block's, which falls block by block from the
+  genesis value; sent apart, both landed.
+- continuePqz() at base fee 0 was sent with a tip of 1 wei and a fee cap of 1 wei. A full block raised the base fee to 1, the
+  tip became 0 and the signer left the transaction out. With --with-gas-price and --priority-gas-price at 1 gwei it landed.

@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use zether_prover::aud2_fixtures::{rng, AUDITOR, SECOND};
 use zether_prover::aud2_state::{second, Form, Second, POOL_SECOND_LAYOUT, SECOND_LAYOUT};
 use zether_prover::curve::{
-    decode_point, encode_point, keccak256, proof_system_id, ua_of, Bls12381, Fr, G,
+    decode_point, decode_scalar, encode_point, keccak256, proof_system_id, ua_of, Bls12381, Fr, G,
 };
 use zether_prover::keys::ZetherKey;
 use zether_prover::schnorr::{verify_second_opening, SecondEntry};
@@ -1029,4 +1029,64 @@ fn the_pool_readers_take_the_two_words() {
         assert_eq!(out["credit"], json!(copy), "{}: the state's copy", r.id);
         refused("poolLink", &zero(&v), &auditor.y, "read as built");
     }
+}
+
+/// SAU-0038, SAU-0050: the words the token stored for a payment with a second auditor in every form
+/// (`ZetherSecondAuditorStateVectors.t.sol`): each reader's answer, each refusal before the key, and each opening of C that
+/// `ZetherDisclosure` accepted.
+#[test]
+fn contract_written_rows() {
+    let p = format!(
+        "{}/../../smartcontracts/vectors/zether/state_second_auditor.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let list = |k: &str| v[k].as_array().unwrap();
+    // zether-prover's `r33_keys.json`: bob `m/12381/60/1/7`, dave `/1/8` (C here), the token's auditor `/0/8`
+    let by = |r: &Value| -> K {
+        let x = match r["key"].as_str().unwrap() {
+            "bob" => "63a37d32de25c85eafe97a566343e5cae9bf7b957229c247f3ab2c8dc20b1c5a",
+            "dave" => "2592aae4a72ff35d24196d8aa5fbf03bb270d3a83056fa7a6b31fb8700bb882e",
+            _ => "25f771eaad146dd5c0a479073adf0bdcef837123e5e61770d13bd5f8a9e3e1d9",
+        };
+        ZetherKey::from_secret(decode_scalar::<C>(&hex::decode(x).unwrap()).unwrap()).unwrap()
+    };
+    let cmd = |r: &Value| r["cmd"].as_str().unwrap().to_owned();
+    for r in list("reads") {
+        let out = call_with_key(&cmd(r), &r["request"], &by(r), &mut rng(1)).unwrap();
+        assert_eq!(out, r["answer"], "{}", r["name"]);
+    }
+    for r in list("refused") {
+        assert!(
+            prepare(&cmd(r), &r["request"], &by(r).y).is_err(),
+            "{}",
+            r["name"]
+        );
+    }
+    let mut n = 0;
+    for o in list("openings") {
+        let row = list("reads")
+            .iter()
+            .find(|r| r["name"] == o["row"])
+            .unwrap();
+        let p = prepare(&cmd(row), &row["request"], &by(row).y).unwrap();
+        let read = p.second_read().unwrap();
+        let index = o["index"].as_u64().unwrap();
+        let e = SecondEntry::<C> {
+            chain_id: p.chain_id(),
+            chain_uid: p.chain_uid(),
+            token: p.token(),
+            entry_ref: w(&row["request"]["entryRef"]),
+            index,
+            c_aud2: read.copies[index as usize].1.c,
+            d_aud: read.copies[index as usize].1.d,
+            second_auditor: w(&v["secondAuditorUA"]),
+        };
+        let amount: u64 = o["amount"].as_str().unwrap().parse().unwrap();
+        assert_eq!(o["kind"], 4);
+        verify_second_opening(&e, amount, &b(&o["opening"])).unwrap();
+        assert!(verify_second_opening(&e, amount + 1, &b(&o["opening"])).is_err());
+        n += 1;
+    }
+    assert_eq!((list("reads").len(), list("refused").len(), n), (14, 22, 6));
 }

@@ -1,0 +1,26 @@
+# 27 mutants at commit 848c38e03 (name | outcome | test)
+payout-with-c-unchecked | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+c-of-zero-accepted | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+key-of-another-length-is-a-key | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+missing-key-by-the-other-keys-name | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+past-version-accepted | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 27 mutants at commit 848c38e03 (name | outcome | test)
+version-ahead-accepted | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+step-a-c-is-the-payee | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+merged-c-is-the-payee | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+step-b-c-is-the-payee | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+taxed-c-is-the-payee | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 27 mutants at commit 848c38e03 (name | outcome | test)
+taxed-c-is-the-tax-account | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+taxed-c-is-the-fee-payee | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+c-is-the-tokens-auditor | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+auditor-of-a-token-without-one | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+step-b-auditor-is-todays | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast second_auditor
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 27 mutants at commit 848c38e03 (name | outcome | test)
+key-reused-of-others-is-cs | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast refusals_of_the_view_by_the_contracts_names
+key-reused-of-c-is-nobodys | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast refusals_of_the_view_by_the_contracts_names
+record-mode-signed-before-the-reference | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --lib second_auditor_auth_digests_equal_typed_ops_rows
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

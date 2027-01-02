@@ -19,6 +19,10 @@ use crate::world::*;
 pub const NOW: u64 = 1_800_000_000;
 pub const SINGLE: &str = "mtxConfidentialTransferSingle";
 pub const TAX: &str = "mtxConfidentialPayWithTax";
+/// The payments and the disclosure of an entry with a second auditor.
+pub const TRANSFER_2: &str = "mtxConfidentialTransferSecondAuditor";
+pub const TAX_2: &str = "mtxConfidentialPayWithTaxSecondAuditor";
+pub const DISCLOSE_2: &str = "verifyTransferAmountSecondAuditor";
 
 /// A connection of the test's own to the store in `dir`.
 pub async fn store(dir: &Dir) -> sqlx::SqliteConnection {
@@ -252,6 +256,107 @@ pub fn disclosure(st: &[u8], proof: &[u8], leg: u64, kind: u8, role: u8, subject
     by(asking_op(&op, st, proof), subject)
 }
 
+/// [`disclosure`] of the entry with a second auditor, at the key version `version`.
+pub fn disclosure_2(
+    (st, proof): (&[u8], &[u8]),
+    (leg, kind, version): (u64, u8, u64),
+    role: u8,
+    subject: B256,
+) -> Value {
+    let mut q = disclosure(st, proof, leg, kind, role, subject);
+    q["op"]["entry"] = json!(DISCLOSE_2);
+    q["op"]["args"]["keyVersion"] = json!(version.to_string());
+    by(q, subject)
+}
+
+/// A payment with a second auditor in the form `f`, and the chain on which it gets its verdict: the sender `A`'s key at version 5, a
+/// payee's at 20 and up, the token's auditor's at 7 where the form has its copies, `SECOND`'s at 10, one key each.
+pub fn payment_2(f: &stmt::aud2::Aud2Form) -> (Value, World) {
+    let taxed = f.op == stmt::aud2::OP_TRANSFER_TAX_AUD2;
+    let to: Vec<B256> = (0..f.place.len() as u8)
+        .map(|i| B256::repeat_byte(0x10 + i))
+        .collect();
+    let mut st = blank(f.stmt, second_id(f.split).0);
+    st[32 * stmt::H_AUDITOR_ON + 31] = f.aud.into();
+    st[32 * stmt::H_FROM..][..32].copy_from_slice(&A[..]);
+    let mut named = vec![(A, 5, 1)];
+    named.extend(
+        to.iter()
+            .enumerate()
+            .map(|(i, u)| (*u, 20 + i as u64, 0x20 + i as u8)),
+    );
+    if f.aud {
+        named.push((AUD, 7, 3));
+    }
+    named.push((SECOND, 10, 7));
+    let mut at = if taxed { 1_024 } else { 672 };
+    for (_, _, n) in &named {
+        st[at..at + PK].copy_from_slice(&[*n; PK]);
+        at += PK;
+    }
+    let mut op = common::request(if taxed { TAX_2 } else { TRANSFER_2 })["op"].take();
+    let t = &mut op["args"]["t"];
+    (t["fromUA"], t["keyVersion"]) = (json!(A), json!("5"));
+    if taxed {
+        for (i, k) in ["payee", "taxAccount", "feePayee"].into_iter().enumerate() {
+            t[k] = json!(to.get(i).unwrap_or(&B256::ZERO));
+        }
+    } else {
+        let leg = |ua: &B256| {
+            let mut l = t["legs"][0].clone();
+            l["ua"] = json!(ua);
+            l
+        };
+        let legs: Vec<Value> = to.iter().map(leg).collect();
+        t["legs"] = legs.into();
+    }
+    let a = &mut op["args"]["a"];
+    (a["auditorUA"], a["auditorKeyVersion"]) = if f.aud {
+        (json!(AUD), json!("7"))
+    } else {
+        (json!(B256::ZERO), json!("0"))
+    };
+    a["auditorCheck"] = json!(0);
+    (a["secondAuditorUA"], a["secondAuditorKeyVersion"]) = (json!(SECOND), json!("10"));
+    let mut w = world(&st, &[]);
+    (w.opening, w.own) = (f.split, f.split);
+    if f.split {
+        w.psid = stmt::PQZL_SPLIT_ID.into();
+    }
+    for (ua, v, n) in named {
+        w.keys.insert((ua, v), key(&[n; PK], &[n; 8]));
+        w.current.insert(ua, v);
+    }
+    (asking_op(&op, &st, b"proof"), w)
+}
+
+/// The entry of [`disclose`] on the chain with the second auditor `SECOND`: leg 0 to `B`, leg 1 to `D`, the token's auditor `AUD` with
+/// its copies; the key the disclosure statement `st` names is `owner`'s at version 4.
+pub fn disclosing_2(st: &[u8], owner: B256) -> World {
+    let mut w = world(st, &[]);
+    let entry = B256::repeat_byte(0xee);
+    let second = SecondAuditorRecord {
+        secondAuditorUA: SECOND,
+        stateCopy: true,
+        legs: 2,
+        ..Default::default()
+    };
+    w.seconds.insert(entry, second);
+    for (i, ua) in [B, D].into_iter().enumerate() {
+        let leg = SecondAuditorLeg {
+            ua,
+            ..Default::default()
+        };
+        w.second_legs.insert((entry, i as u64), leg);
+    }
+    let at = stmt::DISC_WORDS * 32;
+    for u in [A, B, C, D, AUD, SECOND] {
+        w.keys.insert((u, 4), key(&[7; PK], &[8; 8]));
+    }
+    w.keys.insert((owner, 4), key(&st[at..at + PK], &[7; 8]));
+    w
+}
+
 /// `q` as `subject` asks it, signed.
 pub fn by(mut q: Value, subject: B256) -> Value {
     q["subject"] = json!(subject);
@@ -276,6 +381,8 @@ pub fn authentication(q: &Value) -> (&'static str, B256, B256) {
             let class = q["op"]["args"]["taxClass"].as_u64().unwrap() as u8;
             ("pqzAuth", keccak256(TAX_AUTH), tax_digest(q, 1_024, class))
         }
+        TRANSFER_2 => ("pqzAuth", keccak256(ZETHER_AUTH), second_digest(q)),
+        TAX_2 => ("pqzAuth", keccak256(TAX_AUTH), second_digest(q)),
         e if e.starts_with("mtxConfidential")
             || e.starts_with("mtxUnshield")
             || e == "mtxPoolDepositHidden" =>
@@ -410,6 +517,37 @@ pub fn tax_digest(q: &Value, body: usize, class: u8) -> B256 {
         &format!("PqzTaxAuth({PAYMENT},{TAXED},{HASHES})"),
         &words.concat(),
     )
+}
+
+/// `PqzSecondAuditorAuth` and `PqzTaxSecondAuditorAuth` (SAU-0031): the built struct's members, its auditor's words those of `a`, then C's.
+pub fn second_digest(q: &Value) -> B256 {
+    let st = bytes(&q["statement"]);
+    let (t, a) = (&q["op"]["args"]["t"], &q["op"]["args"]["a"]);
+    let taxed = q["op"]["entry"] == TAX_2;
+    let n = |v: &Value| B256::from(U256::from(uint(v)));
+    let (op, head) = if taxed { (19, 1_024) } else { (18, 640) };
+    let mut words = vec![B256::with_last_byte(op)];
+    words.extend(st[..head].chunks(32).map(B256::from_slice));
+    if taxed {
+        words.push(n(&t["taxClass"]));
+    }
+    words.push(keccak256(&st[head..]));
+    words.push(keccak256(bytes(&q["proof"])));
+    for name in ["auditor", "secondAuditor"] {
+        words.push(word(&a[format!("{name}UA")]));
+        words.push(n(&a[format!("{name}KeyVersion")]));
+        if name == "auditor" {
+            words.push(n(&a["auditorCheck"]));
+        }
+    }
+    let second = "bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion";
+    let fields = if taxed {
+        format!("PqzTaxSecondAuditorAuth({PAYMENT},{TAXED},{HASHES},{second})")
+    } else {
+        words.extend([word(&a["payId"]), n(&a["recordMode"])]);
+        format!("PqzSecondAuditorAuth({PAYMENT},{HASHES},{second},bytes32 payId,uint8 recordMode)")
+    };
+    typed(&fields, &words.concat())
 }
 
 /// The op blob of an entry to `owners` (CTR-PQZ-0023, CTR-PQZ-0040): `R ‖ [P(u_f)] ‖ P(v_f) ‖ [openings] ‖ tail`.

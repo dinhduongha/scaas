@@ -1,0 +1,4 @@
+# 13 mutants at commit fcfe9662e (name | outcome | test)
+withdraw-op-byte-8 | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_map pool_map_row_withdraw
+op-17-uses-the-pool-psid | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_map pool_map_row_pay_with_tax
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

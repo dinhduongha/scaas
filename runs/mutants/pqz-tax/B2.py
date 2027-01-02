@@ -22,7 +22,7 @@ TASKS["B2"] = [
     ),
     (
         "the-verdict-under-the-ordinary-id",
-        [(_VS, "        Ok((psid, want))", "        Ok((stmt::PQZL_ID.into(), want))")],
+        [(_VS, "        Ok((psid, want))\n    }\n\n    /// The token's `secondAuditorPsid()`", "        Ok((stmt::PQZL_ID.into(), want))\n    }\n\n    /// The token's `secondAuditorPsid()`")],
         vs("tax_verdict_id"),
         "tax_verdict_id",
     ),

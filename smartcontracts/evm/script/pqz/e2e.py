@@ -107,6 +107,8 @@ AFTER_RELEASES = None  # called with {sd, pq, reg, fac} once the releases are pu
 # the registry's txGasCap (owner X1): the local chain's per-transaction cap, from the env as the deploy book gives it (a local
 # test chain under EIP-7825 when unset)
 TX_GAS_CAP = int(os.environ.get("TX_GAS_CAP", str(1 << 24)))
+# the payee cap of this run's PQZ releases (SAU-0022), refused at the import: before any send of a script that takes this one
+BOTH_MAX_PAYEES = deploybook.both_max_payees()
 FAILS, LOG = [], []
 RPC = None
 SPLIT = False  # --split: force the register + storePqzPop path
@@ -733,6 +735,13 @@ def check(ok, what):
     return ok
 
 
+def check_both_max(tok, kind, sym):
+    """SAU-0022: a token of a PQZ release of this run answers the run's payee cap."""
+    if kind in (4, 5, 12, 13):
+        n = int(call(tok, cd("secondAuditorBothMaxPayees()", [])), 16)
+        check(n == BOTH_MAX_PAYEES, f"{sym} secondAuditorBothMaxPayees() = {n}, the run's {BOTH_MAX_PAYEES}")
+
+
 def on_gated_pair():
     """Review R3-E-12 (KP-23; owner ruling 2026-12-22): right before each attempt of a signed transaction, retries
     included, RPC reports the pair its gate passed on (PAIR[RPC]): True; None when its identity read failed (no attempt
@@ -1106,7 +1115,7 @@ def impl_args(kind, modules):
     the most payees with both auditors (SAU-0022, `SECOND_AUDITOR_BOTH_MAX_PAYEES`, default 4)."""
     t, v = ([("a", "w")], [modules]) if kind < 8 else (["w", ("a", "w")], [compliance_registry_codehash(), modules])
     if kind in (4, 5, 12, 13):
-        t, v = t + ["w"], v + [int(os.environ.get("SECOND_AUDITOR_BOTH_MAX_PAYEES", "4"))]
+        t, v = t + ["w"], v + [BOTH_MAX_PAYEES]
     return encs([("t", t)], [v])
 
 
@@ -2648,6 +2657,7 @@ def run(kd, kr, ke):
             not conf or got == [mode[0], int.from_bytes(W(mode[1]), "big"), 0, 0],
             f"{sym} pqzVerifyConfig (mode, verifier, fixed_, epoch) = {[hex(x) for x in got]}",
         )
+        check_both_max(t, kind, sym)
         D.addr[sym] = t
         return t
 
@@ -3052,6 +3062,7 @@ def run(kd, kr, ke):
                 **D.libs,
                 **D.addr,
                 "chain_uid": "0x" + uid.hex(),
+                "second_auditor_both_max_payees": BOTH_MAX_PAYEES,
             },
             f,
             indent=2,

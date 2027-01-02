@@ -499,6 +499,8 @@ const POOL_ROOT: Word = [
 pub(super) const POOL_SPENDS: u64 = 129;
 pub(super) const POOL_STEP_A: u64 = 130;
 pub(super) const POOL_LINKS: u64 = 135;
+/// `stepASecondAuditor` (SAU-0033): the step-A records made with a second auditor.
+pub(super) const POOL_STEP_A_SECOND: u64 = 333;
 
 /// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token), the `MAT` flag (`acc` in `accWords`).
 const INLINE_MAX: u64 = 16;

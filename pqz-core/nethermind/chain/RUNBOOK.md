@@ -142,6 +142,17 @@ change, a container, network, port or data directory that is not the chain's own
 while a run or another command holds the chain (`CHAIN_BUSY`). A `restore` needs room for the data twice. A run ends with
 `stop`. Memory: 3.5 GB a chain (its containers' limits), so one at a time beside builds.
 
+Two things a deploy meets on a chain of this kind (seen on a copy of 22780,
+`smartcontracts/evm/runs/2027-01-02-payee-cap-local-chain.txt`):
+
+- **The base fee is 0 until a block is more than half full.** forge then signs a fee cap and a tip of 1 wei; at base fee 1 the
+  tip is 0, the signer leaves the transaction out and the run hangs. Run `Deploy.s.sol` `continuePqz()`, and any other forge
+  broadcast by hand, with `--with-gas-price 1gwei --priority-gas-price 1gwei`. `deploy.sh evm` and `mldsa_on.py`'s own
+  continuation set the fee themselves.
+- **The block gas limit can fall block by block** (on that copy from the genesis 200 M to 84 M at block 886). A PQZ key's
+  registration with its proof in one call then asks for more gas than a block has, and is never included. Send it as two:
+  `register` (or `setPqzKey`) without the proof, then `storePqzPop`.
+
 ## Live roll-out on the SCaaS testnet (Task 10, executed 2026-10-16)
 
 *Live only.* **Executed on 2026-10-16** with image `pqz1`; log `../runs/2026-10-16-live.txt`. It ran `pqz2` from

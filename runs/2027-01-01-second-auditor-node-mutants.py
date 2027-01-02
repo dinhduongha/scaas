@@ -52,25 +52,43 @@ MUTANTS = [
     ),
     (
         "key-missing-dead",
-        [(G, '["SecondAuditorKeyMissing(", "KeyReused("]', '["KeyReused("]')],
+        [(G, 'if reason.starts_with("SecondAuditorKeyMissing(") {', "if false {")],
         CMD,
         "second_auditor_verdicts",
     ),
     (
         "key-reused-dead",
-        [(G, '["SecondAuditorKeyMissing(", "KeyReused("]', '["SecondAuditorKeyMissing("]')],
+        [(G, 'if !reason.starts_with("KeyReused(") {', "if true {")],
+        CMD,
+        "second_auditor_verdicts",
+    ),
+    (
+        "key-reused-of-any-party-waits",
+        [(G, "reason.starts_with(&own).then(waits)", "Some(waits()).filter(|_| !own.is_empty())")],
+        CMD,
+        "second_auditor_verdicts",
+    ),
+    (
+        "recorded-c-is-the-word-after",
+        [(G, "const STEP_A_SECOND_AUDITOR: usize = 8;", "const STEP_A_SECOND_AUDITOR: usize = 9;")],
+        CMD,
+        "second_auditor_verdicts",
+    ),
+    (
+        "unread-c-ends-the-job",
+        [
+            (
+                G,
+                'Some(Verdict::Requeue(format!(\n            "SECOND_AUDITOR_REFUSED read',
+                'Some(Verdict::Dead(format!(\n            "SECOND_AUDITOR_REFUSED read',
+            )
+        ],
         CMD,
         "second_auditor_verdicts",
     ),
     (
         "refusals-of-every-payment",
-        [
-            (
-                G,
-                "    if with_second_auditor(w).is_some() {\n        if let Some(v) = second",
-                "    if true {\n        if let Some(v) = second",
-            )
-        ],
+        [(G, ".filter(|r| typed::second_auditor(r))\n}", ".filter(|_| true)\n}")],
         CMD,
         "second_auditor_verdicts",
     ),

@@ -20,6 +20,7 @@
 # Output: $MATRIX_OUT/wraplimits/ (default runs/<today>-matrix/wraplimits; summary.txt, records-<net>-wraplimits.jsonl, coverage.json,
 # table-<net>.txt; the log git-ignored). Keys are never printed.
 set -eu
+python3 -I script/deploybook.py both-max-payees >/dev/null # SAU-0022: the PQZ releases' payee cap, refused before any send
 : "${NET:?}" "${RPC:?}" "${ONCHAIN_K1:?}"
 REMOTE=${ONCHAIN_REMOTE:-0}
 PROFILE=${WRAPLIMITS_PROFILE:-full}

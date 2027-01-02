@@ -13,6 +13,11 @@ use super::*;
 
 const HIDDEN: &str = "mtxPoolDepositHidden";
 const PAY_TAX: &str = "mtxPoolPayWithTax";
+// the payouts with a second auditor
+const STEP_A_2: &str = "mtxPoolWithdrawStepASecondAuditor";
+const STEP_B_2: &str = "mtxPoolWithdrawStepBSecondAuditor";
+const WITHDRAW_HIDDEN_2: &str = "mtxPoolWithdrawHiddenSecondAuditor";
+const PAY_TAX_2: &str = "mtxPoolPayWithTaxSecondAuditor";
 
 mod p {
     alloy::sol! {
@@ -21,6 +26,8 @@ mod p {
         struct PqzPoolPublicDeposit { bytes32 chainUid; address token; bytes32 depositor; uint64 denomination; uint8 passed;
             PqzPoolDigest precommitment; bytes16 salt; PqzPoolDelivery delivery; uint256 batch; uint256 nonce; uint64 validUntilBlock; }
         error PoolWithdrawForm(uint8 form);
+        error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);
+        error SecondAuditorAsParty(bytes32 secondAuditorUA);
     }
 }
 
@@ -34,7 +41,7 @@ fn output(seed: Option<u64>) -> Value {
     json!({"u": f(0, PK), "vRecipient": f(1, V), "vAuditor": f(2, V), "openingTo": no_opening(), "openingAuditor": no_opening()})
 }
 
-const VIEWS: [(&str, &str); 9] = [
+const VIEWS: [(&str, &str); 13] = [
     (HIDDEN, "poolDepositHiddenStatement"),
     ("mtxPoolDepositComplete", "poolNoteInStatement"),
     ("mtxPoolWithdraw", "poolWithdrawStatement"),
@@ -44,13 +51,20 @@ const VIEWS: [(&str, &str); 9] = [
     ("mtxPoolRagequit", "poolRagequitStatement"),
     ("mtxPoolLink", "poolLinkStatement"),
     (PAY_TAX, "poolPayWithTaxStatement"),
+    (STEP_A_2, "poolStepASecondAuditorStatement"),
+    (STEP_B_2, "poolStepBSecondAuditorStatement"),
+    (
+        WITHDRAW_HIDDEN_2,
+        "poolWithdrawHiddenSecondAuditorStatement",
+    ),
+    (PAY_TAX_2, "poolPayWithTaxSecondAuditorStatement"),
 ];
 
 /// The pool entry `entry` with the named arguments `args`.
 fn op(entry: &'static str, args: Value) -> Op {
     let view = VIEWS.iter().find(|v| v.0 == entry).unwrap().1;
     // the entries' parameters, each entry's in its own order (the token's ABI does not name them)
-    let names = "t commitment delivery n w b r l out link".split(' ');
+    let names = "t commitment delivery n w b r l out a link".split(' ');
     let call: Vec<Value> = names.filter_map(|n| args.get(n).cloned()).collect();
     let (mut json, mut view_args) = (json!({"entry": entry, "args": args}), call.clone());
     if entry == HIDDEN {
@@ -126,7 +140,7 @@ async fn landed(
     let direct = s.verdict(&q).await;
     assert_eq!(verdict["sig"]["signature"], direct["sig"]["signature"]);
     let other = match entry {
-        HIDDEN | PAY_TAX => "poolPsid",
+        HIDDEN | PAY_TAX | STEP_B_2 | PAY_TAX_2 => "poolPsid",
         _ => "proofSystemId",
     };
     let swapped = s.under(&verdict, t.word(&s.rpc, other, &[]).await);
@@ -139,6 +153,37 @@ async fn landed(
     );
     let gas = s.land(t, &op, &q, &verdict).await;
     eprintln!("ok pool_entry_{entry}_verdict_accepted_by_the_token: gas {gas}");
+}
+
+/// SAU-0073: the payout `args` whose second auditor the token refuses by `error`, whatever the verdict, the service refuses by the same
+/// name before it looks at the proof.
+async fn refused_second(
+    s: &Stage,
+    t: &Face,
+    (entry, args): (&'static str, Value),
+    (subject, who): (B256, &Who<'_>),
+    (code, error): (&str, impl alloy::sol_types::SolError),
+) {
+    let op = op(entry, args);
+    let (_, q) = s.request(s.svc.ua(), t, &op, subject, who).await;
+    let json = scaas_pqz_verifier::lean::Encoding::Json;
+    let refused = s.svc.run(&decoded(&q), json).await;
+    let refused = refused.unwrap().result.unwrap();
+    let refused: Value = serde_json::from_slice(&refused).unwrap();
+    assert_eq!(refused["refusal"]["code"], code, "{entry}: {refused}");
+    let detail = refused["refusal"]["detail"].as_str().unwrap();
+    let verdict = json!({"pqzVerdict": {"token": t.at, "chainId": CHAIN_ID, "proofSystemId": B256::ZERO, "statementHash": B256::ZERO,
+        "proofHash": B256::ZERO, "pqzVerifierEpoch": 0, "validUntil": "0"}, "sig": {"keyData": "0x", "signature": "0x", "members": []}});
+    let landing = dry(&s.rpc, t.at, t.data(entry, &op.call(&q, &verdict))).await;
+    assert_eq!(landing, Err(error.abi_encode().into()), "{entry}");
+    let name = error_name(&error);
+    assert!(detail.contains(name), "{entry}: {name}: {detail}");
+    eprintln!("ok {entry}_refused_as_the_token_does: {name}");
+}
+
+/// The name in the signature of `_e`.
+fn error_name<E: alloy::sol_types::SolError>(_e: &E) -> &'static str {
+    E::SIGNATURE.split_once('(').unwrap().0
 }
 
 /// The proof the service kept of the link that landed under `nf` (VS-0027), fetched by the words of the token's own record and nothing
@@ -290,8 +335,9 @@ async fn the_program_checks_proofs(s: &Stage, t: &Face, q: &Value) {
 
 /// Every pool entry an `OFFCHAIN` token takes lands with the verdict the service gives for it (its line printed as
 /// `pool_entry_<entry>_verdict_accepted_by_the_token`), and is refused `PqzVerdictMismatch(2)` with the same verdict under the
-/// other of the token's proof systems. The merged hidden withdraw (op 10) has no `OFFCHAIN` token: the token refuses the entry
-/// `PoolWithdrawForm(2)` with a verdict in hand.
+/// other of the token's proof systems; the payouts with a second auditor too (SAU-0073), whose refusals by the token are the service's. The
+/// merged hidden withdraw (ops 10 and 21) has no `OFFCHAIN` token: the token refuses the entry `PoolWithdrawForm(2)` with a verdict in
+/// hand.
 #[tokio::test]
 #[ignore]
 async fn pool_entries_land_with_their_verdicts() {
@@ -300,7 +346,10 @@ async fn pool_entries_land_with_their_verdicts() {
     let native = me.into_word();
     let keys: HashMap<&str, Holder> = {
         let mut m = HashMap::new();
-        for (i, who) in ["alice", "bob", "carol", "aud"].into_iter().enumerate() {
+        for (i, who) in ["alice", "bob", "carol", "aud", "second"]
+            .into_iter()
+            .enumerate()
+        {
             let pk = lanes(9_000 + i as u64, PK);
             m.insert(
                 who,
@@ -450,7 +499,7 @@ async fn pool_entries_land_with_their_verdicts() {
         &s,
         &t4,
         "mtxPoolWithdrawStepB",
-        json!({"b": b, "out": output(Some(5_400))}),
+        json!({"b": b.clone(), "out": output(Some(5_400))}),
         native,
         &by,
     )
@@ -469,7 +518,74 @@ async fn pool_entries_land_with_their_verdicts() {
         &Who::Falcon(alice),
     )
     .await;
-    // op 10: a verdict, and no `OFFCHAIN` token that takes it
+    // the same with a second auditor: step A names it, step B its key's current version
+    let second = &keys["second"];
+    let spend_2 = |root: Value, nf: u64, c: B256| {
+        let mut a = spend(
+            root,
+            nf,
+            json!({"cw": digest(nf + 300), "wMemo": hx([1; 8]), "feeB": "0"}),
+        );
+        a["a"] = json!({"secondAuditorUA": c, "payId": B256::repeat_byte(0x2d)});
+        a
+    };
+    let root = s.root(&t4).await;
+    for party in [bob, keys["aud"].ua] {
+        let error = p::SecondAuditorAsParty {
+            secondAuditorUA: party,
+        };
+        let args = spend_2(root.clone(), 10_000, party);
+        refused_second(
+            &s,
+            &t4,
+            (STEP_A_2, args),
+            (native, &by),
+            ("STATEMENT_VIEW_REVERTED", error),
+        )
+        .await;
+    }
+    land(
+        &s,
+        &t4,
+        STEP_A_2,
+        spend_2(root, 10_000, second.ua),
+        native,
+        &by,
+    )
+    .await;
+    land(&s, &t4, "mtxPoolLink", link(10_000), bob, &his).await;
+    let step_b = |version: u64| {
+        let mut b = b.clone();
+        b["nullifier"] = digest(10_000);
+        json!({"b": b, "out": output(Some(10_400)), "a": {"secondAuditorKeyVersion": version.to_string(),
+            "vSecondAuditor": packed(&lanes(10_404, V)), "openingSecondAuditor": no_opening()}})
+    };
+    // C rotates between the two steps: the view still builds a statement at the version named
+    second
+        .register_scoped_at(
+            &s.rpc,
+            s.registry,
+            t4.at,
+            1,
+            lanes(10_500, PK),
+            stored_pop(),
+        )
+        .await;
+    let moved = p::SecondAuditorKeyMoved {
+        secondAuditorUA: second.ua,
+        signedVersion: 0,
+        currentVersion: 1,
+    };
+    refused_second(
+        &s,
+        &t4,
+        (STEP_B_2, step_b(0)),
+        (native, &by),
+        ("SECOND_AUDITOR_KEY_MOVED", moved),
+    )
+    .await;
+    land(&s, &t4, STEP_B_2, step_b(1), native, &by).await;
+    // op 10, and op 21 with a second auditor: a verdict, and no `OFFCHAIN` token that takes it
     let mut h = spend(
         s.root(&t4).await,
         7_000,
@@ -479,15 +595,22 @@ async fn pool_entries_land_with_their_verdicts() {
     for f in ["aspRoot", "linkCommit", "feeL"] {
         h.as_object_mut().unwrap().remove(f);
     }
-    let h = json!({"w": h, "out": output(Some(7_400))});
-    let hidden = op("mtxPoolWithdrawHidden", h);
-    let (_, q) = s.request(s.svc.ua(), &t4, &hidden, native, &by).await;
-    let call = hidden.call(&q, &s.verdict_by_row(&q).await);
-    let refused = dry(&s.rpc, t4.at, t4.data(hidden.entry, &call)).await;
-    assert_eq!(
-        refused,
-        Err(p::PoolWithdrawForm { form: 2 }.abi_encode().into())
-    );
+    let c = json!({"secondAuditorUA": second.ua, "secondAuditorKeyVersion": "1", "payId": B256::ZERO,
+        "vSecondAuditor": packed(&lanes(7_404, V)), "openingSecondAuditor": no_opening()});
+    let out = output(Some(7_400));
+    for hidden in [
+        op(
+            "mtxPoolWithdrawHidden",
+            json!({"w": h.clone(), "out": out.clone()}),
+        ),
+        op(WITHDRAW_HIDDEN_2, json!({"w": h, "out": out, "a": c})),
+    ] {
+        let (_, q) = s.request(s.svc.ua(), &t4, &hidden, native, &by).await;
+        let call = hidden.call(&q, &s.verdict_by_row(&q).await);
+        let refused = dry(&s.rpc, t4.at, t4.data(hidden.entry, &call)).await;
+        let want = p::PoolWithdrawForm { form: 2 }.abi_encode().into();
+        assert_eq!(refused, Err(want), "{}", hidden.entry);
+    }
 
     let rest = json!({"token": plain.at, "linkCommit": no_digest(), "recipient": native, "amount": "1000"});
     let w = op("mtxPoolWithdraw", spend(s.root(&plain).await, 9_000, rest));
@@ -506,7 +629,7 @@ async fn pool_entries_land_with_their_verdicts() {
     );
     a["w"]["linkCommit"] = no_digest();
     land(&s, &t12, "mtxPoolWithdrawStepA", a, native, &by).await;
-    let b = json!({"chainUid": s.uid, "token": t12.at, "nullifier": digest(8_000), "salt": hx([8; 16]), "taxAccount": carol,
+    let mut b = json!({"chainUid": s.uid, "token": t12.at, "nullifier": digest(8_000), "salt": hx([8; 16]), "taxAccount": carol,
         "feePayee": B256::ZERO, "payeeKeyVersion": "0", "taxKeyVersion": "0", "feeKeyVersion": "0", "taxClass": 1,
         "taxRateLo": 80_000, "taxFloor": "0", "taxRateHi": 80_000, "taxCap": "0", "minAmt": "10", "feeRateLo": 0,
         "feeFloor": "0", "payId": B256::repeat_byte(0x1d), "openingsHash": B256::ZERO, "relayer": me,
@@ -534,7 +657,32 @@ async fn pool_entries_land_with_their_verdicts() {
         out[f] = no_opening();
     }
     (out["envPayeeKemVersion"], out["envTaxKemVersion"]) = (json!("0"), json!("0"));
-    land(&s, &t12, PAY_TAX, json!({"b": b, "out": out}), native, &by).await;
+    let args = json!({"b": b.clone(), "out": out.clone()});
+    land(&s, &t12, PAY_TAX, args, native, &by).await;
+    // op 22: the same of a step A made with a second auditor, which carries the reference
+    let mut a = spend_2(s.root(&t12).await, 11_000, second.ua);
+    (a["w"]["token"], a["w"]["linkCommit"]) = (json!(t12.at), no_digest());
+    land(&s, &t12, STEP_A_2, a, native, &by).await;
+    b.as_object_mut().unwrap().remove("payId");
+    (b["nullifier"], b["secondAuditorKeyVersion"]) = (digest(11_000), json!("0"));
+    for (f, i) in [
+        ("uPay", 0),
+        ("vNet", 1),
+        ("vTax", 2),
+        ("vNetSecondAuditor", 3),
+    ] {
+        out[f] = packed(&lanes(11_400 + i, if f == "uPay" { PK } else { V }));
+    }
+    (out["uTax"], out["openingSecondAuditor"]) = (json!("0x"), no_opening());
+    land(
+        &s,
+        &t12,
+        PAY_TAX_2,
+        json!({"b": b, "out": out}),
+        native,
+        &by,
+    )
+    .await;
     let failed = FAILED.lock().unwrap();
     assert!(failed.is_empty(), "did not land: {failed:?}");
 }

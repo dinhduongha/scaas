@@ -277,6 +277,7 @@ fn errors_are_the_contracts() {
     let files = [
         "pqz/IPqzToken",
         "pqz/IPqzTaxedPayment",
+        "pqz/IPqzSecondAuditor",
         "ua/IUARegistry",
         "ua/UAKinds",
     ];
@@ -289,7 +290,7 @@ fn errors_are_the_contracts() {
         .chain(pool)
         .map(|f| std::fs::read_to_string(f).unwrap())
         .collect();
-    assert!(src.len() > 4 + 12);
+    assert!(src.len() > 5 + 12);
     let mut theirs: HashSet<String> = src
         .iter()
         .flat_map(|s| s.lines())

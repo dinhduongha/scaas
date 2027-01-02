@@ -1,0 +1,3 @@
+# 22 mutants at commit fcfe9662e (name | outcome | test)
+disclosure-kept | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_keep every_checked_proof_but_a_disclosures_leaves_one_item
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

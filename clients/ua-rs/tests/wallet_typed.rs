@@ -182,6 +182,12 @@ fn typed_ops_second_auditor_rows() {
     second_auditor_rows("typed/typed_ops_second_auditor_pqz.json", "pqz", 4);
 }
 
+/// CTR-PQZ-0082: every signed PQZ operation as a `HASH` token takes it, the empty proof in the digest.
+#[test]
+fn typed_ops_pqz_without_proof_rows() {
+    assert_eq!(typed_rows("typed/typed_ops_pqz_hash.json"), (10, 10));
+}
+
 fn second_auditor_rows(path: &str, kind: &str, rows: usize) {
     assert_eq!(typed_rows(path), (rows, rows));
     let file = load(path);
