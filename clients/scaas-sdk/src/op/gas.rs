@@ -2466,8 +2466,9 @@ mod tests {
         for bad in bad {
             assert!(GasTable::parse(&bad).is_err(), "{bad}");
         }
-        // 1,000 distinct base rows and 24 or 25 verify rows: the bound counts both (control: 1,024 parse)
-        let many = (0..1_000)
+        // 4,000 distinct base rows and 96 or 97 verify rows: the bound counts both (controls: 4,096 parse, and no bound on the
+        // compiled table)
+        let many = (0..4_000)
             .map(|i| b(98_000, 97_947).replace("mtxPay", &format!("e{i}")))
             .collect::<Vec<_>>()
             .join(",");
@@ -2477,16 +2478,18 @@ mod tests {
                 .collect::<Vec<_>>()
                 .join(",")
         };
-        assert!(GasTable::parse(&file(&many, &verify(24))).is_ok());
+        assert!(GasTable::parse(&file(&many, &verify(96))).is_ok());
+        let over = file(&many, &verify(97));
         assert!(
-            GasTable::parse(&file(&many, &verify(25))).is_err(),
-            "more than 1,024 rows, base and verify together"
+            GasTable::parse(&over).is_err(),
+            "more than 4,096 rows, base and verify together"
         );
-        // W3: a sound table padded to exactly 1 MiB parses; one byte more is refused
+        assert!(GasTable::parse_own(&over).is_ok());
+        // a sound table padded to exactly 4 MiB parses; one byte more is refused
         let one = file(&b(98_000, 97_947), "");
-        let at = format!("{one}{}", " ".repeat(1024 * 1024 - one.len()));
-        assert!(GasTable::parse(&at).is_ok(), "a table of exactly 1 MiB");
-        assert!(GasTable::parse(&format!("{at} ")).is_err(), "above 1 MiB");
+        let at = format!("{one}{}", " ".repeat(4 * 1024 * 1024 - one.len()));
+        assert!(GasTable::parse(&at).is_ok(), "a table of exactly 4 MiB");
+        assert!(GasTable::parse(&format!("{at} ")).is_err(), "above 4 MiB");
     }
 
     /// Wave-2 review B-2: a base row's second count (`item_also`, `per_item_also`) is read beside a first; alone, with its
@@ -3645,15 +3648,15 @@ mod tests {
         assert_eq!(ours, names);
     }
 
-    /// The bounds of a table's size and rows hold what comes from outside: the compiled table is over them and opens, and its text given as
-    /// a module's table is refused. Every other check holds the compiled one too.
+    /// A chain's own table with every form measured, the compiled table's text given from outside, is taken. The bounds of a table's
+    /// size and rows hold what comes from outside alone: the compiled table over them opens, and every other check holds it too.
     #[test]
     fn the_compiled_table_is_not_held_to_the_bounds_of_one_from_outside() {
         assert!(GasTable::parse_own(reference_file()).is_ok());
-        assert_eq!(
-            GasTable::parse(reference_file()).unwrap_err().code(),
-            "Argument"
-        );
+        assert!(GasTable::parse(reference_file()).is_ok());
+        let long = format!("{}{}", reference_file(), " ".repeat(4 * 1024 * 1024));
+        assert!(GasTable::parse_own(&long).is_ok());
+        assert_eq!(GasTable::parse(&long).unwrap_err().code(), "Argument");
         let fault = |edit: &dyn Fn(&mut serde_json::Value)| {
             let mut t: serde_json::Value = serde_json::from_str(reference_file()).unwrap();
             edit(&mut t["base"][0]);

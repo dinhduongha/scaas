@@ -114,6 +114,24 @@ fn passed() -> scaas_sdk::GasBase {
     }
 }
 
+/// The chain's own table, every row of these contracts' reference files, and no other opted in.
+fn reference_as_own(c: &mut ChainProfile) {
+    (c.gas_opt_in, c.gas) = (vec![], Default::default());
+    for f in ["PqzToken", "Transaction", "UARegistry"] {
+        let p = format!("{}/gas/reference/{f}.json", env!("CARGO_MANIFEST_DIR"));
+        let mut rows: Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+        let all = rows.as_object_mut().unwrap();
+        for k in ["base", "verify"] {
+            all.entry(k).or_insert(json!([]));
+        }
+        let t = json!({"format": "scaas.gas-table", "v": 2, "name": f, "family": "evm",
+            "base": all["base"], "verify": all["verify"]});
+        let rows = scaas_sdk::GasTable::parse(&t.to_string()).unwrap().rows;
+        c.gas.base.extend(rows.base);
+        c.gas.verify.extend(rows.verify);
+    }
+}
+
 struct World {
     kind: u16,
     s: Arc<Sdk>,
@@ -646,7 +664,15 @@ async fn a_hidden_deposit_of_an_opening_token_has_its_step_two() {
     let ua = words.ua_key(KIND, 0, 1).unwrap().ua().unwrap();
     for (own, priced) in [(false, true), (true, true), (true, false)] {
         let row = priced.then(|| split.clone());
-        let w = World::new(1, |c| c.gas.base.extend(row)).await;
+        // the chain's own table without the split relation's rows
+        let edit = |c: &mut ChainProfile| {
+            reference_as_own(c);
+            let of_split =
+                |v: &Option<String>| v.as_ref().is_some_and(|v| v.contains("pqzl-split"));
+            c.gas.base.retain(|b| !of_split(&b.variant));
+            c.gas.base.extend(row);
+        };
+        let w = World::new(1, edit).await;
         own_key(&w);
         opening_token(&w.c, own);
         let k = opening_key(&words, 1, own);
@@ -754,32 +780,11 @@ async fn a_step_one_is_priced_with_both_its_checks() {
     }
 
     // the chain's own rows are the reference table's but the kind's check
-    let own = |c: &mut ChainProfile| {
-        (c.gas_opt_in, c.gas) = (vec![], Default::default());
-        for f in ["PqzToken", "Transaction", "UARegistry"] {
-            let p = format!("{}/gas/reference/{f}.json", env!("CARGO_MANIFEST_DIR"));
-            let mut rows: Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
-            if let Some(base) = rows["base"].as_array_mut() {
-                // a module's table is bounded: the rows of this path alone
-                let of = |b: &Value, k: &str, s: &str| b[k].as_str().is_some_and(|v| v.contains(s));
-                base.retain(|b| !of(b, "entry", "SecondAuditor") && !of(b, "variant", "offchain"));
-            }
-            let all = rows.as_object_mut().unwrap();
-            for k in ["base", "verify"] {
-                all.entry(k).or_insert(json!([]));
-            }
-            let t = json!({"format": "scaas.gas-table", "v": 2, "name": f, "family": "evm",
-                "base": all["base"], "verify": all["verify"]});
-            let rows = scaas_sdk::GasTable::parse(&t.to_string()).unwrap().rows;
-            c.gas.base.extend(rows.base);
-            c.gas.verify.extend(rows.verify);
-        }
-    };
-    let w = World::new(1, own).await;
+    let w = World::new(1, reference_as_own).await;
     let p = w.prepare(w.deposit(None)).await;
     assert_eq!(code(p), "Ok", "control: with the kind's check");
     let bare = |c: &mut ChainProfile| {
-        own(c);
+        reference_as_own(c);
         c.gas.verify.retain(|v| v.signer != KIND);
     };
     let w = World::new(1, bare).await;

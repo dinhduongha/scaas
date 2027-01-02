@@ -684,9 +684,9 @@ pub struct GasTable {
 }
 
 /// Bounds of a gas table's parse.
-/// W3 (owner 2026-11-19): 1 MiB, headroom over the full reference table (about 0.2 MB) and its growth.
-const GAS_TABLE_MAX_BYTES: usize = 1024 * 1024;
-const GAS_TABLE_MAX_ROWS: usize = 1_024;
+/// Owner 2027-01-02 (1 MiB and 1,024 rows before): a chain's own table with every form measured, about 2.3 MB, and its growth.
+const GAS_TABLE_MAX_BYTES: usize = 4 * 1024 * 1024;
+const GAS_TABLE_MAX_ROWS: usize = 4_096;
 const GAS_NAME_MAX: usize = 64;
 /// A per-byte part's inputs and bound (of its regular part, where it has one: calldata, memory and hashing).
 const GAS_PER_BYTE_INPUTS: [&str; 4] = ["meta.body", "data", "calldata", "args.env"];
@@ -819,7 +819,7 @@ fn rounded(gas: u64, measured: u64) -> bool {
 }
 
 impl GasTable {
-    /// Parses and checks a gas table file: at most 1 MiB and 1,024 rows (base and verify together); the format and version
+    /// Parses and checks a gas table file: at most 4 MiB and 4,096 rows (base and verify together); the format and version
     /// 2; `name`, `entry`, `kind` and a base row's optional `variant` (ZAP-0078: a part of its key) 1–64 characters of
     /// `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
     /// with `measured <= gas < measured + 1000` (owner 2026-11-19: rounded up to the next 1,000), a base row's positive (a
