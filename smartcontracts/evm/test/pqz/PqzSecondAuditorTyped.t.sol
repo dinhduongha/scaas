@@ -45,6 +45,33 @@ contract PqzSecondAuditorTypedTest is Test {
         );
     }
 
+    /// CTR-PQZ-0082: the two rows as a `HASH` token takes them (`typed_ops_pqz_hash.json`): the empty proof is what the struct binds and the
+    /// call passes on.
+    function test_rowsWithoutProof() public {
+        j = vm.readFile("../vectors/typed/typed_ops_pqz_hash.json");
+        string[2] memory ops = ["UAPqzTransferSecondAuditor", "UAPqzPayWithTaxSecondAuditor"];
+        for (uint256 i; i < 2; ++i) {
+            bytes memory proof = j.readBytes(string.concat(".ops.", ops[i], ".proof"));
+            assertEq(j.readBytes(string.concat(".ops.", ops[i], ".message.proof")).length, 0);
+            bytes32 h = j.readBytes32(_at(ops[i], "extra.pqzVerdict.pqzVerdict.proofHash"));
+            assertEq(h, keccak256(proof), "the verdict's hash");
+        }
+        _sent(
+            ops[0],
+            IPqzSecondAuditorSigned.mtxConfidentialTransferSecondAuditor.selector,
+            this.transferRun.selector,
+            address(PqzSecondAuditorLib),
+            PqzSecondAuditorLib.uaTransferCall.selector
+        );
+        _sent(
+            ops[1],
+            IPqzSecondAuditorTaxSigned.mtxConfidentialPayWithTaxSecondAuditor.selector,
+            this.taxRun.selector,
+            address(PqzSecondAuditorTaxLib),
+            PqzSecondAuditorTaxLib.uaPayCall.selector
+        );
+    }
+
     /// The signed entry's arguments: its envelope, and the direct call of the same payment.
     function transferRun(
         MetaTxLib.UAEnvelope calldata e,
@@ -84,16 +111,26 @@ contract PqzSecondAuditorTypedTest is Test {
 
     /// The row's calldata, then the same with both unbound addresses set, which the token hashes as 0.
     function _row(string memory op, bytes4 entry, bytes4 runner, address lib, bytes4 fn) private view {
-        bytes memory args = _args(op, "calldata", entry);
-        (MetaTxLib.UAEnvelope memory e, bytes memory run) = _run(runner, args);
-        assertEq(uint160(e.relayer) | uint160(e.feeRecipient) | e.mode, 0, "unbound");
-        _check(op, lib, fn, args, e, run);
-        args = _args(op, "unbound.calldata", entry);
+        bytes memory run = _sent(op, entry, runner, lib, fn);
+        bytes memory args = _args(op, "unbound.calldata", entry);
         (MetaTxLib.UAEnvelope memory sent, bytes memory run2) = _run(runner, args);
         assertTrue(sent.relayer != address(0) && sent.feeRecipient != address(0), "both sent");
         (sent.relayer, sent.feeRecipient) = (address(0), address(0)); // `MetaTxLib.canon` at mode 0
         assertEq(run2, run, "one direct call");
         _check(op, lib, fn, args, sent, run);
+    }
+
+    /// The row's calldata; `run` the direct call of it.
+    function _sent(string memory op, bytes4 entry, bytes4 runner, address lib, bytes4 fn)
+        private
+        view
+        returns (bytes memory run)
+    {
+        bytes memory args = _args(op, "calldata", entry);
+        MetaTxLib.UAEnvelope memory e;
+        (e, run) = _run(runner, args);
+        assertEq(uint160(e.relayer) | uint160(e.feeRecipient) | e.mode, 0, "unbound");
+        _check(op, lib, fn, args, e, run);
     }
 
     function _run(bytes4 runner, bytes memory args)

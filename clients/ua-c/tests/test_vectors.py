@@ -2941,6 +2941,14 @@ class WalletZether(WalletCase):
             self.assertEqual(self.call(auds[r["key"]], "auditorRead", r["request"]), ("", r["answer"]), r["name"])
         for r in rows["auditorReadRefused"]:
             self.assertEqual(self.call(auds[r["key"]], "auditorRead", r["request"]), (r["error"], None), r["name"])
+        # SAU-0038: the auditor's read of a payment with a second auditor (the other readers have no door here)
+        second = json.loads((STATE / "zether" / "state_second_auditor.json").read_text())
+        reads, refused = ([r for r in second[k] if r["cmd"] == "auditorRead"] for k in ("reads", "refused"))
+        self.assertEqual((len(reads), len(refused)), (2, 2))
+        for r in reads:
+            self.assertEqual(self.call(auds[r["key"]], "auditorRead", r["request"]), ("", r["answer"]), r["name"])
+        for r in refused:
+            self.assertEqual(self.call(auds[r["key"]], "auditorRead", r["request"]), (r["error"], None), r["name"])
 
     def test_a_key_field_in_command_json_is_refused(self):
         k = self.zk(self.zw())

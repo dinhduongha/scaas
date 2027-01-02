@@ -11,3 +11,6 @@ publish-check-in-factory | killed | smartcontracts/evm/script/pqz/at-set.sh muta
 9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded
 # run 1 (wall 681 s, 2 lanes): 8 killed, publish-check-in-factory not loaded (Stack too deep in OpenFactory.deployTokenImplementation: its edit added a local); its edit replaced by a check without a local (24b.py), rerun alone: killed (init code hash moved), wall 246 s.
 # positive control (by hand, lane mutants-1, restored after): HAS_POOL = false alone in the lane's PqzSet.sol: test_publishOnChain_noPoolSet_noCall, envNoVerifier_noCall, kinds12_13_notEntered pass; publish-entered-without-pool is killed in setUp (the fixture's release refused PublishPoolScheduleNotInForce at the set without a pool).
+# 24b mutants at commit e2d6b2f09 (name | outcome | test)
+publish-failed-op15-accepted | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolPublishOrder.t.sol --match-test test_publishOnChain_gasSweep_neverPublishes
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

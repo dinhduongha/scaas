@@ -22,22 +22,9 @@ import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// @notice ua-rs-sign T14b (spec no-decryption-oracle §4.7, §5): the Zether state vectors. A token with an auditor key
-///         (OPTIONAL, BUNDLE disclosure) in several account states (`acc` debited three times, `acc` and `pending` both set,
-///         `pending` only, never touched) and three entries (the single format inline, multi-recipient BUNDLE inline with the
-///         auditor copies, multi-recipient HASH by SSTORE2 with the memo, the auditor left out); real proofs (the fixture's
-///         test prover). The holders' and the auditor's keys are zether-prover's `r33_keys.json` (`m/12381/60/0/7`, `/1/7`,
-///         `/0/8`, `/1/8`), so `ua-rs` handles derive them. Per account the raw words a reading layer reads (the account
-///         struct's six slots, the data slots of its `bytes` points) with the contract's own `accountState` view and the
-///         plaintexts; per entry the words of `entries`, `entryPtrs`, `memos` and the SSTORE2 code with the contract's own
-///         `transferEntry` / `transferMemo` / `transferCiphertext` views; the token's words (`psid`, slot 0 with the modes,
-///         `auditorKey`), the factory's index record `_rec[token]` (two words from slot 8's mapping since round 3r R1, no owner; factory
-///         index spec §2.1, plan T67: it replaced the one-word `_info[token]`) and T19c's `scaas.zether` pin. `STATE_VECTORS=1` writes
-///         `smartcontracts/vectors/zether/state.json` (the commit in `CONTRACT_COMMIT`); ua-rs reproduces every ciphertext from
-///         the words (`tests/facade_zether_state.rs`). `auditorRead` / `auditorReadRefused` (ABS-0016, ZTX-0032): full requests of
-///         that command over the entries above and over a taxed token's (kind 10), each with its answer, or with the code its
-///         refusal has and the accepted row it differs from (`twin`). UNAUDITED.
-contract ZetherStateVectorsTest is ZetherTaxFixture {
+/// @notice TEST ONLY: the rows of the Zether state vectors, each from raw storage words and the token's own views
+///         (`ZetherStateVectorsTest`, `ZetherSecondAuditorStateVectorsTest`). UNAUDITED.
+abstract contract ZetherStateRows is ZetherTaxFixture {
     // zether-prover vectors/r33_keys.json, bls12381
     uint256 internal constant XA = 0x67c93b3838eb86a76ead85bd6be7ca97ad82758b4ccd30ec58bff013a3392074; // m/12381/60/0/7
     uint256 internal constant XAUD = 0x25f771eaad146dd5c0a479073adf0bdcef837123e5e61770d13bd5f8a9e3e1d9; // m/12381/60/0/8
@@ -73,29 +60,6 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
 
     function _isWrapped() internal pure override returns (bool) {
         return false;
-    }
-
-    function setUp() public override {
-        // the inherited probe took this contract's first CREATE: given back, so every address the rows name stays
-        vm.etch(address(gasProbe), "");
-        vm.resetNonce(address(gasProbe));
-        vm.setNonceUnsafe(address(this), 1);
-        _stack();
-        alice = _user(XA, address(0xA1));
-        bob = _user(XB, address(0xB2));
-        carol = _user(0xCA201, address(0xC3));
-        dave = _user(XD, address(0xD4));
-        IFactoryToken.TokenConfig memory c = _cfg(true, uint256(1) << 40);
-        c.conf.auditorKey = ZetherKeys.pub(XAUD, bls);
-        audUA = _uaOfKey(XAUD);
-        tok = NormalZetherToken(
-            factory.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "zether-state")
-        );
-        c.features |= uint256(1) << GovernanceBits.AUDITOR;
-        (c.admin, c.lockedFeatures) = (nid(address(this)), 0);
-        tok2 = NormalZetherToken(
-            factory.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "zether-state-epochs")
-        );
     }
 
     // ------------------------------------------------------------------ the state
@@ -638,7 +602,7 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         );
     }
 
-    /// The two second-auditor words of `ref`, which every reader of an entry requires (SAU-0038); 0 on every entry here.
+    /// The two second-auditor words of `ref`, which every reader of an entry requires (SAU-0038); 0 on an entry without one.
     function _secondWords(bytes32 ref) internal view returns (string memory) {
         return string.concat(
             string.concat(", ", _k("entrySecondAuditor", _hx32(_load(_map(ref, 26))))),
@@ -646,14 +610,16 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         );
     }
 
-    /// The words of the entry `ref`: its record inline or behind its pointer, then its memo.
+    /// The words of the entry `ref`: its record inline or behind its pointer, then its memo; with a second auditor those of
+    /// `secondAuditorRecords`, `secondAuditorPtrs` and `secondAuditorMemos`.
     function _entryOf(bytes32 ref) internal view returns (string memory s) {
-        bytes32 w = _load(_map(ref, 10));
+        uint256 at = _load(_map(ref, 26)) == 0 ? 9 : 30;
+        bytes32 w = _load(_map(ref, at + 1));
         s = string.concat(
-            string.concat(", ", _k("entryWords", string.concat("[", _bytesWords(_map(ref, 9), true), "]"))),
+            string.concat(", ", _k("entryWords", string.concat("[", _bytesWords(_map(ref, at), true), "]"))),
             string.concat(", ", _k("entryPtr", _hx32(w)), _blobOf("blob", w))
         );
-        if (w != 0) s = string.concat(s, ", ", _k("memoWords", "["), _bytesWords(_map(ref, 11), true), "]");
+        if (w != 0) s = string.concat(s, ", ", _k("memoWords", "["), _bytesWords(_map(ref, at + 2), true), "]");
     }
 
     /// `, "<name>": [{slot, word}]` of the `n` words from `slot`, of `who`.
@@ -669,13 +635,20 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         s = string.concat(s, "]");
     }
 
+    /// The tax record of a taxed payment with a second auditor, which has its own mapping; nothing of another entry.
+    function _secondTax(bytes32 ref) internal view returns (string memory) {
+        uint256 at = _map(ref, 33);
+        return _load(at) == 0 ? "" : _slots("secondTaxWords", address(tok), at, 2);
+    }
+
     function _request(Read memory r) internal view returns (string memory s) {
         s = string.concat(
             _where(_uaOfKey(r.x)),
             string.concat(", ", _k("fromUA", _hx32(r.from))),
             string.concat(", ", _k("sendCounter", vm.toString(uint256(r.counter)))),
             _entryOf(r.ref),
-            _secondWords(r.ref)
+            _secondWords(r.ref),
+            _secondTax(r.ref)
         );
         s = string.concat(
             s,
@@ -719,7 +692,7 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         s = string.concat(s, "], ", _k("tax", _tax(e)), "}");
     }
 
-    function _tax(Ent storage e) internal view returns (string memory) {
+    function _tax(Ent storage e) internal view virtual returns (string memory) {
         if (address(tok) != address(tok3)) return "null";
         IZetherTaxToken.TaxedEntry memory t = IZetherTaxToken(address(tok)).taxedEntry(e.ref);
         return string.concat(
@@ -854,6 +827,46 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         _credit("carol", carol, 1, 1, true);
         tok = t0;
         _w("]");
+    }
+}
+
+/// @notice ua-rs-sign T14b (spec no-decryption-oracle §4.7, §5): the Zether state vectors. A token with an auditor key
+///         (OPTIONAL, BUNDLE disclosure) in several account states (`acc` debited three times, `acc` and `pending` both set,
+///         `pending` only, never touched) and three entries (the single format inline, multi-recipient BUNDLE inline with the
+///         auditor copies, multi-recipient HASH by SSTORE2 with the memo, the auditor left out); real proofs (the fixture's
+///         test prover). The holders' and the auditor's keys are zether-prover's `r33_keys.json` (`m/12381/60/0/7`, `/1/7`,
+///         `/0/8`, `/1/8`), so `ua-rs` handles derive them. Per account the raw words a reading layer reads (the account
+///         struct's six slots, the data slots of its `bytes` points) with the contract's own `accountState` view and the
+///         plaintexts; per entry the words of `entries`, `entryPtrs`, `memos` and the SSTORE2 code with the contract's own
+///         `transferEntry` / `transferMemo` / `transferCiphertext` views; the token's words (`psid`, slot 0 with the modes,
+///         `auditorKey`), the factory's index record `_rec[token]` (two words from slot 8's mapping since round 3r R1, no owner; factory
+///         index spec §2.1, plan T67: it replaced the one-word `_info[token]`) and T19c's `scaas.zether` pin. `STATE_VECTORS=1` writes
+///         `smartcontracts/vectors/zether/state.json` (the commit in `CONTRACT_COMMIT`); ua-rs reproduces every ciphertext from
+///         the words (`tests/facade_zether_state.rs`). `auditorRead` / `auditorReadRefused` (ABS-0016, ZTX-0032): full requests of
+///         that command over the entries above and over a taxed token's (kind 10), each with its answer, or with the code its
+///         refusal has and the accepted row it differs from (`twin`). UNAUDITED.
+contract ZetherStateVectorsTest is ZetherStateRows {
+    function setUp() public override {
+        // the inherited probe took this contract's first CREATE: given back, so every address the rows name stays
+        vm.etch(address(gasProbe), "");
+        vm.resetNonce(address(gasProbe));
+        vm.setNonceUnsafe(address(this), 1);
+        _stack();
+        alice = _user(XA, address(0xA1));
+        bob = _user(XB, address(0xB2));
+        carol = _user(0xCA201, address(0xC3));
+        dave = _user(XD, address(0xD4));
+        IFactoryToken.TokenConfig memory c = _cfg(true, uint256(1) << 40);
+        c.conf.auditorKey = ZetherKeys.pub(XAUD, bls);
+        audUA = _uaOfKey(XAUD);
+        tok = NormalZetherToken(
+            factory.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "zether-state")
+        );
+        c.features |= uint256(1) << GovernanceBits.AUDITOR;
+        (c.admin, c.lockedFeatures) = (nid(address(this)), 0);
+        tok2 = NormalZetherToken(
+            factory.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "zether-state-epochs")
+        );
     }
 
     /// Builds the state; with `STATE_VECTORS=1` writes the rows (two runs give the same file).

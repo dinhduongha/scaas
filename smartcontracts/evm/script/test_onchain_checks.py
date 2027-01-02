@@ -8,6 +8,7 @@ broadcast record, no list of negatives, a part that did not run, a recompile on 
 import http.server
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -31,6 +32,23 @@ def want(ok, what):
 def run(args, **kw):
     r = subprocess.run(args, capture_output=True, text=True, **kw)
     return r.returncode, r.stdout + r.stderr
+
+
+def closures_in_groups():
+    """Each library and verifier of a release's closure, and ZetherDisclosure, is in `onchain/groups.json`, so the explorer's list names
+    it. A token's body modules are found from their token's release (`vcheck.py`) and are not listed."""
+    with open("script/onchain/groups.json") as f:
+        labels = {c["label"] for g in json.load(f)["groups"].values() for c in g}
+    names = {"ZetherDisclosure"}
+    for f in ("script/PqzClosure.sol", "script/DeployBase.sol"):
+        with open(f) as src:
+            s = src.read()
+        names |= set(re.findall(r"address\((\w*(?:Lib|Verifier)\w*)\)", s)) | set(re.findall(r"new (\w+)[{(]", s))
+    names -= {"ReleaseProbe", "X"}  # the gate's probe, never sent; a comment's placeholder
+    want(
+        len(names) > 40 and not names - labels,
+        f"groups.json lists the closures' contracts; missing {sorted(names - labels)}",
+    )
 
 
 class Node(http.server.BaseHTTPRequestHandler):
@@ -225,6 +243,7 @@ def main():
         op16_control()
         runners(c)
     srv.shutdown()
+    closures_in_groups()
     rc, out = run([sys.executable, "-I", "script/onchain/sched.py", "self-test"])
     want(rc == 0, out.strip())
     print(f"test_onchain_checks: {f'{len(BAD)} FAIL' if BAD else 'ok'}")

@@ -35,6 +35,7 @@ lacks: DEPLOY_SET_MISSING; a label that is not the deploy's MLDSA_PRECOMPILE or 
 KP-1, KP-2 (spec 2026-12-21-pq-kind-path, docs/networks/evm.md#pq-paths): a table row or a run-time profile may declare
 pqPaths, each kind's path; a malformed declaration is CHAIN_ROW_PQ_PATHS (pq_paths), the table's rows when read.
   python3 -I script/deploybook.py pq-paths < <profile>   the run-time profile's declaration checked (deploy.sh evm)
+  python3 -I script/deploybook.py both-max-payees   SECOND_AUDITOR_BOTH_MAX_PAYEES checked (SAU-0022)
   python3 -I script/deploybook.py pool-sink <book> <PQZ set> [<label>]   the pool's sink pointer of the chain and set"""
 
 import json
@@ -466,6 +467,16 @@ GEN_FIELDS = (
 VERIFY_ONLY_FIELDS = ("kind", "verifier", "cap", "keyForm", "precompile", "eip", "status", "probe_rows_hash")
 
 
+def both_max_payees(env=os.environ):
+    """SAU-0022: the most payees with both auditors of the PQZ releases a run deploys, SECOND_AUDITOR_BOTH_MAX_PAYEES: 1, 2, 4
+    (the default) or 8, as KindModules.sol `checkedBothMaxPayees` and the implementations; every script asks it before its
+    first send. Another value, an empty one too: SECOND_AUDITOR_BOTH_MAX_PAYEES."""
+    v = env.get("SECOND_AUDITOR_BOTH_MAX_PAYEES", "4")
+    if v not in ("1", "2", "4", "8"):
+        raise BookError(f"SECOND_AUDITOR_BOTH_MAX_PAYEES: {v!r} is not 1, 2, 4 or 8 (SAU-0022); nothing sent")
+    return int(v)
+
+
 def gen_fields(book, gen):
     """`book` with a generation's fields `gen` (each of GEN_FIELDS) set over it."""
     out = dict(book)
@@ -515,6 +526,8 @@ if __name__ == "__main__":
             runtime_profile_text(sys.stdin.read())
         except BookError as e:
             sys.exit(f"[deploy] FAIL {e}; nothing sent")
+    elif a == ["both-max-payees"]:
+        print(both_max_payees())
     elif a[:1] == ["pool-sink"] and len(a) in (3, 4):
         print(pool_sink(json.load(open(a[1])), *a[2:]))
     elif a[:1] == ["set-book"] and len(a) == 4:
