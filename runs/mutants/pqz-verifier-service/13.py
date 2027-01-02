@@ -23,8 +23,8 @@ TASKS["13"] = [
     ),
     _m(
         "withdraw-op-byte-8",
-        "Pool::Withdraw(_) | Pool::StepA(_) => stmt::pool::OP_POOL_WITHDRAW,",
-        "Pool::Withdraw(_) | Pool::StepA(_) => stmt::pool::OP_POOL_NOTE_IN,",
+        "Pool::StepASecond(_) => {\n                stmt::pool::OP_POOL_WITHDRAW\n",
+        "Pool::StepASecond(_) => {\n                stmt::pool::OP_POOL_NOTE_IN\n",
         "pool_map_row_withdraw",
     ),
     _m(
@@ -35,8 +35,8 @@ TASKS["13"] = [
     ),
     _m(
         "op-17-uses-the-pool-psid",
-        "if op == stmt::pool::OP_POOL_NOTE_OUT_TAX {",
-        "if op == u8::MAX {",
+        "p::OP_POOL_NOTE_OUT_TAX => self.read(",
+        "u8::MAX => self.read(",
         "pool_map_row_pay_with_tax",
     ),
 ]

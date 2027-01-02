@@ -78,6 +78,16 @@ fn case(entry: &str) -> (Value, World) {
             w.keys.insert((D, 0), key(&st[at..at + PK], &[7; 8]));
             (disclosure(&st, &proof, 1, 1, 2, D), w)
         }
+        TRANSFER_2 => payment_2(&stmt::aud2::AUD2_FORMS[0]),
+        TAX_2 => {
+            let mut forms = stmt::aud2::AUD2_FORMS.iter();
+            payment_2(forms.find(|f| f.op == 19 && !f.split).unwrap())
+        }
+        DISCLOSE_2 => {
+            let (st, proof) = second_vector("DISCLOSE-AUD2-w0");
+            let q = disclosure_2((&st, &proof), (0, 3, 4), 4, SECOND);
+            (q, disclosing_2(&st, SECOND))
+        }
         #[cfg(not(feature = "set-n2816-kmax65536"))]
         _ => pool::case(entry),
         #[cfg(feature = "set-n2816-kmax65536")]
@@ -128,7 +138,7 @@ async fn every_checked_proof_but_a_disclosures_leaves_one_item() {
         l.answer(&q).await.unwrap();
         l.svc.settled().await;
         let items = kept(&l.dir, PROOFS).await;
-        if entry == DISCLOSE {
+        if [DISCLOSE, DISCLOSE_2].contains(&entry) {
             assert_eq!(items, [], "{entry}");
             continue;
         }
@@ -160,7 +170,7 @@ async fn every_checked_proof_but_a_disclosures_leaves_one_item() {
             assert!(!has(item, &x) && !has(id, &x), "{entry}: {}", hx(&x));
         }
     }
-    assert_eq!(left, served().count() - 1);
+    assert_eq!(left, served().count() - 2);
     assert!(left >= 7);
 }
 

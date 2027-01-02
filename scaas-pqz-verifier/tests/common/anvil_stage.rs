@@ -323,7 +323,11 @@ concurrency = 2
 queue = 8
 rate_per_minute = 1000
 entries = ["mtxConfidentialTransferSingle", "mtxConfidentialPayWithTax", "verifyTransferAmount", "mtxPoolDepositHidden", "mtxPoolDepositComplete", "mtxPoolWithdraw", "mtxPoolWithdrawStepA",
-    "mtxPoolWithdrawHidden", "mtxPoolWithdrawStepB", "mtxPoolRagequit", "mtxPoolLink", "mtxPoolPayWithTax"]
+    "mtxPoolWithdrawHidden", "mtxPoolWithdrawStepB", "mtxPoolRagequit", "mtxPoolLink", "mtxPoolPayWithTax",
+    "mtxConfidentialTransferSecondAuditor", "mtxConfidentialPayWithTaxSecondAuditor",
+    "mtxPoolWithdrawStepASecondAuditor", "mtxPoolWithdrawStepBSecondAuditor", "mtxPoolWithdrawHiddenSecondAuditor",
+    "mtxPoolPayWithTaxSecondAuditor",
+    "verifyTransferAmountSecondAuditor"]
 valid_max_secs = 1200
 sig_max = 7856
 record_store = "unused-in-tests.sqlite"

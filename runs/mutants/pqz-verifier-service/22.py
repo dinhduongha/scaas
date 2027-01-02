@@ -10,7 +10,7 @@ TASKS["22"] = [
     _m(
         "disclosure-kept",
         "kept.rs",
-        "            Plan::Disclose(_) => return,\n",
+        "            Plan::Disclose(_) | Plan::DiscloseSecond(_) => return,\n",
         "",
         "every_checked_proof_but_a_disclosures_leaves_one_item",
     ),

@@ -52,6 +52,49 @@ fn words_of(
     Ok(words)
 }
 
+impl SecondAt<'_> {
+    /// `(op, statement)` of the opening of the leg `leg` of this entry `e` as `amount` under `kind`, against the key `pk` of whom the
+    /// ciphertext is to, as the token builds it: public words and no key's use. Kind 3 under C's own identifier, the others under the
+    /// token's (SAU-0050). `Argument` for a copy the entry has not, or one made for another version than `version`.
+    pub(crate) fn opening_statement(
+        &self,
+        e: &SecondEntry,
+        registry: &[u8; 20],
+        (leg, amount, kind): (usize, u64, u8),
+        (version, pk): (u64, &[u8]),
+    ) -> Result<(u8, Vec<u8>)> {
+        let opening = TokenModes::of(&self.slot0)?.opening;
+        if opening != (self.slot2 == PQZL_SPLIT_ID) {
+            return Err(Error::PqzSetMismatch);
+        }
+        if !opening {
+            system(&self.slot2)?;
+        }
+        let l = e.legs.get(leg).ok_or(Error::Argument)?;
+        let (form, id, copy, window) = match kind {
+            0 => (Form::DiscloseSender, self.slot2, Some(l.own), 0),
+            1 => (Form::DiscloseReceiver, self.slot2, Some(l.own), 0),
+            2 => (Form::DiscloseAuditor, self.slot2, l.auditor, l.window),
+            SECOND_AUDITOR_KIND => (Form::DiscloseAuditor2, PQZL_AUD2_ID, l.second, l.window),
+            _ => return Err(Error::Argument),
+        };
+        let copy = copy.filter(|c| c.key_version == version);
+        let ct = ciphertext(l, &copy.ok_or(Error::Argument)?)?;
+        let (u, v) = ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
+        let kind = u64::from(kind) + 256 * window as u64;
+        let mut words = words_of(self, registry, form, &id, kind)?;
+        *words.get_mut(DW_AMOUNT).ok_or(Error::Argument)? = u64_word(amount);
+        let stmt = Stmt::Disclose(Disclose {
+            form,
+            words,
+            pk: pk_ref(pk)?,
+            u,
+            v,
+        });
+        Ok((form.op(), stmt.encode().map_err(|_| Error::Argument)?))
+    }
+}
+
 impl PqzKey {
     /// C's opening of its copy of the leg `leg`: made after every refusal of [`PqzKey::read_second_auditor`]. `Argument` also for a leg
     /// without a copy for C and for a copy that decrypts to no amount. `registry`: the token's.

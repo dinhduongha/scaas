@@ -476,7 +476,9 @@ pub(crate) fn action(code: &str, recorded: bool) -> Action {
         "STATEMENT_VIEW_REVERTED"
         | "STATEMENT_MISMATCH"
         | "AUDITOR_REFUSED"
-        | "AUDITOR_KEY_MOVED" => Action::ReadChain,
+        | "AUDITOR_KEY_MOVED"
+        | "SECOND_AUDITOR_REFUSED"
+        | "SECOND_AUDITOR_KEY_MOVED" => Action::ReadChain,
         "VERDICT_ZERO" => Action::EndProof,
         "RESULT_TOO_LARGE" => Action::AskInAbi,
         "KEY_RECORD_FULL" => Action::NewRequest,

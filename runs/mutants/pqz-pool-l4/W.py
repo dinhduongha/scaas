@@ -45,8 +45,8 @@ TASKS["W"] = [
     ),
     _u(
         'auditor-check-unbounded',
-        "    if encode_atom(\"uint8\", v.get(AUDITOR[2]))? > u64_word(2) {",
-        "    if encode_atom(\"uint8\", v.get(AUDITOR[2]))? > u64_word(3) {",
+        "(flag <= u64_word(2)).then_some(())",
+        "(flag <= u64_word(3)).then_some(())",
         'payment_without_an_auditor_field_is_bad_request',
     ),
     _u(
@@ -58,8 +58,8 @@ TASKS["W"] = [
     # `store-row-signed-form-on-any-entry` is no row: an entry without a `pqzAuth` may name no `binding`, so it has no signed form
     _u(
         'signed-form-sent-directly',
-        '    if p.signed()? || p.of.name == "verifyTransferAmount" {',
-        '    if p.of.name == "verifyTransferAmount" {',
+        '    if p.signed()? || p.of.args == "PqzVerifyDisclose" {',
+        '    if p.of.args == "PqzVerifyDisclose" {',
         'a_request_has_its_direct_call',
     ),
     _s(

@@ -30,6 +30,10 @@ use scaas_ua::facade::pqz_pool::{
     PqzPoolTaxSecondAt, PqzPoolWaits, PqzPoolWithdrawBuilt, SecondPayout, SecondPoolProof,
     SecondPoolProven,
 };
+use scaas_ua::facade::pqz_pool::{
+    sign_verify_request, PqzPoolRecordWords, PqzPoolSecondPayoutWords, PqzPoolSigner,
+    PqzPoolTaxReaders, PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown,
+};
 use scaas_ua::pqz3k::{
     AuditorKeys, Checked, LandingAuditor, LegKeys, PqzKeyHandle, Reads, Scope, SecondCredit,
     SecondGroup, SecondKeys, VersionedKeys,
@@ -117,8 +121,11 @@ impl Keys {
     }
     /// The payee's request with its payout bundle for a token of `rules`.
     fn request(&self, w: &World, rules: &PqzPoolRules) -> PqzPoolRequest {
+        self.request_of(w, rules, PAYEE)
+    }
+    fn request_of(&self, w: &World, rules: &PqzPoolRules, payee: [u8; 32]) -> PqzPoolRequest {
         let seller = Wallet::from_mnemonic(SELLER, "").unwrap();
-        let payee = seller.pqz_pool_spend(PAYEE).unwrap();
+        let payee = seller.pqz_pool_spend(payee).unwrap();
         let (p, record) = (&self.0.parties[0], self.1[0]);
         let read = PqzPoolIssueRead {
             kem_pk_hash: payee.payment_kem_key(1).unwrap().kem_pk_hash(),
@@ -1478,4 +1485,445 @@ fn a_restored_wallet_follows_its_spends_with_c() {
         (l.end, l.notes[1].v),
         (PqzPoolLineEnd::Live, Some(V - W - FEE_A - 3))
     );
+}
+
+// ------------------------------------------------------------------------------------ the verifier's requests (SAU-0073)
+
+const VERIFIER: PqzPoolVerifier = PqzPoolVerifier {
+    ua: [0x5E; 32],
+    epoch: 2,
+    now: 1_800_000_000,
+    request_max_secs: 600,
+    valid_max_secs: 3600,
+    reads_agreed: true,
+};
+fn asked(entry: &str, args: Value, b: (&[u8], &[u8]), subject: [u8; 32]) -> Value {
+    json!({"v": 1, "chainId": DOMAIN.chain_id, "token": hx(&TOKEN), "verifier": hx(&VERIFIER.ua), "pqzVerifierEpoch": 2,
+        "op": {"entry": entry, "args": args}, "statement": hx(b.0), "proof": hx(b.1),
+        "verdictValidUntil": "1800000420", "expiresAt": "1800000240", "subject": hx(&subject)})
+}
+/// The signature of `q` by `key`, the terms shown those of `q` as it stands.
+fn signed(
+    w: &World,
+    q: &Value,
+    of: &PqzPoolVerifyOf<'_>,
+    key: &scaas_ua::wallet::UaKey,
+) -> Option<Error> {
+    let entry = q["op"]["entry"].as_str().unwrap();
+    let disclose = entry.starts_with("verify");
+    let shown = PqzPoolVerifyShown {
+        class: if disclose {
+            PqzPoolVerifyClass::Disclose
+        } else {
+            PqzPoolVerifyClass::NoteOut
+        },
+        entry,
+        token: TOKEN,
+        verifier: VERIFIER.ua,
+        epoch: VERIFIER.epoch,
+        expires_at: 1_800_000_240,
+        verdict_valid_until: 1_800_000_420,
+        statement_hash: keccak256(&h(&q["statement"])),
+        proof_hash: keccak256(&h(&q["proof"])),
+        deposit: None,
+        links_recipient: !disclose,
+        amount_in_clear: disclose,
+    };
+    let by = PqzPoolSigner::Ua(key);
+    sign_verify_request(&DOMAIN, &w.t, q, of, &VERIFIER, &shown, &by, None, None).err()
+}
+/// The first six words of the step-A record made with C, at its place in the pool's namespace (`stepASecondAuditor`, slot 333).
+fn step_a_words(nf: &Elem, cw: &Elem, payee: [u8; 32], c: [u8; 32]) -> PqzPoolRecordWords<6> {
+    let bytes = |e: &Elem| -> Vec<u8> { e.iter().flat_map(|l| l.to_be_bytes()).collect() };
+    let root = "997b267b1521885216829dbe1f28e2ddf10c1e4e8d7d3605ae7d1a677a88524d";
+    let key = keccak256(&bytes(nf));
+    let slot = keccak256(&[&key[..], &hex::decode(root).unwrap()].concat());
+    let cw = bytes(cw);
+    let (w0, w1) = (cw[..32].try_into().unwrap(), cw[32..].try_into().unwrap());
+    PqzPoolRecordWords {
+        slot,
+        words: [w0, w1, payee, [0; 32], [0; 32], c],
+    }
+}
+/// The paths of every value below `v`.
+fn leaves(v: &Value, at: &str, out: &mut Vec<String>) {
+    match v {
+        Value::Object(o) => o
+            .iter()
+            .for_each(|(k, v)| leaves(v, &format!("{at}/{k}"), out)),
+        Value::Array(a) => {
+            (a.iter().enumerate()).for_each(|(i, v)| leaves(v, &format!("{at}/{i}"), out))
+        }
+        _ => out.push(at.into()),
+    }
+}
+/// Each value of the entry's arguments changed by itself: nothing is signed, for the statement is rebuilt from them.
+fn every_value_is_rebuilt(
+    w: &World,
+    q: &Value,
+    of: &PqzPoolVerifyOf<'_>,
+    key: &scaas_ua::wallet::UaKey,
+    what: &str,
+) {
+    let mut paths = vec![];
+    leaves(&q["op"]["args"], "/op/args", &mut paths);
+    assert!(paths.len() > 12, "{what}");
+    for p in paths {
+        let mut x = q.clone();
+        let v = x.pointer_mut(&p).unwrap();
+        *v = match &*v {
+            Value::String(s) if s.starts_with("0x") => {
+                let mut b = h(v);
+                match b.last_mut() {
+                    Some(l) => *l ^= 1,
+                    None => b = vec![1],
+                }
+                hx(&b).into()
+            }
+            n => {
+                let n = n.as_str().map_or_else(|| n.as_u64(), |s| s.parse().ok());
+                (n.unwrap() + 1).to_string().into()
+            }
+        };
+        let e = signed(w, &x, of, key);
+        let no = matches!(e, Some(Error::Argument | Error::HandoffMismatch));
+        assert!(no, "{what}: {p}: {e:?}");
+    }
+}
+/// Party `i` of `w`, which lives as long as its keys sign.
+fn holder(w: &Wallet, i: u32) -> (scaas_ua::wallet::UaKey, [u8; 32]) {
+    let key = w.ua_key(0x0131, i, 0).unwrap();
+    let ua = derive_ua(0x0131, &key.key_data(), false).unwrap();
+    (key, ua)
+}
+
+/// The payee asks for the verdict of each payout with C: the merged one, step A, step B, rebuilt from the entry's named fields, the
+/// readers' records and the record of the step A made with C. Another word of any of them, and nothing is signed.
+#[test]
+fn a_verifier_request_of_a_payout_with_c_is_rebuilt_and_signed() {
+    let held = wallet();
+    let (key, payee) = holder(&held, 0);
+    for (matrix, rules) in [(PoolMatrix::Mds, PLAIN), (PoolMatrix::P2, OPENING)] {
+        let what = format!("openings {}", rules.opening);
+        let w = world(matrix);
+        let k = Keys::of(&rules, read_c(&rules, None));
+        let r = k.request_of(&w, &rules, payee);
+        let (aud, c) = (k.auditor(&rules), k.of_ua(C, &rules));
+        let to_key = PqzPoolReaderKey {
+            ua: payee,
+            ..k.of_ua(PAYEE, &rules)
+        };
+        let second = PqzPoolSecondAuditor {
+            key: c,
+            pay_id: PAY_ID,
+        };
+        let one = merged(rules);
+        let m = w
+            .h
+            .prove_withdraw_hidden_second_auditor(&w.args(one), &to(&r), aud.as_ref(), &second, W)
+            .unwrap();
+        let of_aud = rules.auditor.then_some(AUD);
+        let a =
+            w.h.prove_withdraw_step_a_second_auditor(&w.args(rules), &to(&r), of_aud, &NAMED, W, 3)
+                .unwrap();
+        let after = landed_c(&a.op, &rules, &NAMED);
+        let b = w
+            .h
+            .prove_withdraw_step_b_second_auditor(&step_b(&w, rules, &after, &r, &k), &NAMED, &c)
+            .unwrap();
+        let record = step_a_words(&after.record.nullifier, &after.record.cw, payee, C);
+
+        let entry = "mtxPoolWithdrawStepASecondAuditor";
+        let args = json!({"w": a.op, "a": a.second});
+        let q = asked(entry, args, (&a.stmt, &a.proof), payee);
+        let of = PqzPoolVerifyOf::Withdraw { rules };
+        assert_eq!(signed(&w, &q, &of, &key), None, "{what}: step A");
+        every_value_is_rebuilt(&w, &q, &of, &key, "step A");
+        // the built entry's request of the same struct is another statement
+        let mut x = q.clone();
+        x["op"] = json!({"entry": "mtxPoolWithdrawStepA", "args": {"w": a.op}});
+        assert_eq!(signed(&w, &x, &of, &key), Some(Error::HandoffMismatch));
+
+        let entry = "mtxPoolWithdrawHiddenSecondAuditor";
+        let args = json!({"w": m.op, "out": out_of(&m), "a": m.second});
+        let q = asked(entry, args, (&m.stmt, &m.proof), payee);
+        let hidden = |second| PqzPoolVerifyOf::Hidden {
+            rules: one,
+            to: to_key,
+            auditor: aud,
+            second,
+        };
+        let of = hidden(Some(c));
+        assert_eq!(signed(&w, &q, &of, &key), None, "{what}: merged");
+        every_value_is_rebuilt(&w, &q, &of, &key, "merged");
+        let no = Some(Error::Argument);
+        assert_eq!(signed(&w, &q, &hidden(None), &key), no, "no C");
+        let other = PqzPoolReaderKey { ua: AUD, ..c };
+        assert_eq!(signed(&w, &q, &hidden(Some(other)), &key), no, "another C");
+        let other = PqzPoolReaderKey {
+            ua: C,
+            ..k.of_ua(FEE, &rules)
+        };
+        let e = signed(&w, &q, &hidden(Some(other)), &key);
+        assert_eq!(e, no, "C's key at another version");
+
+        let entry = "mtxPoolWithdrawStepBSecondAuditor";
+        let args = json!({"b": b.op, "out": out_of(&b), "a": b.second});
+        let q = asked(entry, args, (&b.stmt, &b.proof), payee);
+        let later = |second, step_a| PqzPoolVerifyOf::StepBSecondAuditor {
+            rules,
+            to: to_key,
+            auditor: aud,
+            second,
+            step_a,
+        };
+        let of = later(c, record);
+        assert_eq!(signed(&w, &q, &of, &key), None, "{what}: step B");
+        every_value_is_rebuilt(&w, &q, &of, &key, "step B");
+        for i in [2, 5] {
+            let mut x = record;
+            x.words[i][0] ^= 1;
+            assert_eq!(signed(&w, &q, &later(c, x), &key), no, "the record's {i}");
+        }
+        let mut x = record;
+        x.words[0][31] ^= 1;
+        assert!(signed(&w, &q, &later(c, x), &key).is_some(), "cw");
+        let mut x = record;
+        x.slot[31] ^= 1;
+        assert_eq!(signed(&w, &q, &later(c, x), &key), no, "another record");
+        // C is nobody of the payout's: not its subject
+        let (theirs, ua) = holder(&held, 1);
+        let mut x = q.clone();
+        x["subject"] = hx(&ua).into();
+        assert_eq!(signed(&w, &x, &of, &theirs), no, "another subject");
+    }
+}
+
+/// The same of the taxed step B (op 22): the reference is the one kept with step A's record, in no field of the entry.
+#[test]
+fn a_verifier_request_of_a_taxed_payout_with_c_is_rebuilt_and_signed() {
+    let held = wallet();
+    let (key, payee) = holder(&held, 0);
+    let forms = [
+        (PoolMatrix::Mds, NO_AUDITOR, false),
+        (PoolMatrix::P2, PLAIN, true),
+        (PoolMatrix::Mds, OPENING, true),
+    ];
+    for (matrix, rules, fee) in forms {
+        let what = format!("openings {}, fee {fee}", rules.opening);
+        let w = world(matrix);
+        let (mut r, mut p) = (read_c(&rules, None), payment(fee));
+        r.parties[0].ua = payee;
+        p.payee = payee;
+        let made = prepare(&w, rules, &r, &p, Some(C)).unwrap();
+        let (_, _, pay_id) = made.shown().second_auditor.unwrap();
+        let (after, b) = prove(&w, rules, &made);
+        let k = Keys::of(&rules, read_c(&rules, None));
+        let to = PqzPoolTaxReaders {
+            payee: PqzPoolReaderKey {
+                ua: payee,
+                ..k.of_ua(PAYEE, &rules)
+            },
+            tax_account: k.of_ua(TAX, &rules),
+            fee_payee: fee.then(|| k.of_ua(FEE, &rules)),
+            auditor: k.auditor(&rules),
+        };
+        let record = step_a_words(&after.record.nullifier, &after.record.cw, payee, C);
+        let of = |ua, pay_id, step_a| PqzPoolVerifyOf::PayWithTaxSecondAuditor {
+            rules,
+            to,
+            second: PqzPoolSecondAuditor {
+                key: PqzPoolReaderKey {
+                    ua,
+                    ..k.of_ua(C, &rules)
+                },
+                pay_id,
+            },
+            step_a,
+        };
+        let entry = "mtxPoolPayWithTaxSecondAuditor";
+        let args = json!({"b": b.op, "out": b.out});
+        let q = asked(entry, args, (&b.stmt, &b.proof), payee);
+        let good = of(C, pay_id, record);
+        assert_eq!(signed(&w, &q, &good, &key), None, "{what}");
+        every_value_is_rebuilt(&w, &q, &good, &key, &what);
+        let other = pay_id.map(|b| b ^ 1);
+        let e = signed(&w, &q, &of(C, other, record), &key);
+        assert_eq!(e, Some(Error::HandoffMismatch), "{what}: the reference");
+        let no = Some(Error::Argument);
+        assert_eq!(signed(&w, &q, &of(AUD, pay_id, record), &key), no);
+        let mut x = record;
+        x.words[5][0] ^= 1;
+        assert_eq!(signed(&w, &q, &of(C, pay_id, x), &key), no, "another C");
+    }
+}
+
+/// The disclosure of a payout with C: each party of it in its own role over a real proof, the kinds 1 and 2 under the token's identifier and
+/// C's under its own; no other pair of role and kind, and on an opening token the one kind in each of the three roles.
+#[test]
+fn a_verifier_request_of_a_disclosure_with_c_is_its_partys() {
+    use pqz_ffi::stmt::{aud2::PQZL_AUD2_ID, Disclose, Form, Stmt};
+    use scaas_ua::facade::pqz_pack::unpack;
+    let registry = [0x22; 20];
+    let held = wallet();
+    let holders = [0, 1, 2].map(|i| holder(&held, i));
+    let [payee, auditor, c] = [0, 1, 2].map(|i: usize| holders[i].1);
+    for rules in [PLAIN, OPENING] {
+        let w = world(PoolMatrix::Mds);
+        // the three readers' PQZ keys are the wallet's own
+        let keys = [5, 6, 7].map(|i| w.w.pqz_key(0, i).unwrap());
+        let mut read = read_c(&rules, None);
+        for (i, k) in [0, 3, 4].into_iter().zip(&keys) {
+            read.parties[i].key = Some(k.pk().to_vec());
+        }
+        let k = Keys::of(&rules, read);
+        let r = k.request_of(&w, &rules, payee);
+        let second = PqzPoolSecondAuditor {
+            key: k.of_ua(C, &rules),
+            pay_id: PAY_ID,
+        };
+        let (one, aud) = (merged(rules), k.auditor(&rules));
+        let m = w
+            .h
+            .prove_withdraw_hidden_second_auditor(&w.args(one), &to(&r), aud.as_ref(), &second, W)
+            .unwrap();
+        let parts = Parts {
+            payee,
+            second_auditor: c,
+            auditor: (auditor, 4),
+            ..parts(&rules, [0; 16])
+        };
+        let l = Landed::paid(&m, &parts);
+        let at = l.at();
+        // whose key a kind opens under, by its place among the three; and the parts of the ciphertext
+        let out = m.out.as_ref().unwrap();
+        let v_c = h(&m.second.as_ref().unwrap()["vSecondAuditor"]);
+        let vs = [&out.v_recipient, &out.v_recipient, &out.v_auditor, &v_c];
+        let (who, versions) = ([0, 0, 1, 2], [1, 1, 4, 5]);
+        let part = |i: usize| [PAYEE, AUD, C][i];
+        let made = |kind: usize| -> (Vec<u8>, Vec<u8>) {
+            let registered = keys[who[kind]].pk();
+            let key = |ua, version| SecondKey {
+                ua,
+                version,
+                registered: &registered,
+            };
+            let d = match kind {
+                1 if !rules.opening => {
+                    keys[0].disclose_received_second_auditor(&at, &key(payee, 1), &registry, 0)
+                }
+                2 if !rules.opening => {
+                    keys[1].disclose_audited_second_auditor(&at, &key(auditor, 4), &registry, 0)
+                }
+                3 if !rules.opening => {
+                    keys[2].disclose_second_auditor(&at, &key(c, 5), &registry, 0)
+                }
+                _ => {
+                    // no proof of this kind here: the statement alone, by hand
+                    let form = [
+                        Form::DiscloseSender,
+                        Form::DiscloseReceiver,
+                        Form::DiscloseAuditor,
+                        Form::DiscloseAuditor2,
+                    ][kind];
+                    let id = if kind == 3 { PQZL_AUD2_ID } else { at.slot2 };
+                    let mut words = Disclose::words(form, &id);
+                    let word = |a: &[u8]| {
+                        let mut w = [0; 32];
+                        w[32 - a.len()..].copy_from_slice(a);
+                        w
+                    };
+                    words[2] = word(&DOMAIN.chain_id.to_be_bytes());
+                    (words[3], words[4], words[5]) = (UID, word(&TOKEN), word(&registry));
+                    (words[6], words[7]) = (at.entry_ref, word(&W.to_be_bytes()));
+                    let (u, v) = (unpack(&out.u).unwrap(), unpack(vs[kind]).unwrap());
+                    let pk = keys[who[kind]].pk();
+                    let s = Stmt::Disclose(Disclose {
+                        form,
+                        words,
+                        pk: pk[..].try_into().unwrap(),
+                        u: &u,
+                        v: &v,
+                    });
+                    // the split identifier serves no other kind
+                    return (s.encode().unwrap_or_default(), vec![1]);
+                }
+            };
+            let d = d.unwrap();
+            assert_eq!((d.amount, usize::from(d.kind)), (W, kind));
+            (d.statement, d.proof)
+        };
+        for kind in 0..=3usize {
+            let (stmt, proof) = made(kind);
+            if stmt.is_empty() {
+                assert!(rules.opening && kind != 0);
+                continue;
+            }
+            for role in 0..=5usize {
+                let who_asks = [0, 0, 0, 1, 2, 2][role];
+                let args = json!({"entryRef": hx(&at.entry_ref), "leg": "0", "amount": W.to_string(), "kind": kind,
+                    "keyVersion": versions[kind].to_string(), "subjectRole": role, "senderCounter": "0"});
+                let (key, ua) = &holders[who_asks];
+                let entry = "verifyTransferAmountSecondAuditor";
+                let q = asked(entry, args, (&stmt, &proof), *ua);
+                let reader = PqzPoolReaderKey {
+                    ua: [payee, auditor, c][who[kind]],
+                    ..k.of_ua(part(who[kind]), &rules)
+                };
+                let of = |at, key| {
+                    PqzPoolVerifyOf::DiscloseSecondAuditor(PqzPoolSecondPayoutWords {
+                        at,
+                        registry,
+                        key,
+                    })
+                };
+                let got = signed(&w, &q, &of(at, reader), key);
+                let what = format!("openings {}, {kind} in {role}", rules.opening);
+                let its = if rules.opening {
+                    kind == 0 && (2..=4).contains(&role)
+                } else {
+                    kind > 0 && role == kind + 1
+                };
+                if !its {
+                    assert_eq!(got, Some(Error::Argument), "{what}");
+                    continue;
+                }
+                // the opening token's proof is none here: what comes after every other check
+                assert_eq!(got, rules.opening.then_some(Error::ProofNotValid), "{what}");
+                // another party signs for it; another amount, leg, version, sender's counter
+                for (other, theirs) in &holders {
+                    if theirs != ua {
+                        let mut x = q.clone();
+                        x["subject"] = hx(theirs).into();
+                        let e = signed(&w, &x, &of(at, reader), other);
+                        assert_eq!(e, Some(Error::Argument), "{what}: another's");
+                    }
+                }
+                for (f, v) in [
+                    ("amount", "1001"),
+                    ("leg", "1"),
+                    ("keyVersion", "9"),
+                    ("senderCounter", "1"),
+                ] {
+                    let mut x = q.clone();
+                    x["op"]["args"][f] = v.into();
+                    let e = signed(&w, &x, &of(at, reader), key);
+                    let no = matches!(e, Some(Error::Argument | Error::HandoffMismatch));
+                    assert!(no, "{what}: {f}: {e:?}");
+                }
+                // the words that name C skipped, as a built entry's are 0: no reader of this layout takes it (SAU-0038)
+                let bare = SecondAt {
+                    second_auditor: [0; 32],
+                    second_auditor_meta: [0; 32],
+                    ..at
+                };
+                let e = signed(&w, &q, &of(bare, reader), key);
+                assert_eq!(e, Some(Error::Argument), "{what}: no C");
+                let mut x = q.clone();
+                x["op"]["entry"] = "verifyTransferAmount".into();
+                let e = signed(&w, &x, &of(at, reader), key);
+                assert_eq!(e, Some(Error::Argument), "{what}: the built entry");
+            }
+        }
+    }
 }

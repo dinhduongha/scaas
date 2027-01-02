@@ -29,7 +29,7 @@ TASKS["22"] = [
     ),
     (
         "auditor-refusal-read-as-a-wrong-request",
-        [(_K, '        | "AUDITOR_REFUSED"\n        | "AUDITOR_KEY_MOVED" => Action::ReadChain,', "        => Action::ReadChain,")],
+        [(_K, '        | "AUDITOR_REFUSED"\n        | "AUDITOR_KEY_MOVED"\n', "")],
         sdk_test("--lib a_refusal_over_the_auditor_reads_the_chain"),
         "AUDITOR_REFUSED",
     ),
