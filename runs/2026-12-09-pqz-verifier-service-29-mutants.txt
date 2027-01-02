@@ -1,0 +1,21 @@
+# 29 mutants at commit 97137d139 (name | outcome | test)
+the-older-route-holds-nothing | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_older_route_holds_the_proof_too
+the-older-route-signs-over-a-failed-store | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_older_route_holds_the_proof_too
+the-older-route-holds-it-less-long | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_older_route_holds_the_proof_too
+the-older-route-says-it-of-every-token | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_older_route_holds_the_proof_too
+block-0-is-final | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_final_block_is_by_the_setting
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 29 mutants at commit 97137d139 (name | outcome | test)
+the-depth-stands-in-for-the-tag | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_final_block_is_by_the_setting
+the-fault-names-no-setting | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_final_block_is_by_the_setting
+a-tag-with-a-depth | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_final_block_is_by_the_setting
+any-depth-is-one | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_final_block_is_by_the_setting
+a-majority-by-a-depth-of-its-own | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_final_block_is_by_the_setting
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 29 mutants at commit 97137d139 (name | outcome | test)
+another-id-is-refused-at-any-block | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens the_same_arguments_under_another_id_are_taken_at_a_block
+another-statement-uses-a-try | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens a_proof_unknown_here_is_checked_at_the_block_named
+a-proof-that-verifies-uses-a-try | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_hash_tokens a_proof_unknown_here_is_checked_at_the_block_named
+a-reason-of-any-characters | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path clients/scaas-rpc/Cargo.toml --all-features --test pqz_verify a_result_that_is_not_canonical_is_not_read
+a-reason-of-any-length | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path clients/scaas-rpc/Cargo.toml --all-features --test pqz_verify a_result_that_is_not_canonical_is_not_read
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

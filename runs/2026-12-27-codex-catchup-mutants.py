@@ -251,11 +251,11 @@ TASKS = {
                 (
                     V + "lib.rs",
                     "        if req.proof.len() > stmt::MAX_PROOF_PQZL {",
-                    "        let r = self.request(&Req::Verdict(&req, &plan, binding)).await;\n        if req.proof.len() > stmt::MAX_PROOF_PQZL {",
+                    "        let op = lean::Operation {\n            entry: lean::entry_of(&req.op.entry)?,\n            plan,\n            binding,\n            subject_role: 0,\n            sender_counter: 0,\n        };\n        let r = self.request(&Req::Verdict(&req, &op)).await;\n        if req.proof.len() > stmt::MAX_PROOF_PQZL {",
                 ),
                 (
                     V + "lib.rs",
-                    "        self.request(&Req::Verdict(&req, &plan, binding)).await\n    }",
+                    "        let op = lean::Operation {\n            entry: lean::entry_of(&req.op.entry)?,\n            plan,\n            binding,\n            subject_role: 0,\n            sender_counter: 0,\n        };\n        self.request(&Req::Verdict(&req, &op)).await\n    }",
                     "        r\n    }",
                 ),
             ],

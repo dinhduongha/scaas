@@ -583,10 +583,11 @@ own at the same pause, with or without a mailbox.
 |---|---|
 | `POST /v1/pqz-verify` | the request (VS-0001) → `200` the result (VS-0010) once the record is final within `sync_wait_ms` (default 2,000), its outcome inside; `202 {"status": "pending"}` (JSON, whatever the request's encoding) while its record is `pending`; a refusal at steps 1 to 4 (no record) as the error body |
 | `GET /v1/pqz-verify/{requestId}` | → `202 {"status": "pending"}` (JSON) while `pending`; `200` the final record's result; `404 UNKNOWN_REQUEST` for an id never seen or past retention |
-| `POST /v1/pqz-verdict` | the route BUILT, its authenticated form SPECIFIED; kept (owner R11-2): today's body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` (JSON; `v` absent and taken as 1, and today's spellings of integers, JSON numbers (`p`, `keyVersion`) and `0x` hex quantities (`validUntilBlock` as today's `U256`), taken as their typed values at this route, so its `requestId` equals that of the same request on `/v1/pqz-verify`) plus `verifier`, `verdictValidUntil`, `expiresAt`, `subject` and the entry's authentication field as named fields, and for `verifyTransferAmount` `op.args.subjectRole` and `op.args.senderCounter` (VS-0003, VS-0007; `senderCounter` required for role 1, 0 or absent for roles 2 and 3), all required (else `BAD_REQUEST`, before any RPC; nothing filled from chain, the sender's counter included); steps 1 to 9 and the record as above; it waits for the final record and answers `{pqzVerdict, pqzVerdictSig}` in today's serialization (the built `Signed` object: its field names and scalar forms, `validUntil` a JSON number) or the error body, always in JSON whatever the record's encoding (owner 2026-12-01: the record holds named fields, JSON or ABI is presentation only, and the signature is over typed fields); a single signer only (an `msig` member, whose outcome is a part, answers `OP_NOT_SERVED`). Its callers move to `/v1/pqz-verify` in the build round |
+| `POST /v1/pqz-verdict` | the route BUILT, its authenticated form SPECIFIED; kept (owner R11-2): today's body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` (JSON; `v` absent and taken as 1, and today's spellings of integers, JSON numbers (`p`, `keyVersion`) and `0x` hex quantities (`validUntilBlock` as today's `U256`), taken as their typed values at this route, so its `requestId` equals that of the same request on `/v1/pqz-verify`) plus `verifier`, `verdictValidUntil`, `expiresAt`, `subject` and the entry's authentication field as named fields, and for `verifyTransferAmount` `op.args.subjectRole` and `op.args.senderCounter` (VS-0003, VS-0007; `senderCounter` required for role 1, 0 or absent for roles 2 and 3), all required (else `BAD_REQUEST`, before any RPC; nothing filled from chain, the sender's counter included); steps 1 to 9 and the record as above; it waits for the final record and answers `{pqzVerdict, pqzVerdictSig}` in today's serialization (the built `Signed` object: its field names and scalar forms, `validUntil` a JSON number) or the error body, always in JSON whatever the record's encoding (owner 2026-12-01: the record holds named fields, JSON or ABI is presentation only, and the signature is over typed fields); a single signer only (an `msig` member, whose outcome is a part, answers `OP_NOT_SERVED`). For a token whose transactions may carry the hash alone it follows [VS-0081](#VS-0081) as the other routes do: the proof is held before the verdict is signed, and `kept` and, when it is false, `keptReason` are the last fields of its JSON, for such a token only. Its callers move to `/v1/pqz-verify` in the build round |
 | `POST /v1/pqz-verdict/probe` | BUILT, unchanged |
 | `GET /v1/keys` | optional (owner 2026-12-01): the keys this service can sign with |
 | `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}` | → `200` the kept proof of a pool link; `404 UNKNOWN_LINK_PROOF` for none (VS-0027) |
+| `GET /v1/pqz-keeping`, `GET /v1/pqz-kept-proof/{token}/{recordKey}/{proofHash}`, `POST /v1/pqz-kept-proof` | BUILT, UNAUDITED ([VS-0081](#VS-0081)): what is kept and for how long, unsigned; a kept proof by the state key of its record; the second hand-over |
 
 A result is answered in its record's encoding (VS-0011). On `/v1/pqz-verify` a final record is `200`, its outcome
 inside. A refusal before a record exists, and on the old route also a final `refused` record, is the error body
@@ -734,7 +735,7 @@ holds.
 | Entry | The word of state that names the proof's hash | Kept under | Served |
 |---|---|---|---|
 | `mtxPoolLink` | `proofHash` of the link's record, which an `OFFCHAIN` token writes when the link lands ([PFS-0031](2026-12-27-payment-from-state.md#PFS-0031)) | `(token, linkKey, proofHash)`, `linkKey` the state key of the link's record as the token computes it from the nullifier | by the route below |
-| every other entry of VS-0003 but the disclosure | none: no contract keeps a word of the proof; its hash stands only in the landed call (the proof itself, the verdict, `PqzAuth.proofHash`), which is calldata | `(token, zero, proofHash)` | by no route: nobody can name such an item from state, and whoever holds the calldata holds the proof. Once every proof landing writes its hash to state ([CTR-PQZ-0083](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0083), SPECIFIED), state names it on every token and a route serves it ([VS-0081](#VS-0081)) |
+| every other entry of VS-0003 but the disclosure | none: no contract keeps a word of the proof; its hash stands only in the landed call (the proof itself, the verdict, `PqzAuth.proofHash`), which is calldata | `(token, zero, proofHash)` | by no route: nobody can name such an item from state, and whoever holds the calldata holds the proof. Once every proof landing writes its hash to state ([CTR-PQZ-0083](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0083), SPECIFIED), state names it on every token and a route serves it by `(token, the record's state key, proofHash)` ([VS-0081](#VS-0081), BUILT, UNAUDITED) |
 
 - **The route of a kept link proof stays as built:** `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`. `200` the
   item, `abi.encode` of `PqzPoolLinkProofWire(uint256 chainId,address token,PqzPoolLinkOpen l,PqzPoolLink link,bytes
@@ -1033,8 +1034,9 @@ list), lists of RPC nodes everywhere (ARCH-POS-0015); a member offline costs not
 store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
 
 <a id="VS-0081"></a>**VS-0081 — A token whose transactions may carry the proof's hash alone
-([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082), owner 2026-12-30).** SPECIFIED, nothing built,
-UNAUDITED. A request is the same for a `PROOF` and a `HASH` token: it carries the whole proof, and the service checks it
+([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082), owner 2026-12-30).** BUILT in `scaas-pqz-verifier`, UNAUDITED. The routes, the answer's two fields and the alphabet of
+`keptReason`, the state keys, the named block of a hand-over, the hourly log line, the finality setting, the old
+route's part and what uses an hourly try are controller calls of 2027-01-02 (owner: no, the owner may override). A request is the same for a `PROOF` and a `HASH` token: it carries the whole proof, and the service checks it
 as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofCarry()` at the pinned block. A transaction of such a
 token may still carry the proof (the second ruling of 2026-12-30); the service cannot know at signing whether it
 will, and need not keep what the chain carries, but by default it keeps every checked proof all the same (owner
@@ -1043,19 +1045,25 @@ will, and need not keep what the chain carries, but by default it keeps every ch
 1. **The proof is held before the verdict is signed.** The service signs only over a proof it has in hand and has
    verified; it never signs over a hash it was given. Where `keep_proofs` is on, the kept item is committed to the
    store before the record becomes final `ok`, so no verdict of a `HASH` token is published whose proof the service
-   meant to keep and has not stored.
-2. **What it keeps and for how long is stated, and the software's default holds a landed item for that time.** The signed descriptor names, for `HASH` tokens, whether checked proofs
-   are kept and the shortest time the operator states it keeps one (seconds; 0 means no statement). It is a statement
-   of the operator and no check of any contract; VS-0027's rule stands, that a service may lose or drop what it keeps
+   meant to keep and has not stored. The old route `POST /v1/pqz-verdict` follows the same rule: it reads the
+   token's setting, holds the proof before it signs, and ends its JSON with `kept` and, when it is false,
+   `keptReason`, for a `HASH` token only; its answer for a `PROOF` token stays byte for byte.
+2. **What it keeps and for how long is stated, and the software's default holds a landed item for that time.** The statement is the answer of
+   `GET /v1/pqz-keeping`: `keepProofs`, whether checked proofs are kept, and `keepProofsSecs`, the shortest time the
+   operator states it keeps one (seconds; 0 means no statement). It is unsigned: the signed descriptor was dropped
+   (VS-0015), and no new signing purpose is made for it. It is the operator's word and no check of any contract; VS-0027's rule stands, that a service may lose or drop what it keeps
    and that none is a normal answer. What changes is who is exposed: where a landing of a `HASH` token carried no proof the chain has no copy, so a
    reader of CTR-PQZ-0082's point 5 that cannot do without the proof depends on this store or on the holder (accepted
    by the owner 2026-12-30). A client shows the statement before a signature
    ([PQP-0171](2026-11-30-pqz-anonymity-sdk.md#PQP-0171)).
    **The default of the software, no duty of an operator** (controller calls 2026-12-30; VS-0027's "a full store drops
    its oldest items" changes for a `HASH` token's items only). **A full store never stops a token:** the service
-   checks and signs as always, and where it kept nothing its answer says so in a named field, `kept: false` with the
-   reason `PROOF_STORE_FULL` (a reason, never a refusal); `kept: true` otherwise. The client shows that before it
-   submits and keeps its own copy (PQP-0171).
+   checks and signs as always, and where it kept nothing its answer says so: `kept: false` with `keptReason`, `PROOF_STORE_FULL`, or
+   `PROOFS_NOT_KEPT` where `keep_proofs` is off (a reason, never a refusal); `kept: true` otherwise. A `keptReason` is 1 to 64
+   characters of `A` to `Z`, `0` to `9` and `_`; a client reads an answer with any other as no answer. The two are in the
+   answer of a `HASH` token's verdict or part only: in JSON the last fields, `kept` and, when it is false, `keptReason`;
+   in ABI a second result struct with the two at its end. A `PROOF` token's answer stays byte for byte. The client
+   shows that before it submits and keeps its own copy (PQP-0171).
    - **Landed items.** Before it drops an item of a `HASH` token for room, the service reads the word of state that
      would name it (CTR-PQZ-0082 point 3) and notes on the item that it landed and when. A landed item leaves only
      after the stated time since its landing, or by the operator's own act; it is never dropped for an unlanded one.
@@ -1071,9 +1079,10 @@ will, and need not keep what the chain carries, but by default it keeps every ch
      answer, shown to the client, never a stop.
    - **The second hand-over.** After the landing the client asks whether the item is kept (the route of point 3) and,
      if it is not, hands over again the request as it was sent (its canonical content with the call's named
-     arguments, VS-0007) and the proof. No authentication: only a preimage of a landed hash is taken. In this order:
+     arguments, VS-0007) and the proof, by `POST /v1/pqz-kept-proof`, in either encoding. The request's own
+     authentication is not checked, and the route asks for none: only a preimage of a landed hash is taken. In this order:
      the body is within the size bound of a request of that entry and the proof within the id's `MAX_PROOF`, else
-     refused; `keccak256(proof)` is computed; only then one read of the record's word at a final block, and the
+     refused; `keccak256(proof)` is computed; only then one read of the record's word at a final block (the setting below), and the
      hand-over goes on only when the hash is that word, inside the token's share, rate limited as the other routes.
      **The arguments are checked before anything is kept**, since the hash in state covers the proof alone and a
      true proof beside wrong arguments would be a kept item that no reader can verify. The check is a comparison,
@@ -1082,17 +1091,36 @@ will, and need not keep what the chain carries, but by default it keeps every ch
      arguments it checked this proof against. That costs one hash and one lookup, so wrong arguments buy no work and
      may be tried without limit, and they never close the door to the right ones. Where the service holds no such
      record (its retention passed, or another signer of an earlier epoch gave the verdict) it verifies the proof
-     against the statement of the handed arguments, rebuilt as a reader rebuilds a past statement; failed
+     against the statement of the handed arguments, rebuilt as a reader rebuilds a past statement. No state names
+     the landing's block, so the client names a block before the landing: the token's statement view at that block
+     must build the handed statement, and only then is the proof verified. A block past the final head, or one the
+     node cannot answer, is not taken, by name, and counts as no failed verification. A block the client chose is
+     safe: the proof's hash was held to the word of state first, and the proof verifies for this one statement and
+     no other, so a wrong block gives a statement the proof does not pass. Failed
      verifications are bounded per landed hash and time (default four an hour), a later right hand-over is taken
-     when the hour has passed, and a success is never bounded. **A kept item is never replaced:** a hand-over for a
+     when the hour has passed, and a success is never bounded. Only a proof that was checked uses one of the
+     hourly tries: a hand-over refused before the proof is verified (arguments that do not build the statement at
+     the named block, a block not taken, a fault of the service) uses none. **A kept item is never replaced:** a hand-over for a
      hash that is kept is answered as kept and changes nothing. A handed proof that is valid for the statement but
      has another hash than state's is not taken here (the reader keeps it itself, CTR-PQZ-0082 point 3).
-   - **Before full:** a metric of the bytes used per token and for unlanded items against their shares, and the
-     sizing rule, in [ops](../../node/ops.md#pqz-verifier). With a stated time of 0 nothing is held.
+   - **Before full:** the service has no metrics door. Each hour it writes to its log the bytes used per token and
+     for unlanded items against their shares, with a warning from 80 % of a share; the sizing rule is in
+     [ops](../../node/ops.md#pqz-verifier). With a stated time of 0 nothing is held.
+   - **The final block is a setting.** Every read of this rule that says final (the word of state of a hand-over,
+     the note that an item landed, the final head a named block must not pass) takes the service's `finality`
+     setting, in the node's two modes and words: `finality = { mode = "tag" }`, the default, the nodes'
+     `finalized` block; or `finality = { mode = "depth", depth = N }`, the head less N blocks, for a chain whose
+     nodes answer no `finalized` block. The mode never changes silently: under `tag` a node that gives no
+     `finalized` block is a failed read, by name, and no depth is assumed; under `depth` the tag is not asked.
 3. **A kept proof is served by the hash state holds, on every token.** Every proof landing leaves
-   `proofHash` in a word of state (CTR-PQZ-0083), so VS-0027's table row "by no route" does not hold for it: a route as the link's
-   answers the one key of VS-0027's table, `(token, the state key of the record that names the hash, proofHash)`, as the
-   link's built route does, with the item (chain id, token, entry, the call's named arguments, the proof), or none.
+   `proofHash` in a word of state (CTR-PQZ-0083), so VS-0027's table row "by no route" does not hold for it:
+   `GET /v1/pqz-kept-proof/{token}/{recordKey}/{proofHash}` answers the one key of VS-0027's table, `(token, the state
+   key of the record that names the hash, proofHash)`, as the link's built route does, with the item, or none. The
+   state key is `keccak256(abi.encode(nf))` for a nullifier's record, a step A's record and a link's record,
+   `keccak256(abi.encode(ua, counter))` for a debit's record, and the deposit's number as a word for a hidden deposit's
+   second step. One nullifier's three records have one state key; the hash tells their items apart, and the reader
+   knows which record it read the hash from. The item's bytes as kept today are its pinned wire form (chain id, token,
+   entry, the call's named arguments, the proof). The link's own route stays, and a link's item is served by it.
    No authentication, rate limited, no chain read, no check, nothing signed, as the link's route. The reader compares
    the hash with state and verifies the proof itself; verification, not the hash, is what accepts a proof
    (CTR-PQZ-0082 point 3). **Privacy:** asking for a kept proof tells the verifier, and whoever sees its traffic,
@@ -1102,8 +1130,12 @@ will, and need not keep what the chain carries, but by default it keeps every ch
 A proof is a public object and travels in clear as before; that "everything a request carries goes on chain anyway"
 (the Change of 2026-12-01 that withdrew request encryption) no longer holds for the proof of a `HASH` token, and
 nothing follows from it: the proof opens no ciphertext and no key ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
-Tests: a `HASH` request with `keep_proofs` on whose store write fails gets no `ok` record; the descriptor's two
-fields present and signed; the route answers a kept item by its key and none for an unknown hash; the full store still signs: with
+Tests: a `HASH` request with `keep_proofs` on whose store write fails gets no `ok` record; `GET /v1/pqz-keeping` answers the two
+fields, unsigned, and 0 where nothing is stated; `kept` and `keptReason` are in a `HASH` token's answer in both
+encodings and `PROOFS_NOT_KEPT` with `keep_proofs` off; a state key of each of the five landings of CTR-PQZ-0083's
+table finds its item; with no record, a hand-over that names a block past the final head is refused by name and is
+not counted among the failed verifications, and one with a block whose statement is not the handed one is not kept;
+the log has the hourly line and the warning from 80 %; under `finality` `depth` with nodes that answer no `finalized` block a landed item is noted and a hand-over taken, and under `tag` the same nodes give a failed read by name (both sides); the old route holds a `HASH` token's proof before it signs and answers `kept`, with a store write that fails nothing signed, and a `PROOF` token's answer there unchanged; wrong arguments at a named block, any number in an hour, leave the four tries whole; a `keptReason` outside its alphabet or length is not read; the route answers a kept item by its key and none for an unknown hash; the full store still signs: with
 no room left a `HASH` request gets its verdict with `kept: false` and `PROOF_STORE_FULL` (control: with room, `kept:
 true`); the flood between verdict and landing: an honest unlanded item with a valid verdict is still served after the
 unlanded share was filled, and a landed item inside its time after any flood; one token's landings fill its share and

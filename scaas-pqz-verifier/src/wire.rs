@@ -6,19 +6,20 @@
 //! The file's `lean` section is the lean routes and a store's rows, written by [`crate::lean`] over
 //! clientkeys' and forge's known answers (VWF-0012). Tests only: nothing here is in the service. UNAUDITED.
 
-use alloy::primitives::{Address, Bytes, FixedBytes, B256, U256};
+use alloy::primitives::{keccak256, Address, Bytes, FixedBytes, B256, U256};
 use axum::response::IntoResponse;
 use axum::Json;
 use serde_json::{json, Map, Value};
 
 use crate::abi::{
-    PqzBurnArgs, PqzLeg, PqzMultiArgs, PqzOpening, PqzPayWithTaxArgs, PqzTransferArgs, PqzVerdict,
-    Unwrap,
+    PqzBurnArgs, PqzLeg, PqzMultiArgs, PqzOpening, PqzPayWithTaxArgs, PqzPoolDigest,
+    PqzTransferArgs, PqzVerdict, Unwrap,
 };
+use crate::held::StateRecord;
 use crate::http::decode_bytes;
 use crate::lean::{
-    pending, read_row, result_abi, result_json, result_row, row_abi, Encoding, Outcome, SignedForm,
-    CODES, SIG_MAX_LEAST,
+    pending, read_row, result_abi, result_json, result_row, row_abi, Encoding, Held, Outcome,
+    SignedForm, CODES, SIG_MAX_LEAST,
 };
 use crate::{refuse, DisclosureArgs, Plan, ProbeRequest, Refusal, Signed, VerdictRequest, WireSig};
 
@@ -327,6 +328,7 @@ async fn text(r: axum::response::Response) -> (u16, String) {
 }
 
 /// The answers this service writes: forge's rows, by the native signer (`keyData` empty, no members).
+/// The last two of a token whose transactions may carry the proof's hash alone: kept, and not (VS-0081).
 fn answers() -> Vec<(String, &'static str, Signed)> {
     let v: Value = serde_json::from_str(VERDICTS).unwrap();
     let row = |route, i: usize| {
@@ -347,15 +349,35 @@ fn answers() -> Vec<(String, &'static str, Signed)> {
                 signature: t(&r["signature"]).parse().unwrap(),
                 members: vec![],
             },
+            kept: None,
+            kept_reason: None,
         };
         (format!("{route} {}", t(&r["form"])), route, s)
     };
-    vec![row(VERDICT, 0), row(VERDICT, 2), row(PROBE, 1)]
+    let held = |h: Option<&'static str>| {
+        let (_, route, s) = row(VERDICT, 0);
+        let (kept, kept_reason) = (Some(h.is_none()), h);
+        let name = format!("{route} {}", h.map_or("kept", |_| "not kept"));
+        let s = Signed {
+            kept,
+            kept_reason,
+            ..s
+        };
+        (name, route, s)
+    };
+    let Held::No(full) = Held::FULL else {
+        unreachable!()
+    };
+    let plain = [row(VERDICT, 0), row(VERDICT, 2), row(PROBE, 1)];
+    plain
+        .into_iter()
+        .chain([held(None), held(Some(full))])
+        .collect()
 }
 
 /// Every code a door answers, from the source: each `refuse("CODE"`; `VERIFIER_NOT_USABLE` stops the start and no door writes it. A
-/// code of the lean routes alone stands in the `lean` part. `UNKNOWN_LINK_PROOF` is of the link proof store's own route (VS-0027), which
-/// this file does not hold.
+/// code of the routes beside the old one alone stands in the `lean` part. `UNKNOWN_LINK_PROOF` is of the link proof store's own route
+/// (VS-0027), which this file does not hold.
 fn codes() -> Vec<&'static str> {
     let mut v = vec![];
     for s in [include_str!("lib.rs"), include_str!("http.rs")] {
@@ -368,7 +390,10 @@ fn codes() -> Vec<&'static str> {
     v.sort();
     v.dedup();
     let lean = crate::lean::CODES.iter();
-    let lean: Vec<_> = lean.filter(|l| l.2 == [VERIFY]).map(|l| l.0).collect();
+    let lean: Vec<_> = lean
+        .filter(|l| !l.2.contains(&VERDICT))
+        .map(|l| l.0)
+        .collect();
     let not_here = ["VERIFIER_NOT_USABLE", "UNKNOWN_LINK_PROOF"];
     v.retain(|c| !not_here.contains(c) && !lean.contains(c));
     v
@@ -754,6 +779,7 @@ fn lean() -> Value {
                 verdict: verdict.clone(),
                 key_data: Bytes::new(),
                 signature: signature.clone(),
+                held: None,
             },
         ),
         (
@@ -762,6 +788,7 @@ fn lean() -> Value {
                 verdict: verdict.clone(),
                 key_data: Bytes::from(vec![0x4b; 96]),
                 signature: signature.clone(),
+                held: None,
             },
         ),
         (
@@ -770,21 +797,58 @@ fn lean() -> Value {
                 verdict: verdict.clone(),
                 index: 3,
                 sig: signature.clone(),
+                held: None,
             },
         ),
         (
             "refusal",
             Outcome::refusal("VERDICT_ZERO", "the proof does not verify"),
         ),
+        // of a token whose transactions may carry the proof's hash alone (VS-0081)
+        (
+            "verdict/kept",
+            Outcome::Verdict {
+                verdict: verdict.clone(),
+                key_data: Bytes::new(),
+                signature: signature.clone(),
+                held: Some(Held::Yes),
+            },
+        ),
+        (
+            "verdict/full",
+            Outcome::Verdict {
+                verdict: verdict.clone(),
+                key_data: Bytes::new(),
+                signature: signature.clone(),
+                held: Some(Held::FULL),
+            },
+        ),
+        (
+            "part/off",
+            Outcome::Part {
+                verdict: verdict.clone(),
+                index: 3,
+                sig: signature.clone(),
+                held: Some(Held::OFF),
+            },
+        ),
     ];
     let answers: Vec<Value> = outcomes
         .iter()
         .map(|(name, o)| {
-            let values = match o {
+            let mut values = match o {
                 Outcome::Verdict { key_data, signature, .. } => json!({"keyData": key_data.named(), "signature": signature.named()}),
                 Outcome::Part { index, sig, .. } => json!({"index": index.to_string(), "sig": sig.named()}),
                 Outcome::Refusal { code, .. } => json!({"code": code}),
             };
+            match o.held() {
+                None => {}
+                Some(Held::Yes) => values["kept"] = true.into(),
+                Some(Held::No(why)) => {
+                    values["kept"] = false.into();
+                    values["keptReason"] = why.into();
+                }
+            }
             json!({"name": name, "route": VERIFY, "status": 200, "requestId": id.named(), "writer": B256::named(&writer),
                 "values": values, "text": result_json(id, writer, o), "abi": hex(&result_abi(id, writer, o))})
         })
@@ -793,18 +857,46 @@ fn lean() -> Value {
         .iter()
         .map(|(c, s, routes)| json!({"error": c, "status": s, "routes": routes, "keys": ["error", "code", "detail"]}))
         .collect();
+    let state_keys = state_keys();
     let form = &signer["verifyStoreRows"][0]["row"]["signedForm"];
     let store = store_rows(&of["body"], form, id, writer, &outcomes[0].1);
     json!({
         "note": "VS-0001, VS-0007, VS-0010, VS-0020, VS-0032, VS-0034 (VWF-0012), as the service reads and writes them; the requests are clientkeys', from pqz-pool/n2304-kmax4096/typed-signer.json, those with a second auditor made of them. UNAUDITED",
         "counts": {"requests": requests.len(), "requestRefusals": refusals.len(), "answers": answers.len(), "errorBodies": errors.len(),
-            "storeRequests": store["requests"].as_array().unwrap().len(), "storeResults": store["results"].as_array().unwrap().len()},
+            "storeRequests": store["requests"].as_array().unwrap().len(), "storeResults": store["results"].as_array().unwrap().len(),
+            "stateKeys": state_keys.len()},
         "verdict": {"token": verdict.token.named(), "chainId": verdict.chainId.named(), "proofSystemId": verdict.proofSystemId.named(),
             "statementHash": verdict.statementHash.named(), "proofHash": verdict.proofHash.named(),
             "pqzVerifierEpoch": verdict.pqzVerifierEpoch.named(), "validUntil": verdict.validUntil.named()},
         "requests": requests, "requestRefusals": refusals, "storeRequests": store["requests"], "storeResults": store["results"],
-        "answers": answers, "pending": {"status": 202, "body": pending()}, "errorBodies": errors,
+        "answers": answers, "pending": {"status": 202, "body": pending()}, "errorBodies": errors, "stateKeys": state_keys,
     })
+}
+
+/// VS-0081: how a reader names a kept proof by the record of state that holds its hash, a row a form of record, its words chosen here.
+fn state_keys() -> Vec<Value> {
+    let nf = PqzPoolDigest {
+        w0: U256::from_be_bytes([0x21; 32]),
+        w1: U256::from(7),
+    };
+    let digest = json!({"w0": B256::from(nf.w0).named(), "w1": B256::from(nf.w1).named()});
+    let ua = B256::repeat_byte(0xa1);
+    let debit = json!({"ua": ua.named(), "counter": "258"});
+    let of = |f: fn(PqzPoolDigest) -> StateRecord| f(nf.clone());
+    let views = [
+        ("pqzDebitRecord", StateRecord::Debit(ua, 258), debit),
+        ("poolDeposit", StateRecord::Deposit(17), json!({"n": "17"})),
+        ("poolNullifier", of(StateRecord::Nullifier), digest.clone()),
+        ("poolStepA", of(StateRecord::StepA), digest.clone()),
+        (
+            "poolStepASecondAuditor",
+            of(StateRecord::StepASecond),
+            digest.clone(),
+        ),
+        ("poolLink", of(StateRecord::Link), digest),
+    ];
+    let row = |(view, r, of): (&str, StateRecord, Value)| json!({"view": view, "of": of, "recordKey": r.key().named()});
+    views.into_iter().map(row).collect()
 }
 
 async fn generate() -> Value {
@@ -843,6 +935,12 @@ async fn generate() -> Value {
         m["keyData"] = g.key_data.named();
         m["signature"] = g.signature.named();
         m["members"] = g.members.clone().into();
+        if let Some(kept) = s.kept {
+            m["kept"] = kept.into();
+        }
+        if let Some(why) = s.kept_reason {
+            m["keptReason"] = why.into();
+        }
         let (status, body) = text(Json(s).into_response()).await;
         assert_eq!(status, 200);
         answers_.push(json!({"name": name, "route": route, "values": m, "text": body}));
@@ -952,18 +1050,19 @@ fn section(f: &Value, s: &str, n: usize) -> Result<Vec<Value>, String> {
 const SECTIONS: [(&str, usize); 4] = [
     ("requests", 18),
     ("requestRefusals", 9),
-    ("answers", 3),
+    ("answers", 5),
     ("errorBodies", 36),
 ];
 
 /// The lean part's sections, as [`SECTIONS`].
-const LEAN_SECTIONS: [(&str, usize); 6] = [
+const LEAN_SECTIONS: [(&str, usize); 7] = [
     ("requests", 26),
     ("requestRefusals", 15),
-    ("answers", 4),
-    ("errorBodies", 42),
+    ("answers", 7),
+    ("errorBodies", 47),
     ("storeRequests", 4),
     ("storeResults", 2),
+    ("stateKeys", 6),
 ];
 
 /// The rows of a section of the file's lean part.
@@ -1090,6 +1189,14 @@ fn lean_answer_rows_are_the_writers_bytes() {
     for r in lean_rows("answers") {
         let x = &r["values"];
         let b = |k: &str| -> Bytes { t(&x[k]).parse().unwrap() };
+        let held = x["kept"]
+            .as_bool()
+            .map(|kept| match x["keptReason"].as_str() {
+                None if kept => Held::Yes,
+                Some("PROOF_STORE_FULL") if !kept => Held::FULL,
+                Some("PROOFS_NOT_KEPT") if !kept => Held::OFF,
+                why => panic!("{kept}, {why:?}"),
+            });
         let o = if x["code"].is_string() {
             let text: Value = serde_json::from_str(r["text"].as_str().unwrap()).unwrap();
             Outcome::refusal(&t(&x["code"]), &t(&text["refusal"]["detail"]))
@@ -1099,6 +1206,7 @@ fn lean_answer_rows_are_the_writers_bytes() {
                 verdict: verdict(),
                 index,
                 sig: b("sig"),
+                held,
             }
         } else {
             let (key_data, signature) = (b("keyData"), b("signature"));
@@ -1106,6 +1214,7 @@ fn lean_answer_rows_are_the_writers_bytes() {
                 verdict: verdict(),
                 key_data,
                 signature,
+                held,
             }
         };
         let (id, writer) = (
@@ -1120,6 +1229,23 @@ fn lean_answer_rows_are_the_writers_bytes() {
         );
         let abi = alloy::primitives::hex::encode_prefixed(result_abi(id, writer, &o));
         assert_eq!(json!(abi), r["abi"], "{}", r["name"]);
+    }
+}
+
+/// VS-0081: the key of each form of record, made here from its rule and not by the service's own encoder.
+#[test]
+fn state_keys_are_their_rules() {
+    for r in lean_rows("stateKeys") {
+        let of = &r["of"];
+        let word = |k: &str| -> B256 { of[k].as_str().unwrap().parse().unwrap() };
+        let number = |k: &str| B256::from(of[k].as_str().unwrap().parse::<U256>().unwrap());
+        let hashed = |a: B256, b: B256| keccak256([a, b].concat());
+        let want = match r["view"].as_str().unwrap() {
+            "pqzDebitRecord" => hashed(word("ua"), number("counter")),
+            "poolDeposit" => number("n"),
+            _ => hashed(word("w0"), word("w1")),
+        };
+        assert_eq!(r["recordKey"], json!(want), "{}", r["view"]);
     }
 }
 
@@ -1225,6 +1351,14 @@ async fn verdict_wire_file_reads_back() {
                 signature: t(&v["signature"]).parse().unwrap(),
                 members: v["members"].as_array().unwrap().clone(),
             },
+            kept: v.get("kept").map(|k| k.as_bool().unwrap()),
+            kept_reason: v.get("keptReason").map(|k| {
+                let Held::No(why) = Held::FULL else {
+                    unreachable!()
+                };
+                assert_eq!(k, why);
+                why
+            }),
         };
         assert_eq!(text(Json(s).into_response()).await, (200, t(&r["text"])));
     }

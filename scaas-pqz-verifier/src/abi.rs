@@ -330,6 +330,18 @@ alloy::sol! {
         bytes proof;
     }
     #[derive(Debug, Default)]
+    struct DebitRecordView {
+        address prevBlob;
+        uint64 p;
+        uint16 deltaP;
+        uint8 proofStore;
+        uint64 shieldIn;
+        uint64 keyVersion;
+        uint64 prevCounter;
+        bool hasPrev;
+        bytes32 proofHash;
+    }
+    #[derive(Debug, Default)]
     struct PqzPoolDepositRecord {
         bytes32 depositor;
         bytes32 entryRef;
@@ -711,6 +723,10 @@ alloy::sol! {
         function auditorState() external view returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status);
         function pqzVerifyConfig() external view returns (PqzVerifyConfig);
         function pqzEntryBlob(bytes32 entryRef) external view returns (bytes);
+        // CTR-PQZ-0082: whether a landing may carry the proof's hash alone (1, `HASH`)
+        function pqzProofCarry() external view returns (uint8);
+        // CTR-PQZ-0083: a debit's record, which holds its proof's hash; `DebitRecordUnknown` without one
+        function pqzDebitRecord(bytes32 ua, uint64 counter) external view returns (DebitRecordView);
     }
 
     /// The refusals of a payment's named auditor that a later state may lift or a key's move decides (`PqzAuditorLib.landing`,

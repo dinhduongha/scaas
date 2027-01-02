@@ -88,6 +88,13 @@ fn stated(r: &Value) -> PqzResult {
         request_id: word(&r["requestId"]),
         writer: word(&r["writer"]),
         outcome,
+        kept: x["kept"]
+            .as_bool()
+            .map(|kept| match x["keptReason"].as_str() {
+                None if kept => PqzKept::Kept,
+                Some(why) if !kept => PqzKept::NotKept(why.into()),
+                _ => panic!("{x}"),
+            }),
     }
 }
 
@@ -95,7 +102,7 @@ fn stated(r: &Value) -> PqzResult {
 fn lean_counts_asserted() {
     let l = lean();
     let n = |k: &str| l[k].as_array().unwrap().len();
-    assert_eq!((n("requests"), n("answers"), n("errorBodies")), (26, 4, 42));
+    assert_eq!((n("requests"), n("answers"), n("errorBodies")), (26, 7, 47));
 }
 
 /// Each request row leaves byte for byte, in both encodings where the row has both, under its content type.
@@ -212,10 +219,44 @@ fn a_result_that_is_not_canonical_is_not_read() {
         |v: &mut Value| v["pqzVerdict"]["validUntil"] = 1_800_000_420.into(),
         |v: &mut Value| v["pqzVerdictSig"]["members"] = json!([{"index": 0}]),
         |v: &mut Value| v["outcome"] = "part".into(),
+        |v: &mut Value| v["kept"] = false.into(),
+        |v: &mut Value| v["keptReason"] = "PROOF_STORE_FULL".into(),
     ] {
         let mut v = text(0);
         change(&mut v);
         assert_eq!(read(&v), Err(FailureKind::AnswerMalformed), "{v}");
+    }
+    // a reason is a name, 1 to 64 characters of A-Z, 0-9 and _
+    let i = rows
+        .iter()
+        .position(|r| r["values"]["keptReason"] == "PROOF_STORE_FULL")
+        .unwrap();
+    let long = "A".repeat(64);
+    for why in ["A", "PROOF_9", &long] {
+        let mut v = text(i);
+        v["keptReason"] = why.into();
+        let kept = read(&v).unwrap().kept;
+        assert_eq!(kept, Some(PqzKept::NotKept(why.into())), "{why}");
+    }
+    let long = "A".repeat(65);
+    for why in ["", "a", "PROOF STORE", "É", "A\n", "A\u{202e}", &long] {
+        let mut v = text(i);
+        v["keptReason"] = why.into();
+        assert_eq!(read(&v), Err(FailureKind::AnswerMalformed), "{why:?}");
+    }
+    let abi = unhex(&rows[i]["abi"]);
+    let name = b"PROOF_STORE_FULL";
+    let at = abi.windows(name.len()).position(|w| w == name).unwrap();
+    for (why, want) in [
+        (name, true),
+        (b"PROOF_STORE_9999", true),
+        (b"PROOF STORE FULL", false),
+        (b"proof_store_full", false),
+        (b"PROOF_STORE_FUL\n", false),
+    ] {
+        let mut abi = abi.clone();
+        abi[at..at + name.len()].copy_from_slice(why);
+        assert_eq!(read_result(&abi).is_ok(), want, "{why:?}");
     }
     let abi = unhex(&rows[0]["abi"]);
     assert!(read_result(&abi).is_ok());
@@ -395,6 +436,32 @@ fn abi_row(v: u64, by: [u8; 32]) -> Vec<u8> {
     };
     let head = [n(32), n(v), part().2, by, n(1_800_003_600), n(160)].concat();
     [head, unhex(&lean()["answers"][2]["abi"])[32..].to_vec()].concat()
+}
+
+/// VS-0081: a row's result that says its proof is kept, or why not, is read with it, in both encodings.
+#[tokio::test]
+async fn a_row_says_whether_its_proof_is_kept() {
+    let lean = lean();
+    let held = lean["answers"].as_array().unwrap().iter();
+    let held = held.filter(|r| !r["values"]["kept"].is_null());
+    let mut read = 0;
+    for r in held {
+        let (w, id) = (word(&r["writer"]), word(&r["requestId"]));
+        let v: Value = serde_json::from_str(r["text"].as_str().unwrap()).unwrap();
+        let n = |x: u64| {
+            let mut b = [0u8; 32];
+            b[24..].copy_from_slice(&x.to_be_bytes());
+            b
+        };
+        let head = [n(32), n(1), id, w, n(1_800_003_600), n(160)].concat();
+        let abi = [head, unhex(&r["abi"])[32..].to_vec()].concat();
+        for b in [row(v).to_string().into_bytes(), abi] {
+            let got = results(&shelf(b, 1), &w, &id, 1).await.unwrap();
+            assert_eq!(got, [stated(r)], "{}", r["name"]);
+            read += 1;
+        }
+    }
+    assert_eq!(read, 6);
 }
 
 /// VS-0036: in a reply of several an ABI row is a JSON string of its bytes in lowercase hex, read as the row on its own is; any other

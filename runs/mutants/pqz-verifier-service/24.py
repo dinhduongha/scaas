@@ -25,10 +25,10 @@ TASKS["24"] = [
         [
             (
                 _CHECKS,
-                "let outcome = s.verdict_of(at, r, &t).await?.into();",
+                "let outcome = s.verdict_of(at, r, &t, hash).await?.into();",
                 "let nodes = (s.chain.clone(), s.strict.clone());\n        "
                 "s.kept.keys_of(nodes, s.registry, at.block, uas.clone(), (s.clock)());\n        "
-                "let outcome = s.verdict_of(at, r, &t).await?.into();",
+                "let outcome = s.verdict_of(at, r, &t, hash).await?.into();",
             )
         ],
         "refused_request_keeps_no_key_of_its_uas_and_reads_none",
@@ -108,7 +108,7 @@ TASKS["24"] = [
     ),
     _m(
         "keeping-read-at-the-pools-own-block",
-        [(_KEPT, "&of, Some(block)).await,", "&of, None).await,")],
+        [(_KEPT, "(BlockChoice::Depth(1), Some(block))", "(BlockChoice::Depth(1), None)")],
         _MAJORITY,
     ),
     _m(

@@ -312,7 +312,10 @@ UNAUDITED, `tests/pqz_verify.rs` over the `lean` rows of `smartcontracts/vectors
 BUILT, UNAUDITED, [VS-0020](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0020)). A request's bytes go to the endpoint the
 caller names, JSON or ABI as given; a result is read within 64 KiB (1 KiB of framing in an answer or a row), its JSON nesting at
 most 6 on the raw bytes, every container counted and the outermost object among them
-([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)), and only then parsed; a refusal keeps its status and code, whatever the status, for the caller's rule. An
+([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)), and only then parsed; a refusal keeps its status and code, whatever the status, for the caller's rule. A result of a token whose
+transactions may carry the proof's hash alone also says whether the signer keeps the proof, `PqzResult::kept`: no promise, and no part of
+what the signer signs, so whoever carries the result can change it; a reason is a name of 1 to 64 characters of `A`-`Z`, `0`-`9` and `_`,
+else the result is not read ([VS-0081](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0081)). An
 endpoint that is not HTTPS is `EndpointScheme`, a loopback one excepted; no redirect is followed. A store is an adapter of one
 trait, none named here: its collection reply is cut element by element, a row over its bound ends the reading, a disclosure's
 request is never put on one ([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)).

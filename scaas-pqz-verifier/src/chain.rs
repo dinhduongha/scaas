@@ -7,7 +7,7 @@ use alloy::network::TransactionBuilder;
 use alloy::primitives::B256;
 use alloy::primitives::{Address, Bytes};
 use alloy::providers::{DynProvider, Provider};
-use alloy::rpc::types::{BlockId, RpcBlockHash, TransactionRequest};
+use alloy::rpc::types::{BlockId, BlockNumberOrTag, Header, RpcBlockHash, TransactionRequest};
 use alloy::transports::TransportError;
 use async_trait::async_trait;
 use scaas_rpc::evm::EvmPool;
@@ -51,6 +51,10 @@ pub trait Chain: Send + Sync {
     async fn head(&self, node: usize) -> Result<u64, ChainError>;
     /// Node `node`'s header hash at `number`.
     async fn header(&self, node: usize, number: u64) -> Result<B256, ChainError>;
+    /// The number of node `node`'s `finalized` block.
+    async fn finalized(&self, node: usize) -> Result<u64, ChainError>;
+    /// The timestamp of `block`.
+    async fn time(&self, node: usize, block: Block) -> Result<u64, ChainError>;
     async fn call(
         &self,
         node: usize,
@@ -175,6 +179,13 @@ impl Rpc {
     fn node(&self, node: usize) -> DynProvider {
         self.pool.endpoint(node, None)
     }
+
+    async fn header_of(&self, node: usize, block: BlockId) -> Result<Header, ChainError> {
+        let b = self.node(node).get_block(block).await;
+        let b = b.map_err(|e| ChainError::Rpc(e.to_string()))?;
+        b.map(|b| b.header)
+            .ok_or_else(|| ChainError::Rpc(format!("no block {block}")))
+    }
 }
 
 /// The crate's classifier (CLI-RPC-0050 Q5, `scaas_rpc::evm::classify`): revert data, a "revert", or an execution error that is
@@ -222,6 +233,16 @@ impl Chain for Rpc {
             Ok(b.header.hash)
         };
         timed(self.timeout, f).await
+    }
+
+    async fn finalized(&self, node: usize) -> Result<u64, ChainError> {
+        let b = self.header_of(node, BlockNumberOrTag::Finalized.into());
+        timed(self.timeout, b).await.map(|h| h.number)
+    }
+
+    async fn time(&self, node: usize, block: Block) -> Result<u64, ChainError> {
+        let b = self.header_of(node, block.id());
+        timed(self.timeout, b).await.map(|h| h.timestamp)
     }
 
     async fn call(

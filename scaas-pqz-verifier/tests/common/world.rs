@@ -23,7 +23,7 @@ pub use serde_json::{json, Value};
 pub use tower::ServiceExt;
 
 pub use scaas_pqz_verifier::abi::{
-    tax_second_statement_call, tax_statement_call, IPqzAuditor, IPqzPool as P,
+    tax_second_statement_call, tax_statement_call, DebitRecordView, IPqzAuditor, IPqzPool as P,
     IPqzSecondAuditor as S, IPqzTaxedPayment as X, IPqzToken as T, IUARegistry as R, KemKey,
     MemberSig, PqzPayWithTaxArgs, PqzPoolDepositRecord, PqzPoolDigest, PqzPoolLinkRecord,
     PqzPoolNullifierRecord, PqzPoolStepARecord, PqzPoolStepASecondAuditorRecord,
@@ -286,6 +286,17 @@ pub struct World {
     pub reverts: HashMap<[u8; 4], Vec<usize>>,
     pub revert_data: Vec<u8>,
     pub garbles: HashMap<[u8; 4], Vec<usize>>,
+    /// what `pqzProofCarry` answers; the proof's hash of each debit's record, which reverts where there is none
+    pub carry: u8,
+    pub debits: HashMap<(B256, u64), B256>,
+    /// other addresses that answer as `TOKEN`
+    pub twins: HashSet<Address>,
+    /// the timestamp of every block
+    pub time: u64,
+    /// what the `finalized` tag gives (`None`: ten blocks behind the head); `Err`: no block
+    pub tag: Option<Result<u64, &'static str>>,
+    /// the first block the nodes still hold
+    pub oldest: u64,
     /// node 0 leaves its fork after so many reads: its block `n` is then another one under the same number
     pub fork_after: Option<usize>,
 }
@@ -501,15 +512,33 @@ impl Chain for Fake {
     /// Block `n`'s hash is `n` as a word, on every node; on the fork node 0 changed to, with bit 32 set.
     async fn header(&self, node: usize, number: u64) -> Result<B256, ChainError> {
         let w = self.0.lock().unwrap();
+        if number < w.oldest {
+            return Err(ChainError::Rpc(format!("no block {number}")));
+        }
         let forked = node == 0 && w.fork_after.is_some_and(|n| w.seen.len() >= n);
         let number = number | u64::from(forked) << 32;
         Ok(B256::from(U256::from(number)))
+    }
+
+    /// Ten blocks behind the head, or what the test says.
+    async fn finalized(&self, node: usize) -> Result<u64, ChainError> {
+        let tag = self.0.lock().unwrap().tag;
+        match tag {
+            Some(n) => n.map_err(|e| ChainError::Rpc(e.into())),
+            None => self.head(node).await.map(|h| h - 10),
+        }
+    }
+
+    async fn time(&self, node: usize, block: Block) -> Result<u64, ChainError> {
+        self.reach(node, block)?;
+        Ok(self.0.lock().unwrap().time)
     }
 
     async fn code(&self, node: usize, block: Block, at: Address) -> Result<Bytes, ChainError> {
         self.reach(node, block)?;
         let mut w = self.0.lock().unwrap();
         w.calls.push((at, [0; 4]));
+        let at = if w.twins.contains(&at) { TOKEN } else { at };
         if at == TOKEN {
             // ChainEnvCode: proxy(release) ‖ chainUid ‖ registry ‖ govRouter ‖ ska ‖ hedera ‖ counts
             let mut c = hex!("363d3d373d3d3d363d73").to_vec();
@@ -557,6 +586,7 @@ impl Chain for Fake {
         }
         let mut w = self.0.lock().unwrap();
         w.calls.push((to, sel));
+        let to = if w.twins.contains(&to) { TOKEN } else { to };
         let on = |m: &HashMap<[u8; 4], Vec<usize>>| m.get(&sel).is_some_and(|n| n.contains(&node));
         if on(&w.reverts) {
             return Err(ChainError::Revert(w.revert_data.clone().into()));
@@ -629,6 +659,21 @@ impl Chain for Fake {
                 w.landing(named, c.t.fromUA, &to)?;
                 w.second_named(a.secondAuditorUA, a.secondAuditorKeyVersion)?;
                 return Ok(st().abi_encode().into());
+            }
+            if sel == T::pqzProofCarryCall::SELECTOR {
+                return Ok(T::pqzProofCarryCall::abi_encode_returns(&w.carry).into());
+            }
+            if sel == T::pqzDebitRecordCall::SELECTOR {
+                let c = T::pqzDebitRecordCall::abi_decode(&data).unwrap();
+                let Some(hash) = w.debits.get(&(c.ua, c.counter)) else {
+                    let words = [c.ua, U256::from(c.counter).into()];
+                    return Err(reverted("DebitRecordUnknown(bytes32,uint64)", &words));
+                };
+                let record = DebitRecordView {
+                    proofHash: *hash,
+                    ..Default::default()
+                };
+                return Ok(T::pqzDebitRecordCall::abi_encode_returns(&record).into());
             }
             if let Some(d) = w
                 .kind_revert
