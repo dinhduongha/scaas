@@ -70,7 +70,7 @@ MUTANTS = [
         "an endpoint's plain http unsaid by the CLI",
         [("clients/scaas-cli/src/calls.rs", '"plain_http": http.contains(&r.id)', '"plain_http": (false && http.contains(&r.id))')],
         "cd clients/scaas-cli && ../../scripts/capped cargo test --locked --offline -j2 --test cli session_imports_beside_an_open_default",
-        '("a.example", false)',
+        '"host":"a.example","label":"open","list":"rpc","plain_http":false',
     ),
     (
         "a note scrolled with the text",
