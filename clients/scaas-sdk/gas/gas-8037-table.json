@@ -7792,10 +7792,10 @@
   },
   {
    "row": "sdk pqz_mtxConfidentialPayWithTaxSecondAuditor_ua_S1F0A0_normal_reg",
-   "regular": 2137276,
+   "regular": 2137296,
    "state": 50739390,
-   "total": 52876666,
-   "old": 52876666,
+   "total": 52876686,
+   "old": 52876686,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -7812,10 +7812,10 @@
   },
   {
    "row": "sdk pqz_mtxConfidentialPayWithTaxSecondAuditor_ua_S1F0A0_wrapped_reg",
-   "regular": 2137661,
+   "regular": 2137681,
    "state": 50739390,
-   "total": 52877051,
-   "old": 52877051,
+   "total": 52877071,
+   "old": 52877071,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -7832,10 +7832,10 @@
   },
   {
    "row": "sdk pqz_mtxConfidentialPayWithTaxSecondAuditor_ua_S1F0A0offchainhash_normal_reg",
-   "regular": 1728379,
+   "regular": 1728399,
    "state": 50739390,
-   "total": 52467769,
-   "old": 52467769,
+   "total": 52467789,
+   "old": 52467789,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -7912,10 +7912,10 @@
   },
   {
    "row": "sdk pqz_mtxConfidentialPayWithTaxSecondAuditor_ua_S1F0A1offchainhash_normal_reg",
-   "regular": 1795802,
+   "regular": 1795822,
    "state": 53554590,
-   "total": 55350392,
-   "old": 55350392,
+   "total": 55350412,
+   "old": 55350412,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": [
     "arbitrum-mainnet:total",
@@ -7952,10 +7952,10 @@
   },
   {
    "row": "sdk pqz_mtxConfidentialPayWithTaxSecondAuditor_ua_S1F1A0_normal_reg",
-   "regular": 2778312,
+   "regular": 2778332,
    "state": 74177460,
-   "total": 76955772,
-   "old": 76955772,
+   "total": 76955792,
+   "old": 76955792,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": [
     "block-60M:total",
@@ -7974,10 +7974,10 @@
   },
   {
    "row": "sdk pqz_mtxConfidentialPayWithTaxSecondAuditor_ua_S1F1A0_wrapped_reg",
-   "regular": 2778697,
+   "regular": 2778717,
    "state": 74177460,
-   "total": 76956157,
-   "old": 76956157,
+   "total": 76956177,
+   "old": 76956177,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": [
     "block-60M:total",
@@ -8040,10 +8040,10 @@
   },
   {
    "row": "sdk pqz_mtxConfidentialPayWithTaxSecondAuditor_ua_S1F1A1_normal_reg",
-   "regular": 2901641,
+   "regular": 2901661,
    "state": 79667100,
-   "total": 82568741,
-   "old": 82568741,
+   "total": 82568761,
+   "old": 82568761,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": [
     "block-60M:total",
@@ -8063,10 +8063,10 @@
   },
   {
    "row": "sdk pqz_mtxConfidentialPayWithTaxSecondAuditor_ua_S1F1A1_wrapped_reg",
-   "regular": 2902026,
+   "regular": 2902046,
    "state": 79667100,
-   "total": 82569126,
-   "old": 82569126,
+   "total": 82569146,
+   "old": 82569146,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": [
     "block-60M:total",
@@ -8109,10 +8109,10 @@
   },
   {
    "row": "sdk pqz_mtxConfidentialPayWithTaxSecondAuditor_ua_S1F1A1offchainhash_wrapped_reg",
-   "regular": 2270609,
+   "regular": 2270629,
    "state": 79667100,
-   "total": 81937709,
-   "old": 81937709,
+   "total": 81937729,
+   "old": 81937729,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": [
     "block-60M:total",
