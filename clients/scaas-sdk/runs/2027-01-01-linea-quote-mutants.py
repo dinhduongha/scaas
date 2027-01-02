@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""docs/clients/scaas-sdk.md#linea-local-quote: the mutants its text names, and three of the code's own, each killed by its test:
+"""docs/clients/scaas-sdk.md#linea-local-quote: the mutants its text names, and five of the code's own, each killed by its test:
 python3 clients/scaas-sdk/runs/2027-01-01-linea-quote-mutants.py check | run [name]"""
 
 import sys
@@ -17,9 +17,11 @@ RUN = "CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j
 # the lib tests at opt-level 0: their build is the largest of the crate
 SDK = f"cd clients/scaas-sdk && {RUN} --config profile.dev.package.scaas-sdk.opt-level=0 --features "
 CELL = "vault,account,wallet,pqz,pqz-set-n2304-kmax4096"
+ZETHER = "vault,account,wallet,zether,zether-anon,dex,admin,classical-roots,test-hooks"
 HEAD = f"cd clients/scaas-rpc && {RUN} --lib -- linea_costs_of_a_header"
 PACKED = "    Ok((bits.div_ceil(254) as u128).saturating_mul(32))\n"
 COMPARED = "map_or(true, |m| cost > m)"
+READ = "if row.raised.is_some() {\n                            // confirmed"
 MORE = "linea_priority(costs, size, whole).saturating_sub(priority);"
 
 
@@ -65,7 +67,11 @@ MUTANTS = [
     ),
     ("a non-zero rest accepted", [(RPC, "rest.iter().all(|b| *b == 0)", "(rest.len() == 19)")], HEAD),
     ("an unknown version read as 1", [(RPC, "let [1, f0,", "let [_, f0,")], HEAD),
-    ("an input above 262,144 bytes quoted", [(Q, "    if n > LINEA_INPUT {\n", "    if n > 2 * LINEA_INPUT {\n")], SIZE),
+    (
+        "an input above 262,144 bytes quoted",
+        [(Q, "    if n > LINEA_INPUT {\n", "    if n > 2 * LINEA_INPUT {\n")],
+        SIZE,
+    ),
     ("the comparison dropped", [(Q, COMPARED, "map_or(true, |_| false)")], WORD),
     ("the comparison dropped, a decrypting operation", [(Q, COMPARED, "map_or(true, |_| false)")], ABOVE),
     ("the comparison above or equal", [(Q, COMPARED, "map_or(true, |m| cost >= m)")], ABOVE),
@@ -98,8 +104,18 @@ MUTANTS = [
     ),
     (
         "the confirmed quote's stale nonce signed",
-        [(SU, "                        if again {\n", "                        if false {\n")],
+        [(SU, READ, READ.replace("row.raised.is_some()", "false"))],
         WORD,
+    ),
+    (
+        "the nonce of a gateway's row read when it was raised",
+        [(SU, READ, READ.replace("row.raised.is_some()", "again"))],
+        lib("linea_raise_of_a_gateways_row_is_signed_at_a_nonce_read_then"),
+    ),
+    (
+        "a row with a transaction taken as one without",
+        [(SU, "row.raised.is_some() && row.raw.is_none()", "row.raised.is_some()")],
+        f"{SDK}{ZETHER} --lib -- a_raise_for_a_second_account_leaves_the_first_ones_transaction",
     ),
 ]
 

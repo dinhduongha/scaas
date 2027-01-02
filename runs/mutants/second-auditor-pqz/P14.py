@@ -40,6 +40,13 @@ _got = _sdk14("--test confidential_pqz", "pqz_received_names_the_second_auditor"
 _receiver = _sdk14("--test confidential_second", "an_unregistered_receiver_is_refused_before_the_proof")
 _opening = _sdk14("--test confidential_pqz", "opening_holder::an_opening_debit_is_priced_by_its_own_row")
 _payout = _world14("paid_second::tests::a_payout_is_refused_by_name_before_its_proof")
+_decoys = _sdk14("--test confidential_second", "decoys_and_a_rebuild_keep_the_second_auditor_apart")
+_mode = _sdk14("--test confidential_second", "the_word_is_of_one_record_mode_and_batch")
+_taxword = _sdk14("--test confidential_second", "a_taxed_payment_is_shown_built_and_sent")
+_record = _world14("tax_pay::tests::a_record_that_names_another_second_auditor_is_not_believed")
+_payword = _world14("paid_second::tests::a_payouts_word_is_of_its_note_and_its_change")
+_WORD = "    let shown = reviewed(&named, &fields)?;\n"
+_TWORD = "            Some((n.ua, pqz_second::reviewed(n, &shown)?))\n"
 
 TASKS["P14"] = [
     (
@@ -255,5 +262,118 @@ TASKS["P14"] = [
         [(_GOT, "let leg = legs.iter().position(|l| l.0 == p.ua)?;", "let leg = 0;")],
         _got,
         _EQ,
+    ),
+    # whom a payment names, and the word it takes
+    (
+        "the-second-auditor-drawn-as-a-decoy",
+        [(_OF, "&pays, r.decoys, &[named.ua])", "&pays, r.decoys, &[])")],
+        _decoys,
+        _EQ,
+    ),
+    (
+        "the-record-believed-against-the-rows-choice",
+        [(f"{_POOL14}/owed.rs", "        if !same {\n", "        if false {\n")],
+        _record,
+        "another",
+    ),
+    (
+        "the-record-believed-against-the-payments-choice",
+        [(f"{_POOL14}/tax_pay.rs", "if s.second.map(|ua| (ua, pay_id)) != named {", "if false {")],
+        _record,
+        "another",
+    ),
+    (
+        "a-taxed-payment-by-any-word",
+        [
+            (
+                _TAX14,
+                _TWORD,
+                "            let n = second_shared::Named { confirm: None, ..n.clone() };\n"
+                "            Some((n.ua, pqz_second::reviewed(&n, &shown)?))\n",
+            ),
+            (_TAX14, "use super::second_shared::{", "use super::second_shared::{self, "),
+        ],
+        _taxword,
+        _EQ,
+    ),
+    (
+        "a-record-mode-outside-the-word",
+        [
+            (
+                _OF,
+                "    fields.push(record_mode(commit));\n" + _WORD,
+                _WORD.replace("let shown", "let mut shown") + "    shown.fields.push(record_mode(commit));\n",
+            )
+        ],
+        _mode,
+        f"{_EQ}: compact",
+    ),
+    (
+        "a-batch-outside-the-word",
+        [
+            (_OF, '        own("payment.batch", batch.to_string()),\n', ""),
+            (
+                _OF,
+                _WORD,
+                _WORD.replace("let shown", "let mut shown")
+                + '    shown.fields.push(own("payment.batch", batch.to_string()));\n',
+            ),
+        ],
+        _mode,
+        f"{_EQ}: another batch",
+    ),
+    (
+        "a-taxed-record-mode-outside-the-word",
+        [
+            (
+                _TAX14,
+                "            shown.push(pqz_second::record_mode(form.memo));\n" + _TWORD,
+                """\
+            let mut of = pqz_second::reviewed(n, &shown)?;
+            of.fields.push(pqz_second::record_mode(form.memo));
+            Some((n.ua, of))
+""",
+            ),
+        ],
+        _taxword,
+        _EQ,
+    ),
+    (
+        "a-payouts-word-without-its-note",
+        [
+            (
+                f"{_POOL14}/spend.rs",
+                """\
+                PqzAnonNoteId::Deposit { deposit_no } => format!("deposit {deposit_no}"),
+                PqzAnonNoteId::Leaf { index } => format!("leaf {index}"),
+            },
+        ),
+        line("note.position", &r.position.to_string()),
+""",
+                """\
+                _ => "one of them".to_owned(),
+            },
+        ),
+""",
+            )
+        ],
+        _payword,
+        f"{_EQ}: another note",
+    ),
+    (
+        "a-payouts-word-without-its-payee",
+        [
+            (
+                f"{_POOL14}/spend.rs",
+                "    out.extend(change(r, rest));\n    out\n",
+                """\
+    out.push(line("change", &rest.to_string()));
+    out.push(line("payee", "self"));
+    out
+""",
+            )
+        ],
+        _payword,
+        f"{_EQ}: another payee",
     ),
 ]
