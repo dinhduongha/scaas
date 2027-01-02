@@ -111,6 +111,13 @@
       "reason": "a stub server's answer: no chain behind it"
     },
     {
+      "path": "clients/scaas-sdk/tests/confidential_pqz.rs",
+      "line": "assert!(!asked.contains(\"eth_sendRawTransaction\"), \"{offchain}\");",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "a test over the fake chain: the name of the send method it asserts the chain never saw"
+    },
+    {
       "path": "clients/scaas-sdk/tests/public_wraps.rs",
       "line": "\"eth_sendRawTransaction\" => {",
       "count": 2,

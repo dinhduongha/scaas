@@ -7,7 +7,62 @@ import '../../../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
+
+/// A hidden fee that does not fit the connected chain where a public one does (SAU-0070): refused, never replaced. The payment with
+/// the public fee is built only when the caller asks for that one.
+class HiddenFeeFit {
+  /// the payment as asked, with the chain's limits; what fits is `WithoutHiddenFee`
+  final TaxFit hidden;
+
+  /// the same payment with a public fee in its place
+  final BigInt publicRegularGas;
+  final BigInt publicTotalGas;
+
+  const HiddenFeeFit({
+    required this.hidden,
+    required this.publicRegularGas,
+    required this.publicTotalGas,
+  });
+
+  static Future<HiddenFeeFit> default_() =>
+      ScaasSdk.instance.api.scaasSdkTaxFitHiddenFeeFitDefault();
+
+  @override
+  int get hashCode =>
+      hidden.hashCode ^ publicRegularGas.hashCode ^ publicTotalGas.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HiddenFeeFit &&
+          runtimeType == other.runtimeType &&
+          hidden == other.hidden &&
+          publicRegularGas == other.publicRegularGas &&
+          publicTotalGas == other.publicTotalGas;
+}
+
+/// The payees of a payment with both auditors and how many the token takes in one (`secondAuditorBothMaxPayees()`).
+class PayeesOverCap {
+  final BigInt payees;
+  final BigInt cap;
+
+  const PayeesOverCap({required this.payees, required this.cap});
+
+  static Future<PayeesOverCap> default_() =>
+      ScaasSdk.instance.api.scaasSdkTaxFitPayeesOverCapDefault();
+
+  @override
+  int get hashCode => payees.hashCode ^ cap.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PayeesOverCap &&
+          runtimeType == other.runtimeType &&
+          payees == other.payees &&
+          cap == other.cap;
+}
 
 /// Why a payment does not fit: its two figures, the chain's two limits (`regular_cap` `None`: the chain names none) and what
 /// would fit.
@@ -27,6 +82,9 @@ class TaxFit {
     required this.blockGasLimit,
     required this.fits,
   });
+
+  static Future<TaxFit> default_() =>
+      ScaasSdk.instance.api.scaasSdkTaxFitTaxFitDefault();
 
   @override
   int get hashCode =>

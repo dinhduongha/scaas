@@ -1418,6 +1418,32 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzScopedKeyReview dco_decode_box_autoadd_pqz_scoped_key_review(dynamic raw);
 
   @protected
+  PqzSecondAuditor dco_decode_box_autoadd_pqz_second_auditor(dynamic raw);
+
+  @protected
+  PqzSecondAuditorDisclosureRequest
+  dco_decode_box_autoadd_pqz_second_auditor_disclosure_request(dynamic raw);
+
+  @protected
+  PqzSecondAuditorListRequest
+  dco_decode_box_autoadd_pqz_second_auditor_list_request(dynamic raw);
+
+  @protected
+  PqzSecondAuditorOf dco_decode_box_autoadd_pqz_second_auditor_of(dynamic raw);
+
+  @protected
+  PqzSecondAuditorPayer dco_decode_box_autoadd_pqz_second_auditor_payer(
+    dynamic raw,
+  );
+
+  @protected
+  PqzSecondAuditorReadRequest
+  dco_decode_box_autoadd_pqz_second_auditor_read_request(dynamic raw);
+
+  @protected
+  PqzSecondReview dco_decode_box_autoadd_pqz_second_review(dynamic raw);
+
+  @protected
   PqzShield dco_decode_box_autoadd_pqz_shield(dynamic raw);
 
   @protected
@@ -2199,6 +2225,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Generate dco_decode_generate(dynamic raw);
 
   @protected
+  HiddenFeeFit dco_decode_hidden_fee_fit(dynamic raw);
+
+  @protected
   HiddenMatch dco_decode_hidden_match(dynamic raw);
 
   @protected
@@ -2434,6 +2463,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   List<PqzReceived> dco_decode_list_pqz_received(dynamic raw);
+
+  @protected
+  List<PqzSecondAuditorEntry> dco_decode_list_pqz_second_auditor_entry(
+    dynamic raw,
+  );
 
   @protected
   List<PqzShieldPayer> dco_decode_list_pqz_shield_payer(dynamic raw);
@@ -2835,6 +2869,22 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzReceivedTax? dco_decode_opt_box_autoadd_pqz_received_tax(dynamic raw);
 
   @protected
+  PqzSecondAuditor? dco_decode_opt_box_autoadd_pqz_second_auditor(dynamic raw);
+
+  @protected
+  PqzSecondAuditorOf? dco_decode_opt_box_autoadd_pqz_second_auditor_of(
+    dynamic raw,
+  );
+
+  @protected
+  PqzSecondAuditorPayer? dco_decode_opt_box_autoadd_pqz_second_auditor_payer(
+    dynamic raw,
+  );
+
+  @protected
+  PqzSecondReview? dco_decode_opt_box_autoadd_pqz_second_review(dynamic raw);
+
+  @protected
   PqzTaxSentAmounts? dco_decode_opt_box_autoadd_pqz_tax_sent_amounts(
     dynamic raw,
   );
@@ -2991,6 +3041,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PayeeFee dco_decode_payee_fee(dynamic raw);
+
+  @protected
+  PayeesOverCap dco_decode_payees_over_cap(dynamic raw);
 
   @protected
   PayerAuth dco_decode_payer_auth(dynamic raw);
@@ -3281,6 +3334,52 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzScopedKeyReview dco_decode_pqz_scoped_key_review(dynamic raw);
 
   @protected
+  PqzSecondAuditor dco_decode_pqz_second_auditor(dynamic raw);
+
+  @protected
+  PqzSecondAuditorDisclosure dco_decode_pqz_second_auditor_disclosure(
+    dynamic raw,
+  );
+
+  @protected
+  PqzSecondAuditorDisclosureRequest
+  dco_decode_pqz_second_auditor_disclosure_request(dynamic raw);
+
+  @protected
+  PqzSecondAuditorEntry dco_decode_pqz_second_auditor_entry(dynamic raw);
+
+  @protected
+  PqzSecondAuditorForm dco_decode_pqz_second_auditor_form(dynamic raw);
+
+  @protected
+  PqzSecondAuditorList dco_decode_pqz_second_auditor_list(dynamic raw);
+
+  @protected
+  PqzSecondAuditorListRequest dco_decode_pqz_second_auditor_list_request(
+    dynamic raw,
+  );
+
+  @protected
+  PqzSecondAuditorOf dco_decode_pqz_second_auditor_of(dynamic raw);
+
+  @protected
+  PqzSecondAuditorPayer dco_decode_pqz_second_auditor_payer(dynamic raw);
+
+  @protected
+  PqzSecondAuditorPlace dco_decode_pqz_second_auditor_place(dynamic raw);
+
+  @protected
+  PqzSecondAuditorRead dco_decode_pqz_second_auditor_read(dynamic raw);
+
+  @protected
+  PqzSecondAuditorReadRequest dco_decode_pqz_second_auditor_read_request(
+    dynamic raw,
+  );
+
+  @protected
+  PqzSecondReview dco_decode_pqz_second_review(dynamic raw);
+
+  @protected
   PqzShield dco_decode_pqz_shield(dynamic raw);
 
   @protected
@@ -3447,6 +3546,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   SePublic dco_decode_se_public(dynamic raw);
+
+  @protected
+  SecondAuditorNoKey dco_decode_second_auditor_no_key(dynamic raw);
 
   @protected
   SeedInfo dco_decode_seed_info(dynamic raw);
@@ -5514,6 +5616,44 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzSecondAuditor sse_decode_box_autoadd_pqz_second_auditor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorDisclosureRequest
+  sse_decode_box_autoadd_pqz_second_auditor_disclosure_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorListRequest
+  sse_decode_box_autoadd_pqz_second_auditor_list_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorOf sse_decode_box_autoadd_pqz_second_auditor_of(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorPayer sse_decode_box_autoadd_pqz_second_auditor_payer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorReadRequest
+  sse_decode_box_autoadd_pqz_second_auditor_read_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondReview sse_decode_box_autoadd_pqz_second_review(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzShield sse_decode_box_autoadd_pqz_shield(SseDeserializer deserializer);
 
   @protected
@@ -6515,6 +6655,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Generate sse_decode_generate(SseDeserializer deserializer);
 
   @protected
+  HiddenFeeFit sse_decode_hidden_fee_fit(SseDeserializer deserializer);
+
+  @protected
   HiddenMatch sse_decode_hidden_match(SseDeserializer deserializer);
 
   @protected
@@ -6790,6 +6933,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   List<PqzReceived> sse_decode_list_pqz_received(SseDeserializer deserializer);
+
+  @protected
+  List<PqzSecondAuditorEntry> sse_decode_list_pqz_second_auditor_entry(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<PqzShieldPayer> sse_decode_list_pqz_shield_payer(
@@ -7307,6 +7455,26 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzSecondAuditor? sse_decode_opt_box_autoadd_pqz_second_auditor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorOf? sse_decode_opt_box_autoadd_pqz_second_auditor_of(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorPayer? sse_decode_opt_box_autoadd_pqz_second_auditor_payer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondReview? sse_decode_opt_box_autoadd_pqz_second_review(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzTaxSentAmounts? sse_decode_opt_box_autoadd_pqz_tax_sent_amounts(
     SseDeserializer deserializer,
   );
@@ -7499,6 +7667,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PayeeFee sse_decode_payee_fee(SseDeserializer deserializer);
+
+  @protected
+  PayeesOverCap sse_decode_payees_over_cap(SseDeserializer deserializer);
 
   @protected
   PayerAuth sse_decode_payer_auth(SseDeserializer deserializer);
@@ -7857,6 +8028,68 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzSecondAuditor sse_decode_pqz_second_auditor(SseDeserializer deserializer);
+
+  @protected
+  PqzSecondAuditorDisclosure sse_decode_pqz_second_auditor_disclosure(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorDisclosureRequest
+  sse_decode_pqz_second_auditor_disclosure_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorEntry sse_decode_pqz_second_auditor_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorForm sse_decode_pqz_second_auditor_form(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorList sse_decode_pqz_second_auditor_list(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorListRequest sse_decode_pqz_second_auditor_list_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorOf sse_decode_pqz_second_auditor_of(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorPayer sse_decode_pqz_second_auditor_payer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorPlace sse_decode_pqz_second_auditor_place(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorRead sse_decode_pqz_second_auditor_read(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondAuditorReadRequest sse_decode_pqz_second_auditor_read_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzSecondReview sse_decode_pqz_second_review(SseDeserializer deserializer);
+
+  @protected
   PqzShield sse_decode_pqz_shield(SseDeserializer deserializer);
 
   @protected
@@ -8045,6 +8278,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   SePublic sse_decode_se_public(SseDeserializer deserializer);
+
+  @protected
+  SecondAuditorNoKey sse_decode_second_auditor_no_key(
+    SseDeserializer deserializer,
+  );
 
   @protected
   SeedInfo sse_decode_seed_info(SseDeserializer deserializer);
@@ -10698,6 +10936,48 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_pqz_second_auditor(
+    PqzSecondAuditor self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_second_auditor_disclosure_request(
+    PqzSecondAuditorDisclosureRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_second_auditor_list_request(
+    PqzSecondAuditorListRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_second_auditor_of(
+    PqzSecondAuditorOf self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_second_auditor_payer(
+    PqzSecondAuditorPayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_second_auditor_read_request(
+    PqzSecondAuditorReadRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_second_review(
+    PqzSecondReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_pqz_shield(
     PqzShield self,
     SseSerializer serializer,
@@ -11952,6 +12232,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_generate(Generate self, SseSerializer serializer);
 
   @protected
+  void sse_encode_hidden_fee_fit(HiddenFeeFit self, SseSerializer serializer);
+
+  @protected
   void sse_encode_hidden_match(HiddenMatch self, SseSerializer serializer);
 
   @protected
@@ -12306,6 +12589,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_list_pqz_received(
     List<PqzReceived> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_second_auditor_entry(
+    List<PqzSecondAuditorEntry> self,
     SseSerializer serializer,
   );
 
@@ -12953,6 +13242,30 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_pqz_second_auditor(
+    PqzSecondAuditor? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_second_auditor_of(
+    PqzSecondAuditorOf? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_second_auditor_payer(
+    PqzSecondAuditorPayer? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_second_review(
+    PqzSecondReview? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_pqz_tax_sent_amounts(
     PqzTaxSentAmounts? self,
     SseSerializer serializer,
@@ -13185,6 +13498,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_payee_fee(PayeeFee self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_payees_over_cap(PayeesOverCap self, SseSerializer serializer);
 
   @protected
   void sse_encode_payer_auth(PayerAuth self, SseSerializer serializer);
@@ -13676,6 +13992,84 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_pqz_second_auditor(
+    PqzSecondAuditor self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_auditor_disclosure(
+    PqzSecondAuditorDisclosure self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_auditor_disclosure_request(
+    PqzSecondAuditorDisclosureRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_auditor_entry(
+    PqzSecondAuditorEntry self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_auditor_form(
+    PqzSecondAuditorForm self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_auditor_list(
+    PqzSecondAuditorList self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_auditor_list_request(
+    PqzSecondAuditorListRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_auditor_of(
+    PqzSecondAuditorOf self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_auditor_payer(
+    PqzSecondAuditorPayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_auditor_place(
+    PqzSecondAuditorPlace self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_auditor_read(
+    PqzSecondAuditorRead self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_auditor_read_request(
+    PqzSecondAuditorReadRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_second_review(
+    PqzSecondReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_pqz_shield(PqzShield self, SseSerializer serializer);
 
   @protected
@@ -13911,6 +14305,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_se_public(SePublic self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_second_auditor_no_key(
+    SecondAuditorNoKey self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_seed_info(SeedInfo self, SseSerializer serializer);

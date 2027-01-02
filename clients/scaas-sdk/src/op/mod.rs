@@ -33,7 +33,7 @@ pub(crate) use prepared::{domain_name, field, Draft, ExpectFn};
 #[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) use prepared::{envelope, Kept, Reads};
 pub use prepared::{Prepared, ReviewField, Source};
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use quote::Limits;
 pub use quote::{SubmitPath, SubmitQuote};
 pub use row::GasFrom;

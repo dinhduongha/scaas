@@ -7,12 +7,12 @@
 //! without its row saves nothing.
 //!
 //! The answer is the payer's early one and guards nothing: the node reads the chain itself at send time. UNAUDITED.
-use super::zether_second::{over, HiddenFeeFit};
+use super::second_shared::over;
 use super::zether_tax_read::Occupied;
 use crate::config::PAID_LEGS;
 use crate::op::gas::{self, OpGas};
 use crate::op::Limits;
-use crate::tax::fit::{decide, within, TaxFit, TaxFitOffer};
+use crate::tax::fit::{decide, within, HiddenFeeFit, TaxFit, TaxFitOffer};
 use crate::{ChainProfile, Sdk, SdkError};
 use scaas_ua::tax::TaxClass;
 use zether_prover::tax::Block;

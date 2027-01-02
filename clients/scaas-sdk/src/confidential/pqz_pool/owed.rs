@@ -14,6 +14,7 @@ use super::keys::{Current, Got, KeySpace, Keys};
 use super::lines::Words;
 use super::ops::{Class, End, Ends, Tx};
 use super::pages::{el, node_fault, step_a, token_json, El, Reader, Spend, KIND_SECOND_STEP_A};
+use super::paid_second::{self as second, Paid, StepB};
 use super::price::{fresh_slots, Later};
 use super::public::{finish, line, At, Built, Place};
 use super::relay::{child_bound, continues, next, said, Ask, Continues, Exit, Next, Offer, Priced};
@@ -29,8 +30,9 @@ use crate::op::{
     addr20, evm, final_block, hex, state, unhex, KeyRef, Op, Prepared, ReviewField, NATIVE_EVM,
 };
 use crate::{Sdk, SdkError};
-use alloy::primitives::Address;
+use alloy::primitives::{Address, B256};
 use scaas_rpc::pool::BlockChoice;
+use scaas_ua::facade::pqz_pool::{PqzPoolDomain, PqzPoolSender, PqzPoolToken};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -121,11 +123,6 @@ struct Parent {
 
 fn digest(e: El) -> Value {
     hex(e.as_slice()).into()
-}
-
-/// Whether the link of `s` is still owed.
-fn unlinked(s: &Spend) -> bool {
-    el(&s.link.linkCommit) != El::ZERO && !s.link.linked
 }
 
 impl Parent {
@@ -255,24 +252,61 @@ pub(super) enum Finish<'a> {
     Taxed(&'a crate::confidential::tax_read::Kept),
 }
 
-/// The operation of this install on the note whose spend goes by `key`.
-pub(super) async fn tries_of(
+/// This install's rows on the note whose spend goes by `key`.
+async fn rows_on(
     sdk: &Arc<Sdk>,
     (chain, token): (&str, &[u8; 20]),
     key: W,
-) -> Result<Option<Tries>, SdkError> {
+) -> Result<Vec<state::Row>, SdkError> {
     let of_key = |p: &super::ops::PoolRow| match &p.ends {
         Ends::FirstSpend { key: k, .. } | Ends::Continuation { key: k, .. } => *k == key,
         _ => false,
     };
-    let rows = state::rows(sdk).await?;
+    let mut rows = state::rows(sdk).await?;
     let token = hex(token);
-    let own = rows
-        .iter()
-        .filter(|x| x.chain == chain && x.contract.eq_ignore_ascii_case(&token));
-    let own = own
-        .filter_map(|x| x.pqz_pool.as_ref())
-        .filter(|p| of_key(p));
+    rows.retain(|x| {
+        let here = x.chain == chain && x.contract.eq_ignore_ascii_case(&token);
+        here && x.pqz_pool.as_ref().is_some_and(of_key)
+    });
+    Ok(rows)
+}
+
+/// `node_fault` where the record `s` of a first spend names `named` as its second auditor and its reference, and the one this install
+/// made it by names another or none: an answer no landing can have left, and what follows would be sealed to a key the node chose. An
+/// attempt is the record's by its salt or by its amount's memo, which a row that ended still has: a record with neither opens nothing.
+pub(super) async fn as_chosen(
+    sdk: &Arc<Sdk>,
+    of: (&str, &[u8; 20]),
+    (key, s): (W, &Spend),
+    named: Option<(W, W)>,
+) -> Result<(), SdkError> {
+    for r in rows_on(sdk, of, key).await? {
+        let first = |p: &super::ops::PoolRow| matches!(p.ends, Ends::FirstSpend { .. });
+        let m = &r.message;
+        let is = |k: &str, v: &[u8]| field(m, k).is_ok_and(|x| x == v);
+        let its = is("salt", s.nullifier.salt.as_slice()) || is("wMemo", s.stepA.wMemo.as_slice());
+        if !r.pqz_pool.as_ref().is_some_and(first) || !its {
+            continue;
+        }
+        let same = match named {
+            Some((ua, pay_id)) => is("secondAuditorUA", &ua) && is("payId", &pay_id),
+            None => m.get("secondAuditorUA").is_none(),
+        };
+        if !same {
+            return Err(node_fault());
+        }
+    }
+    Ok(())
+}
+
+/// The operation of this install on the note whose spend goes by `key`.
+pub(super) async fn tries_of(
+    sdk: &Arc<Sdk>,
+    of: (&str, &[u8; 20]),
+    key: W,
+) -> Result<Option<Tries>, SdkError> {
+    let rows = rows_on(sdk, of, key).await?;
+    let own = rows.iter().filter_map(|x| x.pqz_pool.as_ref());
     let groups: BTreeSet<&str> = own.map(|p| p.group.as_str()).collect();
     let mut tries: Option<(u8, Tries)> = None;
     for g in groups {
@@ -292,6 +326,22 @@ pub(super) async fn tries_of(
         }
     }
     Ok(tries.map(|(_, t)| t))
+}
+
+/// The second auditor and the reference that the first spend of `tries` still out was built with, as it is kept with that attempt.
+async fn chosen(sdk: &Arc<Sdk>, tries: Option<&Tries>) -> Result<Option<(W, W)>, SdkError> {
+    let Some(a) = tries.and_then(out_of) else {
+        return Ok(None);
+    };
+    let second = kept(sdk, &a.row).await?.and_then(|c| c.ask.second_auditor);
+    let named = second.map(|s| s.named(true)).transpose()?;
+    Ok(named.map(|n| (n.ua, n.pay_id)))
+}
+
+/// The last first spend of `t` that may be on the chain.
+fn out_of(t: &Tries) -> Option<&super::tries::Attempt> {
+    let mut all = t.all.iter().rev().filter(|a| a.tried.tx == Tx::First);
+    all.find(|a| !matches!(a.tried.end, End::Expired | End::Consumed(_)))
 }
 
 /// Who sends the continuation `tx` of the fixed `fee`, and whether a gateway does; the fee no relayer takes ends the call by its exits.
@@ -423,24 +473,37 @@ pub(super) async fn owed(
     }
     // the operation it belongs to, where this install made its first spend
     let tries = tries_of(sdk, (&r.chain, &at.token), key).await?;
-
-    // --- no request from here (CLI-SDK-0010): a note or a memo that does not open asks what one that opens does ---
     let token = token_json(&reader_, &seen.facts);
     let w = Words::new(&on.who, (&pages, &st.held, &seen.facts), token.clone());
+    // whom its step A named: by its public record, which is this install's own choice where it made that step, or by that choice before
+    // a scan has the record
+    let recorded = st.held.second.get(&B256::from(key));
+    let recorded = recorded.map(|s| (s.secondAuditorUA.0, s.payId.0));
+    let named = match w.spend(&nf)? {
+        Some(s) => {
+            as_chosen(sdk, (&r.chain, &at.token), (key, s), recorded).await?;
+            recorded
+        }
+        None => chosen(sdk, tries.as_ref()).await?,
+    };
+    let second_key = match named {
+        Some((ua, _)) => reader_.second_key(ua).await?.0,
+        None => None,
+    };
+
+    // --- no request from here (CLI-SDK-0010): a note or a memo that does not open asks what one that opens does ---
     let auditors = &seen.facts.auditors;
     // this wallet's own row of a first spend that no committed scan has
     let mut out = None;
     let mut parent = match w.spend(&nf)? {
-        // a step B with the second auditor its step A named: owed, and this release does not build it
-        Some(s) if s.nullifier.kind == KIND_SECOND_STEP_A && !s.stepA.consumed && !unlinked(s) => {
-            return Err(SdkError::PoolReleaseUnsupported)
+        // the pages hold whom such a step A named, with its record
+        Some(s) if s.nullifier.kind == KIND_SECOND_STEP_A && named.is_none() => {
+            return Err(node_fault())
         }
         Some(s) => Parent::of(s, &nf, auditors),
         None => {
             let t = tries.as_ref().ok_or(SdkError::Argument)?;
-            let mut all = t.all.iter().rev().filter(|a| a.tried.tx == Tx::First);
-            let a = all.find(|a| !matches!(a.tried.end, End::Expired | End::Consumed(_)));
-            let row = &a.ok_or(SdkError::Argument)?.row;
+            let row = &out_of(t).ok_or(SdkError::Argument)?.row;
             let until = row.pqz_pool.as_ref().and_then(|p| p.until);
             let active = tip.reader.as_ref().map(|a| a.0);
             out = Some(row);
@@ -455,7 +518,12 @@ pub(super) async fn owed(
         (None, None) if parent.sent => return Ok(PqzAnonOwed::Waits),
         (None, None) => None,
     };
-    let modes = modes_of(&t);
+    // a step B names the second auditor of its step A, a link none
+    let named = named.filter(|_| matches!(owes, Some((Tx::StepB, _))));
+    let modes = match named.is_some() {
+        true => second::modes(modes_of(&t))?,
+        false => modes_of(&t),
+    };
     if let Some((tx, fee)) = owes {
         if matches!((&finish_by, tx), (Finish::Taxed(_), Tx::StepB)) {
             return Ok(PqzAnonOwed::Waits);
@@ -538,7 +606,7 @@ pub(super) async fn owed(
                         return Err(SdkError::TaxReadUnconfirmed);
                     }
                 }
-                Some(reader(ua, &k)?)
+                Some((*ua, k))
             }
             None => return Ok(PqzAnonOwed::Waits),
         },
@@ -551,9 +619,10 @@ pub(super) async fn owed(
         "record": {"nullifier": parent.nullifier, "salt": parent.salt},
         "sender": {"relayer": hex(&o.relayer), "feeRecipient": hex(&o.fee_recipient), "validUntilBlock": until},
     });
-    if let Some(a) = auditor {
-        set(&mut body, "auditor", a)?;
+    if let Some((ua, k)) = &auditor {
+        set(&mut body, "auditor", reader(ua, k)?)?;
     }
+    let mut payee = None;
     let record = body.get_mut("record").ok_or(SdkError::Internal)?;
     let (call, name) = match tx {
         Tx::Link => {
@@ -569,13 +638,18 @@ pub(super) async fn owed(
             }
             // the amount is the record's own memo's, which `scaas-ua` holds to its commitment
             let to = match &parent.request {
-                Some(q) => json!({"request": pay_to(&w, &t.token, &tip, q).await?.0}),
+                Some(q) => Ok(pay_to(&w, &t.token, &tip, q).await?.0),
                 None => match held(&st.keys, space, &to, tip.opening) {
-                    Some(k) => json!({"registered": reader(&to, &k)?}),
+                    Some(k) => Err((to, k)),
                     None => return Ok(PqzAnonOwed::Waits),
                 },
             };
-            set(&mut body, "to", to)?;
+            let of = match &to {
+                Ok(q) => json!({ "request": q }),
+                Err((ua, k)) => json!({"registered": reader(ua, k)?}),
+            };
+            set(&mut body, "to", of)?;
+            payee = Some(to);
             ("poolWithdrawStepB", "PqzPoolWithdrawStepB")
         }
     };
@@ -592,17 +666,53 @@ pub(super) async fn owed(
     let n = tries.as_ref().map_or(0, |t| t.count(tx));
     let group = tries.map(|t| t.id);
     drop(w);
+    let paid = named.map(|n| Paid::of(&tip, n, second_key)).transpose()?;
+    if let Some(c) = &paid {
+        let to = parent.to.ok_or_else(node_fault)?;
+        second::apart(&c.ua, &to, auditor.as_ref().map(|a| &a.0))?;
+    }
     drop((pages, st));
     super::public::room(sdk, 1).await?;
-    let built = prove(sdk, h, call, body).await?;
+    let told = paid.as_ref().map(|c| c.told(&tip, false)).transpose()?;
+    let built = match paid {
+        None => prove(sdk, h, call, body).await?,
+        Some(c) => {
+            let step = StepB {
+                token: PqzPoolToken::read(&token)?,
+                domain: PqzPoolDomain {
+                    contract: at.token,
+                    chain_id: at.chain_id,
+                    chain_uid: at.chain_uid,
+                },
+                rules: second::rules(&tip),
+                record: second::landed(body.get("record").ok_or(SdkError::Internal)?)?,
+                to: payee.ok_or(SdkError::Internal)?,
+                auditor,
+                sender: PqzPoolSender {
+                    relayer: o.relayer,
+                    fee_recipient: o.fee_recipient,
+                    valid_until_block: until,
+                },
+            };
+            second::step_b(sdk, h, step, c).await?
+        }
+    };
     let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
     let op = of("op")?;
     let args = match tx {
         Tx::Link => json!({"l": op.clone(), "link": {"u": of("u")?, "v": of("v")?},
             "proof": of("proof")?, "pqzVerdict": no_verdict()}),
         _ => {
-            json!({"b": op.clone(), "out": of("out")?, "proof": of("proof")?, "pqzVerdict": no_verdict()})
+            let mut args = json!({"b": op.clone(), "out": of("out")?, "proof": of("proof")?, "pqzVerdict": no_verdict()});
+            if told.is_some() {
+                set(&mut args, "a", of("a")?)?;
+            }
+            args
         }
+    };
+    let name = match told.is_some() {
+        true => "PqzPoolWithdrawStepBSecondAuditor",
+        false => name,
     };
     let entry = match tx {
         Tx::Link => Entry::Link,
@@ -621,6 +731,10 @@ pub(super) async fn owed(
             },
         ),
     ];
+    // who it is for is shown again; what the pool costs was confirmed before its step A
+    let past = ["secondAuditor.cost", "secondAuditor.private"];
+    let of_second = told.iter().flatten();
+    review.extend(of_second.filter(|f| !past.contains(&&*f.name)).cloned());
     if unknown {
         review.push(line("warning.origin_unknown", ORIGIN_UNKNOWN));
     }
@@ -633,14 +747,14 @@ pub(super) async fn owed(
         ));
     }
     let (subject, by) = party(!door, &o.relayer, &to, &r)?;
-    let of_entry = (entry.name(), &args);
+    let of_entry = (entry.called(&modes), &args);
     let verdict = verdict((&at, &t), of_entry, &built, (&subject, Some(by)), Some(&to))?;
     let prepared = finish(Built {
         at: &at,
         name,
         class: Class::Continuation,
+        message: second::message(op, &args)?,
         args,
-        message: op,
         signer,
         kind: NATIVE_EVM,
         reads,
@@ -650,6 +764,7 @@ pub(super) async fn owed(
             key,
             event: match tx {
                 Tx::Link => 4,
+                _ if modes.second => 8,
                 _ => 5,
             },
         },

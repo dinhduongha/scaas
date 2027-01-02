@@ -2047,6 +2047,64 @@ async fn own_account_resend() {
     assert_eq!((now.0, &now.1, now.2), (before.0, &before.1, before.2));
 }
 
+/// docs/clients/scaas-sdk.md#linea-local-quote: a cost that rose for a second own account leaves the first one's transaction what the row
+/// has. It is sent again by a restart's `resume` and by that account's own resend, the same bytes and no second transaction of it; the
+/// second account sends its own once it confirmed the new quote.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_raise_for_a_second_account_leaves_the_first_ones_transaction() {
+    let linea = |p: &mut crate::ChainProfile| p.l1_fee = Some(crate::L1Fee::Linea);
+    let s = Pass::alone("lineage_bundle", linea).await;
+    let c = &s.d.r.c;
+    let asks = |n| c.lock().unwrap().linea = Some(fake_chain::linea_asks(n));
+    c.lock().unwrap().extra_data = fake_chain::linea_header();
+    asks(1_000);
+    let p = s.own(ask(false, 30), 0, Some(0), |_| ()).await.unwrap();
+    let (first, link0, a0) = by_own(&s, &p, 0).await;
+    // a quote of its shape by the other account
+    let payer = payer_at(&s.d, 1);
+    let a1 = crate::op::quote::payer_address(s.sdk(), &payer).unwrap();
+    let link1 = ConfirmPayerLink {
+        payer: a1.to_string(),
+    };
+    let a1 = format!("{a1:#x}");
+    let q = SubmitQuote {
+        path: SubmitPath::SelfRelay { payer },
+        payer: Some(a1.clone()),
+        ..first.clone()
+    };
+    let op = s.sdk().op();
+    let id = op.submit_linked(p, first.clone(), link0.clone()).await;
+    let id = id.unwrap();
+    let was = state::when(s.sdk(), &id, |r| r.state == "sent").await;
+    let cost: u128 = q.max_cost.parse().unwrap();
+    asks(cost / u128::from(q.gas_limit) + 1);
+    let r = op.resend_linked(id.clone(), q, link1.clone(), None).await;
+    let Err(SdkError::QuoteRaised(new)) = r else {
+        panic!("{r:?}");
+    };
+    let now = state::row(s.sdk(), &id).await.unwrap();
+    assert!(now.raised.is_some());
+    assert_eq!((&now.raw, &now.payer), (&was.raw, &Some(a0)));
+    // cut before its send was answered
+    let mut cut = now;
+    (cut.state, cut.detail) = ("signed".into(), "Signed".into());
+    state::force(s.sdk(), &cut).await.unwrap();
+    let sent = |n: usize| c.lock().unwrap().sent.get(n).cloned();
+    assert_eq!(op.resume().await.unwrap(), 1);
+    state::when(s.sdk(), &id, |r| r.state == "sent").await;
+    assert_eq!(sent(1), sent(0), "its own bytes");
+    op.resend_linked(id.clone(), first, link0, None)
+        .await
+        .unwrap();
+    assert_eq!(sent(2), sent(0), "the same again");
+    op.resend_linked(id.clone(), *new, link1, None)
+        .await
+        .unwrap();
+    let to = |r: &state::Row| r.payer.as_ref() == Some(&a1) && r.state == "sent";
+    state::when(s.sdk(), &id, to).await;
+    assert_ne!(sent(3).unwrap(), sent(0).unwrap());
+}
+
 /// (8): with no gas row the proof is made and the own account's quote refuses, zero sends; a row above a cap refuses before the scan.
 #[tokio::test(flavor = "multi_thread")]
 async fn own_account_gas() {

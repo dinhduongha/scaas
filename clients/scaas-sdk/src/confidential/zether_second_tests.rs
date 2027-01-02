@@ -789,6 +789,16 @@ async fn second_tax_shown_built_and_read() {
     };
     assert_eq!(form.calldata(), unsigned_len(&p));
     assert_eq!(p.t.gas_variants.get().unwrap(), &[form.variant()]);
+    // a gateway's job names C and carries the copy nobody signs
+    let (o, path) = (t.s.op(), SubmitPath::Gateway);
+    let q = o.quote(p.clone(), path).await.unwrap();
+    o.submit(p.clone(), q).await.unwrap();
+    let job = posted(c).await;
+    assert_eq!(job["entry"], TAXED);
+    for (k, of) in [("secondAuditorUA", &p.t.message), ("cAud2", &p.t.extra)] {
+        assert_eq!(job["args"][k], of[k], "{k}");
+        assert!(!of[k].is_null(), "{k}");
+    }
 
     let of = land_second(c, &p, &[SELLER, TAX]);
     let cf = t.s.confidential();

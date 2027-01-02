@@ -21,11 +21,16 @@ public class PqzTaxReview {
      * payment's own name
      */
     private java.util.List<java.lang.String> paid;
+    /**
+     * of a payment with a second auditor: everything it will do, for the person to confirm; `None` beside `fit` or `paid`
+     */
+    private PqzSecondReview second;
 
     public PqzTaxReview(
         TaxFit fit, 
         java.util.List<ReviewField> warnings, 
-        java.util.List<java.lang.String> paid
+        java.util.List<java.lang.String> paid, 
+        PqzSecondReview second
     ) {
         
         this.fit = fit;
@@ -33,6 +38,8 @@ public class PqzTaxReview {
         this.warnings = warnings;
         
         this.paid = paid;
+        
+        this.second = second;
     }
     
     public TaxFit fit() {
@@ -46,6 +53,10 @@ public class PqzTaxReview {
     public java.util.List<java.lang.String> paid() {
         return this.paid;
     }
+    
+    public PqzSecondReview second() {
+        return this.second;
+    }
     public void setFit(TaxFit fit) {
         this.fit = fit;
     }
@@ -54,6 +65,9 @@ public class PqzTaxReview {
     }
     public void setPaid(java.util.List<java.lang.String> paid) {
         this.paid = paid;
+    }
+    public void setSecond(PqzSecondReview second) {
+        this.second = second;
     }
 
     
@@ -68,7 +82,9 @@ public class PqzTaxReview {
               
               java.util.Objects.equals(warnings, t.warnings) && 
               
-              java.util.Objects.equals(paid, t.paid)
+              java.util.Objects.equals(paid, t.paid) && 
+              
+              java.util.Objects.equals(second, t.second)
               
             );
         };
@@ -80,6 +96,7 @@ public class PqzTaxReview {
         result = 31 * result + java.util.Objects.hashCode(fit);
         result = 31 * result + java.util.Objects.hashCode(warnings);
         result = 31 * result + java.util.Objects.hashCode(paid);
+        result = 31 * result + java.util.Objects.hashCode(second);
         return result;
     }
 

@@ -87,7 +87,7 @@ TASKS["PE2"] = [
     ),
     (
         "step-a-expiry-of-its-own",
-        [(_PAY, "        valid_blocks: r.valid_blocks,\n    };\n    let x = Taxed {", "        valid_blocks: r.valid_blocks + 7,\n    };\n    let x = Taxed {")],
+        [(_PAY, "        valid_blocks: r.valid_blocks,\n        second_auditor: second.map(", "        valid_blocks: r.valid_blocks + 7,\n        second_auditor: second.map(")],
         _op("pool_tax_step_a_same_as_untaxed"),
         "validUntilBlock",
     ),
@@ -99,7 +99,7 @@ TASKS["PE2"] = [
     ),
     (
         "ways-out-not-shown",
-        [(_PAY, "        Ok(tax::lines(fits, v))", "        Ok(tax::lines(fits, v).into_iter().take(0).collect())")],
+        [(_PAY, "        Ok(tax::lines(fits, v, modes.second))", "        Ok(tax::lines(fits, v, modes.second).into_iter().take(0).collect())")],
         _op("pool_tax_warns_of_the_ways_out_before_step_a"),
         "pool_tax_warns_of_the_ways_out_before_step_a",
     ),

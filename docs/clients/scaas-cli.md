@@ -87,10 +87,10 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   for the send's state. A registration is shown whole
   before its first signature, then each write is quoted, shown and asked once the write before it landed; a pool receive's
   steps go the same way. One that ends early prints what was signed and sent (`registration` or `receive`) and refuses by the
-  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (89 commands): the command signs with a held key or submits (submits and resends, hand-offs,
+  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (90 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
-  (314 commands): no signature, no submit; the few of them that ask in one case say when under `asks` of `scaas commands`. The answer is `y` or `yes`; anything
+  (319 commands): no signature, no submit; the few of them that ask in one case say when under `asks` of `scaas commands`. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
   `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`, `pqz-tax-invoice`, `pqz-tax-invoice-check`, the four
@@ -189,6 +189,12 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   payments that name a UA, `zether-second-auditor-read` opens one, `zether-second-auditor-check` names each leg's payee with a
   public key alone and no amount, and `zether-second-auditor-disclose` asks first, for whoever holds its opening learns that
   amount for good. The prompt names the leg and not its payee, for nothing is read before the answer: run the check first.
+- **A second auditor of one PQZ payment** ([SAU-0070](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0070),
+  [SAU-0042](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0042); BUILT for the tokens whose proofs the chain checks itself, UNAUDITED).
+  The payer: `confidential pqz-transfer-second-auditor-review` and `pqz-pool-withdraw-second-auditor-review` print what naming one
+  means and the word the payment takes; the review of a taxed payment prints the same. On a chain
+  without a measured gas row of its form such a payment is `GasUnquoted`. The second auditor: `pqz-second-auditor-list`, `pqz-second-auditor-read`, and `pqz-second-auditor-disclose`, which asks
+  first: whoever holds its opening learns that amount for good.
 - **Sessions.** `scaas [options] session` reads one command per line from stdin, each a JSON array of words; `["--as", "p",
   …]` names what the line returns (a prepared operation, registry writes, an order, a quote, an app key, a subscription, a seed
   backup), and later lines pass it by that name. An `op` command in a session keeps its object instead of submitting it; the
@@ -197,7 +203,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   quotes and submits; the CLI has no other offline format (owner 2026-11-27) than that blob in its JSON form or in the QR forms
   of [CLI-QR-0006](../decisions/CLI-QR-0006.md) (`qr export`, `qr show`, `qr import`; owner 2026-11-28, SPECIFIED).
 - **The send.** A submitted operation is followed to its state by the SDK's event, at most 30 s; an operation ends only on a
-  chain fact ([CLI-SDK-0018](scaas-sdk.md#CLI-SDK-0018)); `op state` follows it later, `op refusal` says why a self-relay's simulation refused it or why a verdict is missing, `op deadline` until when it may land, and `op resume` sends a row not yet sent.
+  chain fact ([CLI-SDK-0018](scaas-sdk.md#CLI-SDK-0018)); `op state` follows it later, `op refusal` says why a self-relay's simulation refused it or why a verdict is missing, `op raised-quote` the new quote of one that costs more than was confirmed (for `op resend`), `op deadline` until when it may land, and `op resume` sends a row not yet sent.
   A submit that retries an operation imported with the user profile answers with that operation, sends nothing, and its output
   names `op follow-imported` (review H-16).
 - **Shell completion** (PLANNED; owner 2026-11-27). `scaas completions <shell>` for bash, zsh and fish, generated from the same

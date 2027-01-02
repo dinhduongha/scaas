@@ -130,6 +130,33 @@ pub struct BlockGas {
     pub amsterdam: bool,
     /// The header's `baseFeePerGas` (EIP-1559); `None` on a chain without one, which takes legacy transactions.
     pub base_fee: Option<u128>,
+    /// What Linea's sequencer prices a transaction by, where the header's `extraData` is of the one layout known here
+    /// ([`LineaCosts::read`]); of use on a Linea chain alone.
+    pub linea: Option<LineaCosts>,
+}
+
+/// The two costs of Linea's priority fee per gas, in wei: `margin × (variable × compressed size ÷ gas + fixed)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LineaCosts {
+    pub fixed: u128,
+    pub variable: u128,
+}
+
+impl LineaCosts {
+    /// From a block's `extraData` (Linea's `LineaExtraDataHandler`, version 1): the version byte, then the fixed cost, the
+    /// variable cost and the gas price of `eth_gasPrice`, each a big-endian `uint32` in kwei, in a 32-byte word. `None`: another
+    /// version or layout.
+    pub fn read(extra: &[u8]) -> Option<Self> {
+        let word: &[u8; 32] = extra.try_into().ok()?;
+        let [1, f0, f1, f2, f3, v0, v1, v2, v3, _, _, _, _, rest @ ..] = word else {
+            return None;
+        };
+        let wei = |kwei: [u8; 4]| u128::from(u32::from_be_bytes(kwei)).saturating_mul(1_000);
+        rest.iter().all(|b| *b == 0).then(|| LineaCosts {
+            fixed: wei([*f0, *f1, *f2, *f3]),
+            variable: wei([*v0, *v1, *v2, *v3]),
+        })
+    }
 }
 
 /// What several pools of one chain share: the highest block seen from the first endpoint, the total of failover answers.
@@ -484,6 +511,10 @@ impl EvmPool {
             base_fee: b["baseFeePerGas"]
                 .as_str()
                 .and_then(|f| u128::from_str_radix(f.trim_start_matches("0x"), 16).ok()),
+            linea: b["extraData"]
+                .as_str()
+                .and_then(|x| x.parse::<Bytes>().ok())
+                .and_then(|x| LineaCosts::read(&x)),
         })
     }
 
@@ -2224,6 +2255,34 @@ impl EvmPool {
 
 #[cfg(test)]
 mod tests {
+    /// Linea's `extraData` (docs/clients/scaas-sdk.md#linea-local-quote, point 6): its two costs as two public headers carry them;
+    /// another version, another length and a tail that is not zero are no layout known here.
+    #[test]
+    fn linea_costs_of_a_header() {
+        use super::LineaCosts;
+        let head = |h: &str| h.parse::<alloy::primitives::Bytes>().unwrap().to_vec();
+        let pad = "0".repeat(38);
+        let mainnet = head(&format!("0x0100007530000f42400000a3b0{pad}"));
+        let (fixed, variable) = (30_000_000, 1_000_000_000);
+        let read = LineaCosts { fixed, variable };
+        assert_eq!(LineaCosts::read(&mainnet), Some(read));
+        let sepolia = head(&format!("0x01000061a8000f424000009028{pad}"));
+        let read = LineaCosts {
+            fixed: 25_000_000,
+            ..read
+        };
+        assert_eq!(LineaCosts::read(&sepolia), Some(read), "each cost its own");
+        for at in [0, 13, 31] {
+            let mut other = mainnet.clone();
+            other[at] += 1;
+            assert_eq!(LineaCosts::read(&other), None, "byte {at}");
+        }
+        let long = [&mainnet[..], &[0]].concat();
+        for other in [&[][..], &mainnet[..13], &mainnet[..31], &long] {
+            assert_eq!(LineaCosts::read(other), None, "{} bytes", other.len());
+        }
+    }
+
     /// T13 S9: one liar's high priority and honest maxima apart give a priority above the max; it is clamped. Control: a pair
     /// within the max is kept.
     #[test]

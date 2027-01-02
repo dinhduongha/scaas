@@ -102,6 +102,7 @@ impl Op {
                 let row = Row {
                     pqz_pool: None,
                     refusal: None,
+                    raised: None,
                     op: p.id(),
                     chain: p.chain(),
                     entry: p.entry(),

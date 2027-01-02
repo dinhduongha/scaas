@@ -26,6 +26,11 @@ public class PqzTransferMulti {
      * is decrypted under that key. Shown to the holder before; none: not given
      */
     private AcceptPqzTokenKeyExposure acceptTokenKeyExposure;
+    /**
+     * a second auditor for this payment, named by the payer alone ([`super::Confidential::pqz_transfer_second_auditor_review`] first):
+     * 1, 2, 4 or 8 payees, the decoys among them; `decoy_fee` is 0 for one
+     */
+    private PqzSecondAuditor secondAuditor;
 
     public PqzTransferMulti(
         KeyRef signer, 
@@ -39,7 +44,8 @@ public class PqzTransferMulti {
         long validUntilBlock, 
         Envelope envelope, 
         java.lang.String rebuilds, 
-        AcceptPqzTokenKeyExposure acceptTokenKeyExposure
+        AcceptPqzTokenKeyExposure acceptTokenKeyExposure, 
+        PqzSecondAuditor secondAuditor
     ) {
         
         this.signer = signer;
@@ -65,6 +71,8 @@ public class PqzTransferMulti {
         this.rebuilds = rebuilds;
         
         this.acceptTokenKeyExposure = acceptTokenKeyExposure;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public KeyRef signer() {
@@ -114,6 +122,10 @@ public class PqzTransferMulti {
     public AcceptPqzTokenKeyExposure acceptTokenKeyExposure() {
         return this.acceptTokenKeyExposure;
     }
+    
+    public PqzSecondAuditor secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setSigner(KeyRef signer) {
         this.signer = signer;
     }
@@ -150,6 +162,9 @@ public class PqzTransferMulti {
     public void setAcceptTokenKeyExposure(AcceptPqzTokenKeyExposure acceptTokenKeyExposure) {
         this.acceptTokenKeyExposure = acceptTokenKeyExposure;
     }
+    public void setSecondAuditor(PqzSecondAuditor secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -181,7 +196,9 @@ public class PqzTransferMulti {
               
               java.util.Objects.equals(rebuilds, t.rebuilds) && 
               
-              java.util.Objects.equals(acceptTokenKeyExposure, t.acceptTokenKeyExposure)
+              java.util.Objects.equals(acceptTokenKeyExposure, t.acceptTokenKeyExposure) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -202,6 +219,7 @@ public class PqzTransferMulti {
         result = 31 * result + java.util.Objects.hashCode(envelope);
         result = 31 * result + java.util.Objects.hashCode(rebuilds);
         result = 31 * result + java.util.Objects.hashCode(acceptTokenKeyExposure);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

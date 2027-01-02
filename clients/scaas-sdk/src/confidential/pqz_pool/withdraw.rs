@@ -57,10 +57,13 @@ impl Form {
         association && self != Form::Merged
     }
 
-    fn event(self) -> u8 {
-        match self {
-            Form::Public | Form::Merged => 1,
-            Form::TwoStep => 3,
+    /// The spend log's event of its first spend; `second`: one that names a second auditor (SAU-0033).
+    fn event(self, second: bool) -> u8 {
+        match (self, second) {
+            (Form::TwoStep, false) => 3,
+            (Form::TwoStep, true) => 7,
+            (Form::Merged, true) => 9,
+            (Form::Public | Form::Merged, _) => 1,
         }
     }
 }
@@ -135,14 +138,14 @@ pub(crate) fn units(op: &Value, k: &str) -> Result<u64, SdkError> {
 }
 
 /// What ends the first spend built as `op`, the struct its proof binds. A hidden payout's record holds no amount.
-pub(crate) fn ends(form: Form, op: &Value) -> Result<Ends, SdkError> {
+pub(crate) fn ends((form, second): (Form, bool), op: &Value) -> Result<Ends, SdkError> {
     let fixed =
         |e: Vec<u8>| -> Result<W, SdkError> { e.try_into().map_err(|_| SdkError::Internal) };
     let salt = field(op, "salt")?;
     let change: Digest = field(op, "changeLeaf")?;
     Ok(Ends::FirstSpend {
         key: nullifier_key(&field(op, "nullifier")?),
-        event: form.event(),
+        event: form.event(second),
         salt: salt.try_into().map_err(|_| SdkError::Internal)?,
         w: match form {
             Form::Public => units(op, "amount")?,
@@ -165,8 +168,8 @@ pub(crate) fn obligations(f: &Final, key: &W, link: bool) -> Vec<Tx> {
     };
     // a ragequit owes nothing; a merged payout is of a token without the link (PQP-0003)
     let l = [
-        (of(&[3]) && !of(&[5, 6]), Tx::StepB),
-        (link && of(&[1, 3]) && !of(&[4]), Tx::Link),
+        (of(&[3, 7]) && !of(&[5, 6, 8, 10]), Tx::StepB),
+        (link && of(&[1, 3, 7]) && !of(&[4]), Tx::Link),
     ];
     l.into_iter().filter(|x| x.0).map(|x| x.1).collect()
 }

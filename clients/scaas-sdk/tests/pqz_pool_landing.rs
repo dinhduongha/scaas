@@ -414,6 +414,7 @@ impl Copy {
             confirmed: None,
             change: None,
             valid_blocks: 200,
+            second_auditor: None,
         }
     }
 }

@@ -29,6 +29,8 @@ pub(crate) struct Modes {
     pub pqzh_value: bool,
     /// `poolAssocStep()`
     pub assoc_step: u8,
+    /// the payout names a second auditor: its function is the twin's own, with rows of its own under the same columns
+    pub second: bool,
 }
 
 /// A pool entry with the operation's fields its cost depends on; `delivery`: one is carried (`None`: not known to the caller).
@@ -81,6 +83,17 @@ impl Entry {
         }
     }
 
+    /// The contract function of this entry under `m`: a payout's that names a second auditor is its twin's own (SAU-0030, SAU-0033).
+    pub(crate) fn called(self, m: &Modes) -> &'static str {
+        match self {
+            Entry::WithdrawHidden { .. } if m.second => "mtxPoolWithdrawHiddenSecondAuditor",
+            Entry::StepA { .. } if m.second => "mtxPoolWithdrawStepASecondAuditor",
+            Entry::StepB if m.second => "mtxPoolWithdrawStepBSecondAuditor",
+            Entry::PayWithTax if m.second => super::tax::ENTRY_SECOND,
+            _ => self.name(),
+        }
+    }
+
     /// This entry with its delivery known; `None`: it is, or the entry has none.
     fn with_delivery(self, on: bool) -> Option<Entry> {
         let delivery = Some(on);
@@ -95,8 +108,8 @@ impl Entry {
     }
 
     /// The row's `variant`: PQP-0120's columns of the entry in the table's order (`gas/inputs.json`, `pqz_pool.columns`), a column
-    /// not known here `*`, which no row is. An opening token's payouts and value proof and a PQZH value proof have no measured row
-    /// and never take another's.
+    /// not known here `*`, which no row is. An opening token's step B, hidden ragequit and value proof are rows of their own; a PQZH
+    /// value proof has no measured row; none of them takes another's.
     pub(crate) fn variant(self, m: &Modes) -> String {
         let bit = |n: &str, on: bool| format!("{n}={}", u8::from(on));
         let (a, c) = (bit("A", m.association), bit("C", m.creator));
@@ -168,7 +181,7 @@ impl Tables<'_> {
             let dearest = (a.0.max(b.0), a.1.max(b.1));
             return Some((dearest, gas::coarser(from, &other)));
         }
-        let key = (e.name(), KIND);
+        let key = (e.called(m), KIND);
         gas::variant_gas(self.rows, self.opt_in, self.tables, key, &e.variant(m))
     }
 

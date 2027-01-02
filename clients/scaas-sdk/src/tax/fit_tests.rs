@@ -71,6 +71,7 @@ fn chain() -> GasRows {
 }
 
 const FULL: TaxForm = TaxForm {
+    second: false,
     opening: true,
     offchain: true,
     hidden_fee: true,
@@ -319,14 +320,22 @@ fn encoded(f: &TaxForm, proof: usize) -> usize {
     });
     let sig = json!({"keyData": "0x", "signature": "0x", "members": []});
     let extra = json!({"pqzAuth": sig, "pqzVerdict": crate::confidential::no_verdict()});
-    let built = scaas_ua::wallet::entries::entry(
-        "UAPqzPayWithTax",
-        "pqz",
-        &[1; 20],
-        &message,
-        &extra,
-        &sig,
-    );
+    let mut message = message;
+    let mut name = "UAPqzPayWithTax";
+    if f.second {
+        name = "UAPqzPayWithTaxSecondAuditor";
+        // the tax leg's own group, where the set parts it from the payee's and no fee's group holds it (SAU-0024)
+        let apart = a && !s && !fee && &*pqz_set().name == "n2048-kmax1024";
+        let second = json!({"auditorUA": w, "auditorKeyVersion": "0", "auditorCheck": 0, "secondAuditorUA": w,
+            "secondAuditorKeyVersion": "0", "vNetSecondAuditor": z(true, V_BYTES), "uTax": z(apart, u),
+            "openingSecondAuditor": opening(s)});
+        let m = message.as_object_mut().unwrap();
+        for k in ["auditorUA", "auditorKeyVersion", "auditorCheck"] {
+            m.remove(k);
+        }
+        m.insert("second".into(), second);
+    }
+    let built = scaas_ua::wallet::entries::entry(name, "pqz", &[1; 20], &message, &extra, &sig);
     built.unwrap().calldata.len()
 }
 
@@ -335,7 +344,8 @@ fn encoded(f: &TaxForm, proof: usize) -> usize {
 #[test]
 fn tax_fit_calldata_is_the_builders() {
     use scaas_ua::facade::pqz::lengths::MAX_PROOF_PQZL;
-    for f in forms() {
+    let twins = forms().map(|f| TaxForm { second: true, ..f });
+    for f in forms().chain(twins) {
         for proof in [0, 1, 70_000, MAX_PROOF_PQZL] {
             assert_eq!(f.calldata_at(proof), encoded(&f, proof), "{f:?} {proof}");
         }

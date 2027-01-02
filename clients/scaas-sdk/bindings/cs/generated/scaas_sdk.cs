@@ -2002,6 +2002,18 @@ static class _UniFFILib {
     
     
     
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -4374,7 +4386,51 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_confidential_pqz_received(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read(ulong @ptr,RustBuffer @r
     );
 
     #if NET8_0_OR_GREATER
@@ -4463,6 +4519,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review(ulong @ptr,RustBuffer @r,sbyte @compact
     );
 
     #if NET8_0_OR_GREATER
@@ -6058,6 +6125,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_op_quote_with_gas(ulong @ptr,ulong @prepared,RustBuffer @path,ulong @gas
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_op_raised_quote(ulong @ptr,RustBuffer @op
     );
 
     #if NET8_0_OR_GREATER
@@ -11491,7 +11569,51 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_received(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read(
     );
 
     #if NET8_0_OR_GREATER
@@ -11580,6 +11702,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review(
     );
 
     #if NET8_0_OR_GREATER
@@ -13065,6 +13198,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_op_quote_with_gas(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_op_raised_quote(
     );
 
     #if NET8_0_OR_GREATER
@@ -16086,9 +16230,33 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review();
+            if (checksum != 17218) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review` checksum `17218`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_received();
             if (checksum != 9411) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_received` checksum `9411`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose();
+            if (checksum != 28295) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose` checksum `28295`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list();
+            if (checksum != 11168) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list` checksum `11168`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read();
+            if (checksum != 44678) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read` checksum `44678`, library returned `{checksum}`");
             }
         }
         {
@@ -16137,6 +16305,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent();
             if (checksum != 60923) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent` checksum `60923`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review();
+            if (checksum != 19467) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review` checksum `19467`, library returned `{checksum}`");
             }
         }
         {
@@ -16947,6 +17121,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas();
             if (checksum != 30578) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_quote_with_gas` checksum `30578`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_raised_quote();
+            if (checksum != 29062) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_raised_quote` checksum `29062`, library returned `{checksum}`");
             }
         }
         {
@@ -21782,7 +21962,15 @@ internal interface IConfidential {
     /// <exception cref="SdkException"></exception>
     Task<InvoiceOffer> PqzInvoiceOffer(string @chain, string @buyer, IssuedInvoice @invoice);
     /// <exception cref="SdkException"></exception>
+    Task<PqzSecondReview> PqzPoolWithdrawSecondAuditorReview(PqzAnonWithdraw @req);
+    /// <exception cref="SdkException"></exception>
     Task<PqzReceivedPage> PqzReceived(PqzReceivedRequest @r);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzSecondAuditorDisclosure> PqzSecondAuditorDisclose(PqzSecondAuditorDisclosureRequest @r);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzSecondAuditorList> PqzSecondAuditorList(PqzSecondAuditorListRequest @r);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzSecondAuditorRead> PqzSecondAuditorRead(PqzSecondAuditorReadRequest @r);
     /// <exception cref="SdkException"></exception>
     Task PqzTaxConfirm(KeyRef @signer, string @payment, string @payee, string @confirm);
     /// <exception cref="SdkException"></exception>
@@ -21799,6 +21987,8 @@ internal interface IConfidential {
     Task<TaxSellerMatch> PqzTaxSellerMatch(TaxReceived @received, TaxInvoice @invoice, TaxOpened? @opened);
     /// <exception cref="SdkException"></exception>
     Task<PqzTaxSent> PqzTaxSent(PqzTaxSentRequest @r);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzSecondReview> PqzTransferSecondAuditorReview(PqzTransferMulti @r, bool @compact);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> PreparePqzOwnerRollOver(PqzOwnerRollOver @r);
     /// <exception cref="SdkException"></exception>
@@ -23437,6 +23627,28 @@ internal class Confidential : IConfidential, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task<PqzSecondReview> PqzPoolWithdrawSecondAuditorReview(PqzAnonWithdraw @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review(thisPtr, FfiConverterTypePqzAnonWithdraw.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzSecondReview.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<PqzReceivedPage> PqzReceived(PqzReceivedRequest @r) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -23453,6 +23665,72 @@ internal class Confidential : IConfidential, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterTypePqzReceivedPage.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzSecondAuditorDisclosure> PqzSecondAuditorDisclose(PqzSecondAuditorDisclosureRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose(thisPtr, FfiConverterTypePqzSecondAuditorDisclosureRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzSecondAuditorDisclosure.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzSecondAuditorList> PqzSecondAuditorList(PqzSecondAuditorListRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list(thisPtr, FfiConverterTypePqzSecondAuditorListRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzSecondAuditorList.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzSecondAuditorRead> PqzSecondAuditorRead(PqzSecondAuditorReadRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read(thisPtr, FfiConverterTypePqzSecondAuditorReadRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzSecondAuditorRead.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -23625,6 +23903,28 @@ internal class Confidential : IConfidential, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterTypePqzTaxSent.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzSecondReview> PqzTransferSecondAuditorReview(PqzTransferMulti @r, bool @compact) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review(thisPtr, FfiConverterTypePqzTransferMulti.INSTANCE.Lower(@r), FfiConverterBoolean.INSTANCE.Lower(@compact));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzSecondReview.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -27820,6 +28120,8 @@ internal interface IOp {
     /// <exception cref="SdkException"></exception>
     Task<SubmitQuote> QuoteWithGas(Prepared @prepared, SubmitPath @path, ulong @gas);
     /// <exception cref="SdkException"></exception>
+    Task<SubmitQuote?> RaisedQuote(string @op);
+    /// <exception cref="SdkException"></exception>
     Task<string?> Refusal(string @op);
     /// <exception cref="SdkException"></exception>
     Task<string> RegisterBlsMulti(string @chain, string @keyData, BlsMultiPart[] @parts, SubmitQuote @quote);
@@ -28189,6 +28491,28 @@ internal class Op : IOp, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterTypeSubmitQuote.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<SubmitQuote?> RaisedQuote(string @op) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_raised_quote(thisPtr, FfiConverterString.INSTANCE.Lower(@op));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalTypeSubmitQuote.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -39636,6 +39960,39 @@ class FfiConverterTypePayeeFee: FfiConverterRustBuffer<PayeeFee> {
 
 
 /// <summary>
+/// The payees of a payment with both auditors and how many the token takes in one (`secondAuditorBothMaxPayees()`).
+/// </summary>
+internal record PayeesOverCap (
+    ulong Payees, 
+    ulong Cap
+) {
+}
+
+class FfiConverterTypePayeesOverCap: FfiConverterRustBuffer<PayeesOverCap> {
+    public static FfiConverterTypePayeesOverCap INSTANCE = new FfiConverterTypePayeesOverCap();
+
+    public override PayeesOverCap Read(BigEndianStream stream) {
+        return new PayeesOverCap(
+            Payees: FfiConverterUInt64.INSTANCE.Read(stream),
+            Cap: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PayeesOverCap value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Payees)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Cap);
+    }
+
+    public override void Write(PayeesOverCap value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Payees, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Cap, stream);
+    }
+}
+
+
+
+/// <summary>
 /// The payer's `UASig` over the payment (no members).
 /// </summary>
 /// <param name="KeyData">
@@ -42537,6 +42894,10 @@ class FfiConverterTypePqzAnonTaxPaid: FfiConverterRustBuffer<PqzAnonTaxPaid> {
 /// <param name="LeastDeposits">
 /// the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
 /// </param>
+/// <param name="SecondAuditor">
+/// a second auditor for this payment alone, `0x` + 64 hex (none: none, and the SDK never proposes one). The review says everything of
+/// it (`secondAuditor.…`) and its one confirmation is for that too; the reference is the payment's own
+/// </param>
 internal record PqzAnonTaxPay (
     /// <summary>
     /// the pool and the UA whose note it is; its `asp` stays empty, as a withdraw's
@@ -42585,7 +42946,12 @@ internal record PqzAnonTaxPay (
     /// <summary>
     /// the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
     /// </summary>
-    ulong? LeastDeposits
+    ulong? LeastDeposits, 
+    /// <summary>
+    /// a second auditor for this payment alone, `0x` + 64 hex (none: none, and the SDK never proposes one). The review says everything of
+    /// it (`secondAuditor.…`) and its one confirmation is for that too; the reference is the payment's own
+    /// </summary>
+    string? SecondAuditor = null
 ) {
 }
 
@@ -42608,7 +42974,8 @@ class FfiConverterTypePqzAnonTaxPay: FfiConverterRustBuffer<PqzAnonTaxPay> {
             ReadWith: FfiConverterSequenceString.INSTANCE.Read(stream),
             ReadAgreed: FfiConverterBoolean.INSTANCE.Read(stream),
             PaidConfirmed: FfiConverterSequenceString.INSTANCE.Read(stream),
-            LeastDeposits: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
+            LeastDeposits: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -42628,7 +42995,8 @@ class FfiConverterTypePqzAnonTaxPay: FfiConverterRustBuffer<PqzAnonTaxPay> {
             + FfiConverterSequenceString.INSTANCE.AllocationSize(value.ReadWith)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.ReadAgreed)
             + FfiConverterSequenceString.INSTANCE.AllocationSize(value.PaidConfirmed)
-            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.LeastDeposits);
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.LeastDeposits)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(PqzAnonTaxPay value, BigEndianStream stream) {
@@ -42647,6 +43015,7 @@ class FfiConverterTypePqzAnonTaxPay: FfiConverterRustBuffer<PqzAnonTaxPay> {
             FfiConverterBoolean.INSTANCE.Write(value.ReadAgreed, stream);
             FfiConverterSequenceString.INSTANCE.Write(value.PaidConfirmed, stream);
             FfiConverterOptionalUInt64.INSTANCE.Write(value.LeastDeposits, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -42999,6 +43368,11 @@ class FfiConverterTypePqzAnonViewScope: FfiConverterRustBuffer<PqzAnonViewScope>
 /// <param name="ValidBlocks">
 /// the blocks from the head to its `validUntilBlock`
 /// </param>
+/// <param name="SecondAuditor">
+/// a second auditor for a hidden payout alone ([`PqzSecondAuditor`]; none: none, and the SDK never proposes one), reviewed first by
+/// [`Confidential::pqz_pool_withdraw_second_auditor_review`]. `SecondAuditorFormUnsupported` with a public one. A next attempt keeps
+/// it, its reference too
+/// </param>
 internal record PqzAnonWithdraw (
     /// <summary>
     /// the pool and the UA whose note it is; its `asp` stays empty: the lists are the last scan's
@@ -43025,7 +43399,13 @@ internal record PqzAnonWithdraw (
     /// <summary>
     /// the blocks from the head to its `validUntilBlock`
     /// </summary>
-    ulong ValidBlocks
+    ulong ValidBlocks, 
+    /// <summary>
+    /// a second auditor for a hidden payout alone ([`PqzSecondAuditor`]; none: none, and the SDK never proposes one), reviewed first by
+    /// [`Confidential::pqz_pool_withdraw_second_auditor_review`]. `SecondAuditorFormUnsupported` with a public one. A next attempt keeps
+    /// it, its reference too
+    /// </summary>
+    PqzSecondAuditor? SecondAuditor = null
 ) {
 }
 
@@ -43043,7 +43423,8 @@ class FfiConverterTypePqzAnonWithdraw: FfiConverterRustBuffer<PqzAnonWithdraw> {
             Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
             Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
             Change: FfiConverterOptionalString.INSTANCE.Read(stream),
-            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream)
+            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.Read(stream)
         );
     }
 
@@ -43058,7 +43439,8 @@ class FfiConverterTypePqzAnonWithdraw: FfiConverterRustBuffer<PqzAnonWithdraw> {
             + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
             + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Change)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks);
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks)
+            + FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(PqzAnonWithdraw value, BigEndianStream stream) {
@@ -43072,6 +43454,7 @@ class FfiConverterTypePqzAnonWithdraw: FfiConverterRustBuffer<PqzAnonWithdraw> {
             FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Change, stream);
             FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
+            FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -43724,6 +44107,9 @@ class FfiConverterTypePqzOwnerRollOver: FfiConverterRustBuffer<PqzOwnerRollOver>
 /// <param name="Amount">
 /// decimal, in shielded units, of the UA's own leg; `None`: not read, never 0
 /// </param>
+/// <param name="SecondAuditor">
+/// the second auditor the payment names; `None`: none
+/// </param>
 internal record PqzReceived (
     ulong KeyVersion, 
     ulong Index, 
@@ -43736,7 +44122,11 @@ internal record PqzReceived (
     /// </summary>
     string? Amount, 
     PqzUnread? Unread, 
-    PqzReceivedFrom From
+    PqzReceivedFrom From, 
+    /// <summary>
+    /// the second auditor the payment names; `None`: none
+    /// </summary>
+    PqzSecondAuditorOf? SecondAuditor
 ) {
 }
 
@@ -43750,7 +44140,8 @@ class FfiConverterTypePqzReceived: FfiConverterRustBuffer<PqzReceived> {
             Block: FfiConverterUInt64.INSTANCE.Read(stream),
             Amount: FfiConverterOptionalString.INSTANCE.Read(stream),
             Unread: FfiConverterOptionalTypePqzUnread.INSTANCE.Read(stream),
-            From: FfiConverterTypePqzReceivedFrom.INSTANCE.Read(stream)
+            From: FfiConverterTypePqzReceivedFrom.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalTypePqzSecondAuditorOf.INSTANCE.Read(stream)
         );
     }
 
@@ -43761,7 +44152,8 @@ class FfiConverterTypePqzReceived: FfiConverterRustBuffer<PqzReceived> {
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.Block)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Amount)
             + FfiConverterOptionalTypePqzUnread.INSTANCE.AllocationSize(value.Unread)
-            + FfiConverterTypePqzReceivedFrom.INSTANCE.AllocationSize(value.From);
+            + FfiConverterTypePqzReceivedFrom.INSTANCE.AllocationSize(value.From)
+            + FfiConverterOptionalTypePqzSecondAuditorOf.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(PqzReceived value, BigEndianStream stream) {
@@ -43771,6 +44163,7 @@ class FfiConverterTypePqzReceived: FfiConverterRustBuffer<PqzReceived> {
             FfiConverterOptionalString.INSTANCE.Write(value.Amount, stream);
             FfiConverterOptionalTypePqzUnread.INSTANCE.Write(value.Unread, stream);
             FfiConverterTypePqzReceivedFrom.INSTANCE.Write(value.From, stream);
+            FfiConverterOptionalTypePqzSecondAuditorOf.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -44045,6 +44438,680 @@ class FfiConverterTypePqzScopedKeyReview: FfiConverterRustBuffer<PqzScopedKeyRev
 
     public override void Write(PqzScopedKeyReview value, BigEndianStream stream) {
             FfiConverterSequenceTypeReviewField.INSTANCE.Write(value.Fields, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A second auditor the payer names on one payment (SAU-0070): it reads that payment beside the token's own auditor, and its UA is
+/// public on the payment for good.
+/// </summary>
+/// <param name="PayId">
+/// the commitment to the payment's reference (`metaPayId`, `0x` + 64 hex), public on the chain; `None`: 0, no reference. A taxed
+/// payment takes none here: its own reference is the one
+/// </param>
+/// <param name="Confirm">
+/// the word of the review ([`PqzSecondReview`]) the person confirmed. A review takes none; a payment without it is
+/// `ConfirmationMissing`
+/// </param>
+internal record PqzSecondAuditor (
+    string Ua, 
+    /// <summary>
+    /// the commitment to the payment's reference (`metaPayId`, `0x` + 64 hex), public on the chain; `None`: 0, no reference. A taxed
+    /// payment takes none here: its own reference is the one
+    /// </summary>
+    string? PayId = null, 
+    /// <summary>
+    /// the word of the review ([`PqzSecondReview`]) the person confirmed. A review takes none; a payment without it is
+    /// `ConfirmationMissing`
+    /// </summary>
+    string? Confirm = null
+) {
+}
+
+class FfiConverterTypePqzSecondAuditor: FfiConverterRustBuffer<PqzSecondAuditor> {
+    public static FfiConverterTypePqzSecondAuditor INSTANCE = new FfiConverterTypePqzSecondAuditor();
+
+    public override PqzSecondAuditor Read(BigEndianStream stream) {
+        return new PqzSecondAuditor(
+            Ua: FfiConverterString.INSTANCE.Read(stream),
+            PayId: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Confirm: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondAuditor value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Ua)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.PayId)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Confirm);
+    }
+
+    public override void Write(PqzSecondAuditor value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Ua, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.PayId, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Confirm, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The second auditor's opening of one copy (SAU-0050): a proof of the amount for the token's `verifyTransferAmountSecondAuditor`.
+/// </summary>
+/// <param name="Amount">
+/// decimal, in shielded units
+/// </param>
+/// <param name="Kind">
+/// the opening's kind at that view
+/// </param>
+/// <param name="KeyVersion">
+/// the version the entry records of the key it is opened under
+/// </param>
+internal record PqzSecondAuditorDisclosure (
+    PqzSecondAuditorPlace Place, 
+    uint Index, 
+    /// <summary>
+    /// decimal, in shielded units
+    /// </summary>
+    string Amount, 
+    /// <summary>
+    /// the opening's kind at that view
+    /// </summary>
+    byte Kind, 
+    /// <summary>
+    /// the version the entry records of the key it is opened under
+    /// </summary>
+    ulong KeyVersion, 
+    string Opening
+) {
+}
+
+class FfiConverterTypePqzSecondAuditorDisclosure: FfiConverterRustBuffer<PqzSecondAuditorDisclosure> {
+    public static FfiConverterTypePqzSecondAuditorDisclosure INSTANCE = new FfiConverterTypePqzSecondAuditorDisclosure();
+
+    public override PqzSecondAuditorDisclosure Read(BigEndianStream stream) {
+        return new PqzSecondAuditorDisclosure(
+            Place: FfiConverterTypePqzSecondAuditorPlace.INSTANCE.Read(stream),
+            Index: FfiConverterUInt32.INSTANCE.Read(stream),
+            Amount: FfiConverterString.INSTANCE.Read(stream),
+            Kind: FfiConverterUInt8.INSTANCE.Read(stream),
+            KeyVersion: FfiConverterUInt64.INSTANCE.Read(stream),
+            Opening: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondAuditorDisclosure value) {
+        return 0
+            + FfiConverterTypePqzSecondAuditorPlace.INSTANCE.AllocationSize(value.Place)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Index)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.Kind)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.KeyVersion)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Opening);
+    }
+
+    public override void Write(PqzSecondAuditorDisclosure value, BigEndianStream stream) {
+            FfiConverterTypePqzSecondAuditorPlace.INSTANCE.Write(value.Place, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Index, stream);
+            FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.Kind, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.KeyVersion, stream);
+            FfiConverterString.INSTANCE.Write(value.Opening, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One copy for its second auditor to open to someone else.
+/// </summary>
+/// <param name="Index">
+/// the leg
+/// </param>
+internal record PqzSecondAuditorDisclosureRequest (
+    PqzSecondAuditorReadRequest Entry, 
+    /// <summary>
+    /// the leg
+    /// </summary>
+    uint Index
+) {
+}
+
+class FfiConverterTypePqzSecondAuditorDisclosureRequest: FfiConverterRustBuffer<PqzSecondAuditorDisclosureRequest> {
+    public static FfiConverterTypePqzSecondAuditorDisclosureRequest INSTANCE = new FfiConverterTypePqzSecondAuditorDisclosureRequest();
+
+    public override PqzSecondAuditorDisclosureRequest Read(BigEndianStream stream) {
+        return new PqzSecondAuditorDisclosureRequest(
+            Entry: FfiConverterTypePqzSecondAuditorReadRequest.INSTANCE.Read(stream),
+            Index: FfiConverterUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondAuditorDisclosureRequest value) {
+        return 0
+            + FfiConverterTypePqzSecondAuditorReadRequest.INSTANCE.AllocationSize(value.Entry)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Index);
+    }
+
+    public override void Write(PqzSecondAuditorDisclosureRequest value, BigEndianStream stream) {
+            FfiConverterTypePqzSecondAuditorReadRequest.INSTANCE.Write(value.Entry, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Index, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One entry of the list, by its public words.
+/// </summary>
+/// <param name="Index">
+/// its position in the list
+/// </param>
+/// <param name="Legs">
+/// the payment's legs, of which the auditor may have a copy of the first alone
+/// </param>
+/// <param name="StateCopy">
+/// the token's own auditor has its copy too
+/// </param>
+/// <param name="LandedBlock">
+/// the block the payment landed in
+/// </param>
+internal record PqzSecondAuditorEntry (
+    /// <summary>
+    /// its position in the list
+    /// </summary>
+    ulong Index, 
+    string EntryRef, 
+    PqzSecondAuditorForm Form, 
+    /// <summary>
+    /// the payment's legs, of which the auditor may have a copy of the first alone
+    /// </summary>
+    uint Legs, 
+    /// <summary>
+    /// the token's own auditor has its copy too
+    /// </summary>
+    bool StateCopy, 
+    /// <summary>
+    /// the block the payment landed in
+    /// </summary>
+    ulong LandedBlock
+) {
+}
+
+class FfiConverterTypePqzSecondAuditorEntry: FfiConverterRustBuffer<PqzSecondAuditorEntry> {
+    public static FfiConverterTypePqzSecondAuditorEntry INSTANCE = new FfiConverterTypePqzSecondAuditorEntry();
+
+    public override PqzSecondAuditorEntry Read(BigEndianStream stream) {
+        return new PqzSecondAuditorEntry(
+            Index: FfiConverterUInt64.INSTANCE.Read(stream),
+            EntryRef: FfiConverterString.INSTANCE.Read(stream),
+            Form: FfiConverterTypePqzSecondAuditorForm.INSTANCE.Read(stream),
+            Legs: FfiConverterUInt32.INSTANCE.Read(stream),
+            StateCopy: FfiConverterBoolean.INSTANCE.Read(stream),
+            LandedBlock: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondAuditorEntry value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Index)
+            + FfiConverterString.INSTANCE.AllocationSize(value.EntryRef)
+            + FfiConverterTypePqzSecondAuditorForm.INSTANCE.AllocationSize(value.Form)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Legs)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.StateCopy)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.LandedBlock);
+    }
+
+    public override void Write(PqzSecondAuditorEntry value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Index, stream);
+            FfiConverterString.INSTANCE.Write(value.EntryRef, stream);
+            FfiConverterTypePqzSecondAuditorForm.INSTANCE.Write(value.Form, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Legs, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.StateCopy, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.LandedBlock, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The entries from `from` to `next`, each payment once: two entries are two payments, whatever reference they carry.
+/// </summary>
+/// <param name="Refused">
+/// positions whose reference names no entry of this list at this position: told, never counted
+/// </param>
+/// <param name="Next">
+/// what the next call takes as `from`
+/// </param>
+/// <param name="Block">
+/// the final block all of it was read at, and the nodes that served it
+/// </param>
+internal record PqzSecondAuditorList (
+    string ChainUid, 
+    string Token, 
+    PqzSecondAuditorEntry[] Entries, 
+    /// <summary>
+    /// positions whose reference names no entry of this list at this position: told, never counted
+    /// </summary>
+    ulong[] Refused, 
+    /// <summary>
+    /// what the next call takes as `from`
+    /// </summary>
+    ulong Next, 
+    bool Complete, 
+    /// <summary>
+    /// the final block all of it was read at, and the nodes that served it
+    /// </summary>
+    ulong Block, 
+    string BlockHash, 
+    string[] Sources
+) {
+}
+
+class FfiConverterTypePqzSecondAuditorList: FfiConverterRustBuffer<PqzSecondAuditorList> {
+    public static FfiConverterTypePqzSecondAuditorList INSTANCE = new FfiConverterTypePqzSecondAuditorList();
+
+    public override PqzSecondAuditorList Read(BigEndianStream stream) {
+        return new PqzSecondAuditorList(
+            ChainUid: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Entries: FfiConverterSequenceTypePqzSecondAuditorEntry.INSTANCE.Read(stream),
+            Refused: FfiConverterSequenceUInt64.INSTANCE.Read(stream),
+            Next: FfiConverterUInt64.INSTANCE.Read(stream),
+            Complete: FfiConverterBoolean.INSTANCE.Read(stream),
+            Block: FfiConverterUInt64.INSTANCE.Read(stream),
+            BlockHash: FfiConverterString.INSTANCE.Read(stream),
+            Sources: FfiConverterSequenceString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondAuditorList value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.ChainUid)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterSequenceTypePqzSecondAuditorEntry.INSTANCE.AllocationSize(value.Entries)
+            + FfiConverterSequenceUInt64.INSTANCE.AllocationSize(value.Refused)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Next)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Complete)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Block)
+            + FfiConverterString.INSTANCE.AllocationSize(value.BlockHash)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Sources);
+    }
+
+    public override void Write(PqzSecondAuditorList value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.ChainUid, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterSequenceTypePqzSecondAuditorEntry.INSTANCE.Write(value.Entries, stream);
+            FfiConverterSequenceUInt64.INSTANCE.Write(value.Refused, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Next, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Complete, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Block, stream);
+            FfiConverterString.INSTANCE.Write(value.BlockHash, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Sources, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A part of a second auditor's list on one token.
+/// </summary>
+/// <param name="Ua">
+/// the second auditor's UA; the list is public
+/// </param>
+/// <param name="From">
+/// the first position to read: 0, then the last answer's `next`
+/// </param>
+internal record PqzSecondAuditorListRequest (
+    string Chain, 
+    string Token, 
+    /// <summary>
+    /// the second auditor's UA; the list is public
+    /// </summary>
+    string Ua, 
+    /// <summary>
+    /// the first position to read: 0, then the last answer's `next`
+    /// </summary>
+    ulong From
+) {
+}
+
+class FfiConverterTypePqzSecondAuditorListRequest: FfiConverterRustBuffer<PqzSecondAuditorListRequest> {
+    public static FfiConverterTypePqzSecondAuditorListRequest INSTANCE = new FfiConverterTypePqzSecondAuditorListRequest();
+
+    public override PqzSecondAuditorListRequest Read(BigEndianStream stream) {
+        return new PqzSecondAuditorListRequest(
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Ua: FfiConverterString.INSTANCE.Read(stream),
+            From: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondAuditorListRequest value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Ua)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.From);
+    }
+
+    public override void Write(PqzSecondAuditorListRequest value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Ua, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.From, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The second auditor a payment names, as its receiver reads it out of the record. A receiver compares it with the one it agreed on, before
+/// it delivers: another one, or none, is told apart here alone.
+/// </summary>
+/// <param name="StateCopy">
+/// the token's own auditor has its copy too
+/// </param>
+/// <param name="PayId">
+/// the payment's reference, 32 bytes; 0: the payer gave none
+/// </param>
+internal record PqzSecondAuditorOf (
+    string Ua, 
+    /// <summary>
+    /// the token's own auditor has its copy too
+    /// </summary>
+    bool StateCopy, 
+    /// <summary>
+    /// the payment's reference, 32 bytes; 0: the payer gave none
+    /// </summary>
+    string PayId
+) {
+}
+
+class FfiConverterTypePqzSecondAuditorOf: FfiConverterRustBuffer<PqzSecondAuditorOf> {
+    public static FfiConverterTypePqzSecondAuditorOf INSTANCE = new FfiConverterTypePqzSecondAuditorOf();
+
+    public override PqzSecondAuditorOf Read(BigEndianStream stream) {
+        return new PqzSecondAuditorOf(
+            Ua: FfiConverterString.INSTANCE.Read(stream),
+            StateCopy: FfiConverterBoolean.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondAuditorOf value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Ua)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.StateCopy)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId);
+    }
+
+    public override void Write(PqzSecondAuditorOf value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Ua, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.StateCopy, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The payer of a payment from a balance, and its send counter then.
+/// </summary>
+internal record PqzSecondAuditorPayer (
+    string Ua, 
+    ulong SendCounter
+) {
+}
+
+class FfiConverterTypePqzSecondAuditorPayer: FfiConverterRustBuffer<PqzSecondAuditorPayer> {
+    public static FfiConverterTypePqzSecondAuditorPayer INSTANCE = new FfiConverterTypePqzSecondAuditorPayer();
+
+    public override PqzSecondAuditorPayer Read(BigEndianStream stream) {
+        return new PqzSecondAuditorPayer(
+            Ua: FfiConverterString.INSTANCE.Read(stream),
+            SendCounter: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondAuditorPayer value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Ua)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.SendCounter);
+    }
+
+    public override void Write(PqzSecondAuditorPayer value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Ua, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.SendCounter, stream);
+    }
+}
+
+
+
+/// <summary>
+/// Where an entry was read (SAU-0077): its reference holds the chain and the token, which this SDK recomputed it over.
+/// </summary>
+/// <param name="LandedBlock">
+/// the block the payment landed in
+/// </param>
+/// <param name="Block">
+/// the final block all of it was read at, and the nodes that served it
+/// </param>
+internal record PqzSecondAuditorPlace (
+    string Chain, 
+    string ChainUid, 
+    string Token, 
+    string EntryRef, 
+    /// <summary>
+    /// the block the payment landed in
+    /// </summary>
+    ulong LandedBlock, 
+    /// <summary>
+    /// the final block all of it was read at, and the nodes that served it
+    /// </summary>
+    ulong Block, 
+    string BlockHash, 
+    string[] Sources
+) {
+}
+
+class FfiConverterTypePqzSecondAuditorPlace: FfiConverterRustBuffer<PqzSecondAuditorPlace> {
+    public static FfiConverterTypePqzSecondAuditorPlace INSTANCE = new FfiConverterTypePqzSecondAuditorPlace();
+
+    public override PqzSecondAuditorPlace Read(BigEndianStream stream) {
+        return new PqzSecondAuditorPlace(
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            ChainUid: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            EntryRef: FfiConverterString.INSTANCE.Read(stream),
+            LandedBlock: FfiConverterUInt64.INSTANCE.Read(stream),
+            Block: FfiConverterUInt64.INSTANCE.Read(stream),
+            BlockHash: FfiConverterString.INSTANCE.Read(stream),
+            Sources: FfiConverterSequenceString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondAuditorPlace value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.ChainUid)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.EntryRef)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.LandedBlock)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Block)
+            + FfiConverterString.INSTANCE.AllocationSize(value.BlockHash)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Sources);
+    }
+
+    public override void Write(PqzSecondAuditorPlace value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.ChainUid, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.EntryRef, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.LandedBlock, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Block, stream);
+            FfiConverterString.INSTANCE.Write(value.BlockHash, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Sources, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One payment as its second auditor reads it (SAU-0042).
+/// </summary>
+/// <param name="Payer">
+/// `None`: a payout of the pool, which names no payer
+/// </param>
+/// <param name="PayId">
+/// the payment's reference, 32 bytes; 0: the payer gave none, and this payment is not told from an equal one
+/// </param>
+/// <param name="Legs">
+/// the legs the second auditor has a copy of, each with its amount; an unreadable copy is no 0
+/// </param>
+internal record PqzSecondAuditorRead (
+    PqzSecondAuditorPlace Place, 
+    /// <summary>
+    /// `None`: a payout of the pool, which names no payer
+    /// </summary>
+    PqzSecondAuditorPayer? Payer, 
+    /// <summary>
+    /// the payment's reference, 32 bytes; 0: the payer gave none, and this payment is not told from an equal one
+    /// </summary>
+    string PayId, 
+    /// <summary>
+    /// the legs the second auditor has a copy of, each with its amount; an unreadable copy is no 0
+    /// </summary>
+    PqzAuditLeg[] Legs
+) {
+}
+
+class FfiConverterTypePqzSecondAuditorRead: FfiConverterRustBuffer<PqzSecondAuditorRead> {
+    public static FfiConverterTypePqzSecondAuditorRead INSTANCE = new FfiConverterTypePqzSecondAuditorRead();
+
+    public override PqzSecondAuditorRead Read(BigEndianStream stream) {
+        return new PqzSecondAuditorRead(
+            Place: FfiConverterTypePqzSecondAuditorPlace.INSTANCE.Read(stream),
+            Payer: FfiConverterOptionalTypePqzSecondAuditorPayer.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream),
+            Legs: FfiConverterSequenceTypePqzAuditLeg.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondAuditorRead value) {
+        return 0
+            + FfiConverterTypePqzSecondAuditorPlace.INSTANCE.AllocationSize(value.Place)
+            + FfiConverterOptionalTypePqzSecondAuditorPayer.INSTANCE.AllocationSize(value.Payer)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId)
+            + FfiConverterSequenceTypePqzAuditLeg.INSTANCE.AllocationSize(value.Legs);
+    }
+
+    public override void Write(PqzSecondAuditorRead value, BigEndianStream stream) {
+            FfiConverterTypePqzSecondAuditorPlace.INSTANCE.Write(value.Place, stream);
+            FfiConverterOptionalTypePqzSecondAuditorPayer.INSTANCE.Write(value.Payer, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+            FfiConverterSequenceTypePqzAuditLeg.INSTANCE.Write(value.Legs, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One entry for its second auditor to read.
+/// </summary>
+/// <param name="SecondAuditor">
+/// the second auditor's UA key (`KeyRef::Ua`)
+/// </param>
+/// <param name="EntryRef">
+/// the payment's reference, as the list gives it
+/// </param>
+internal record PqzSecondAuditorReadRequest (
+    /// <summary>
+    /// the second auditor's UA key (`KeyRef::Ua`)
+    /// </summary>
+    KeyRef SecondAuditor, 
+    string Chain, 
+    string Token, 
+    /// <summary>
+    /// the payment's reference, as the list gives it
+    /// </summary>
+    string EntryRef
+) {
+}
+
+class FfiConverterTypePqzSecondAuditorReadRequest: FfiConverterRustBuffer<PqzSecondAuditorReadRequest> {
+    public static FfiConverterTypePqzSecondAuditorReadRequest INSTANCE = new FfiConverterTypePqzSecondAuditorReadRequest();
+
+    public override PqzSecondAuditorReadRequest Read(BigEndianStream stream) {
+        return new PqzSecondAuditorReadRequest(
+            SecondAuditor: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            EntryRef: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondAuditorReadRequest value) {
+        return 0
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.SecondAuditor)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.EntryRef);
+    }
+
+    public override void Write(PqzSecondAuditorReadRequest value, BigEndianStream stream) {
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.SecondAuditor, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.EntryRef, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a payment with a second auditor will do, for the person to see before anything is proven.
+/// </summary>
+/// <param name="Fields">
+/// the payment, the token's auditor, and every statement on the second one (`secondAuditor.…`)
+/// </param>
+/// <param name="Confirm">
+/// what [`PqzSecondAuditor::confirm`] takes once the person has seen all of it
+/// </param>
+internal record PqzSecondReview (
+    /// <summary>
+    /// the payment, the token's auditor, and every statement on the second one (`secondAuditor.…`)
+    /// </summary>
+    ReviewField[] Fields, 
+    /// <summary>
+    /// what [`PqzSecondAuditor::confirm`] takes once the person has seen all of it
+    /// </summary>
+    string Confirm
+) {
+}
+
+class FfiConverterTypePqzSecondReview: FfiConverterRustBuffer<PqzSecondReview> {
+    public static FfiConverterTypePqzSecondReview INSTANCE = new FfiConverterTypePqzSecondReview();
+
+    public override PqzSecondReview Read(BigEndianStream stream) {
+        return new PqzSecondReview(
+            Fields: FfiConverterSequenceTypeReviewField.INSTANCE.Read(stream),
+            Confirm: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzSecondReview value) {
+        return 0
+            + FfiConverterSequenceTypeReviewField.INSTANCE.AllocationSize(value.Fields)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Confirm);
+    }
+
+    public override void Write(PqzSecondReview value, BigEndianStream stream) {
+            FfiConverterSequenceTypeReviewField.INSTANCE.Write(value.Fields, stream);
+            FfiConverterString.INSTANCE.Write(value.Confirm, stream);
     }
 }
 
@@ -44458,6 +45525,10 @@ class FfiConverterTypePqzTaxInvoiceRequest: FfiConverterRustBuffer<PqzTaxInvoice
 /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
 /// is decrypted under that key. Shown to the holder before; none: not given
 /// </param>
+/// <param name="SecondAuditor">
+/// a second auditor for this payment, named by the payer alone (SAU-0070): [`PqzTaxReview::second`] is what it will do, and the
+/// payment takes its word. It names no reference of its own: the payment's is the one
+/// </param>
 internal record PqzTaxPayment (
     KeyRef Signer, 
     string Chain, 
@@ -44496,7 +45567,12 @@ internal record PqzTaxPayment (
     /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
     /// is decrypted under that key. Shown to the holder before; none: not given
     /// </summary>
-    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null
+    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null, 
+    /// <summary>
+    /// a second auditor for this payment, named by the payer alone (SAU-0070): [`PqzTaxReview::second`] is what it will do, and the
+    /// payment takes its word. It names no reference of its own: the payment's is the one
+    /// </summary>
+    PqzSecondAuditor? SecondAuditor = null
 ) {
 }
 
@@ -44520,7 +45596,8 @@ class FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPayment> {
             ReadWith: FfiConverterSequenceString.INSTANCE.Read(stream),
             ReadAgreed: FfiConverterBoolean.INSTANCE.Read(stream),
             PaidConfirmed: FfiConverterSequenceString.INSTANCE.Read(stream),
-            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream)
+            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.Read(stream)
         );
     }
 
@@ -44541,7 +45618,8 @@ class FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPayment> {
             + FfiConverterSequenceString.INSTANCE.AllocationSize(value.ReadWith)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.ReadAgreed)
             + FfiConverterSequenceString.INSTANCE.AllocationSize(value.PaidConfirmed)
-            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
+            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure)
+            + FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(PqzTaxPayment value, BigEndianStream stream) {
@@ -44561,6 +45639,7 @@ class FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPayment> {
             FfiConverterBoolean.INSTANCE.Write(value.ReadAgreed, stream);
             FfiConverterSequenceString.INSTANCE.Write(value.PaidConfirmed, stream);
             FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
+            FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -44751,6 +45830,9 @@ class FfiConverterTypePqzTaxReread: FfiConverterRustBuffer<PqzTaxReread> {
 /// operation of this payment whose own nonce another call spent is here too. What was pruned of a payment is here by the
 /// payment's own name
 /// </param>
+/// <param name="Second">
+/// of a payment with a second auditor: everything it will do, for the person to confirm; `None` beside `fit` or `paid`
+/// </param>
 internal record PqzTaxReview (
     /// <summary>
     /// its figures against the chain's limits: `None` where it fits, or where the chain has no measured gas of its form
@@ -44768,7 +45850,11 @@ internal record PqzTaxReview (
     /// operation of this payment whose own nonce another call spent is here too. What was pruned of a payment is here by the
     /// payment's own name
     /// </summary>
-    string[] Paid
+    string[] Paid, 
+    /// <summary>
+    /// of a payment with a second auditor: everything it will do, for the person to confirm; `None` beside `fit` or `paid`
+    /// </summary>
+    PqzSecondReview? Second = null
 ) {
 }
 
@@ -44779,7 +45865,8 @@ class FfiConverterTypePqzTaxReview: FfiConverterRustBuffer<PqzTaxReview> {
         return new PqzTaxReview(
             Fit: FfiConverterOptionalTypeTaxFit.INSTANCE.Read(stream),
             Warnings: FfiConverterSequenceTypeReviewField.INSTANCE.Read(stream),
-            Paid: FfiConverterSequenceString.INSTANCE.Read(stream)
+            Paid: FfiConverterSequenceString.INSTANCE.Read(stream),
+            Second: FfiConverterOptionalTypePqzSecondReview.INSTANCE.Read(stream)
         );
     }
 
@@ -44787,13 +45874,15 @@ class FfiConverterTypePqzTaxReview: FfiConverterRustBuffer<PqzTaxReview> {
         return 0
             + FfiConverterOptionalTypeTaxFit.INSTANCE.AllocationSize(value.Fit)
             + FfiConverterSequenceTypeReviewField.INSTANCE.AllocationSize(value.Warnings)
-            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Paid);
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Paid)
+            + FfiConverterOptionalTypePqzSecondReview.INSTANCE.AllocationSize(value.Second);
     }
 
     public override void Write(PqzTaxReview value, BigEndianStream stream) {
             FfiConverterOptionalTypeTaxFit.INSTANCE.Write(value.Fit, stream);
             FfiConverterSequenceTypeReviewField.INSTANCE.Write(value.Warnings, stream);
             FfiConverterSequenceString.INSTANCE.Write(value.Paid, stream);
+            FfiConverterOptionalTypePqzSecondReview.INSTANCE.Write(value.Second, stream);
     }
 }
 
@@ -45147,6 +46236,10 @@ class FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
 /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
 /// is decrypted under that key. Shown to the holder before; none: not given
 /// </param>
+/// <param name="SecondAuditor">
+/// a second auditor for this payment, named by the payer alone ([`super::Confidential::pqz_transfer_second_auditor_review`] first):
+/// 1, 2, 4 or 8 payees, the decoys among them; `decoy_fee` is 0 for one
+/// </param>
 internal record PqzTransferMulti (
     KeyRef Signer, 
     string Chain, 
@@ -45167,7 +46260,12 @@ internal record PqzTransferMulti (
     /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
     /// is decrypted under that key. Shown to the holder before; none: not given
     /// </summary>
-    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null
+    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null, 
+    /// <summary>
+    /// a second auditor for this payment, named by the payer alone ([`super::Confidential::pqz_transfer_second_auditor_review`] first):
+    /// 1, 2, 4 or 8 payees, the decoys among them; `decoy_fee` is 0 for one
+    /// </summary>
+    PqzSecondAuditor? SecondAuditor = null
 ) {
 }
 
@@ -45187,7 +46285,8 @@ class FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransferMulti>
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
             Rebuilds: FfiConverterOptionalString.INSTANCE.Read(stream),
-            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream)
+            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.Read(stream)
         );
     }
 
@@ -45204,7 +46303,8 @@ class FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransferMulti>
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Rebuilds)
-            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
+            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure)
+            + FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(PqzTransferMulti value, BigEndianStream stream) {
@@ -45220,6 +46320,7 @@ class FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransferMulti>
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Rebuilds, stream);
             FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
+            FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -47485,6 +48586,11 @@ class FfiConverterTypeSubjectKeyArgs: FfiConverterRustBuffer<SubjectKeyArgs> {
 /// where `gas` came from, its base part and its verify part each (owner 2026-11-19, part 3b): the chain's measured rows,
 /// a module table, the reference table; the app's figure or a native send's estimate for both
 /// </param>
+/// <param name="MaxCost">
+/// the gas limit times the maximum fee, with an L1 data fee beside it. Empty: known only once the proof is made, on a chain
+/// whose fee parameters could not be read (`L1Fee::Linea`): `submit` then answers the cost for a second confirmation
+/// ([`Op::raised_quote`](crate::op::Op::raised_quote))
+/// </param>
 /// <param name="FeeToRelayer">
 /// the operation's own fee to its relayer, as signed
 /// </param>
@@ -47530,6 +48636,11 @@ internal record SubmitQuote (
     GasSources? GasFrom, 
     string MaxFeePerGas, 
     string MaxPriorityFeePerGas, 
+    /// <summary>
+    /// the gas limit times the maximum fee, with an L1 data fee beside it. Empty: known only once the proof is made, on a chain
+    /// whose fee parameters could not be read (`L1Fee::Linea`): `submit` then answers the cost for a second confirmation
+    /// ([`Op::raised_quote`](crate::op::Op::raised_quote))
+    /// </summary>
     string MaxCost, 
     /// <summary>
     /// the operation's own fee to its relayer, as signed
@@ -63903,7 +65014,7 @@ internal enum L1Fee: int {
     InEstimate,
     /// <summary>
     /// the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
-    /// transaction, never below the chain's own
+    /// transaction, never below the chain's own, and a decrypting operation's quote is priced from the newest block's header
     /// </summary>
     Linea
 }
@@ -66753,6 +67864,63 @@ class FfiConverterTypePqzReceivedFrom : FfiConverterRustBuffer<PqzReceivedFrom>{
 
 
 /// <summary>
+/// What a payment with a second auditor is.
+/// </summary>
+internal enum PqzSecondAuditorForm: int {
+    /// <summary>
+    /// from a balance, to one recipient or several
+    /// </summary>
+    Transfer,
+    /// <summary>
+    /// from a balance, with tax
+    /// </summary>
+    Taxed,
+    /// <summary>
+    /// a hidden payout of the token's pool
+    /// </summary>
+    PoolWithdraw,
+    /// <summary>
+    /// a taxed payment from the token's pool
+    /// </summary>
+    PoolTaxed
+}
+
+class FfiConverterTypePqzSecondAuditorForm: FfiConverterRustBuffer<PqzSecondAuditorForm> {
+    public static FfiConverterTypePqzSecondAuditorForm INSTANCE = new FfiConverterTypePqzSecondAuditorForm();
+
+    public override PqzSecondAuditorForm Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return PqzSecondAuditorForm.Transfer;
+            case 2: return PqzSecondAuditorForm.Taxed;
+            case 3: return PqzSecondAuditorForm.PoolWithdraw;
+            case 4: return PqzSecondAuditorForm.PoolTaxed;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzSecondAuditorForm.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzSecondAuditorForm value) {
+        return 4;
+    }
+
+    public override void Write(PqzSecondAuditorForm value, BigEndianStream stream) {
+        switch (value) {
+            case PqzSecondAuditorForm.Transfer: stream.WriteInt(1); break;
+            case PqzSecondAuditorForm.Taxed: stream.WriteInt(2); break;
+            case PqzSecondAuditorForm.PoolWithdraw: stream.WriteInt(3); break;
+            case PqzSecondAuditorForm.PoolTaxed: stream.WriteInt(4); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzSecondAuditorForm.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
 /// What is paid.
 /// </summary>
 internal record PqzTaxPay {
@@ -68460,39 +69628,32 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// A taxed payment that is not built, by the names of its rule (PTX-0012).
-    /// </summary>
-    public class Tax: SdkException {
-        public Tax(string message): base(message) {}
-    }
-    
-    /// <summary>
-    /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
-    /// compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
-    /// CLI-SDK-0042).
+    /// A taxed payment above a limit of the connected chain, a Zether multi transfer whose compact entry is not, or a payment with a
+    /// second auditor above one, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+    /// CLI-SDK-0042, SAU-0070).
     /// </summary>
     public class TxExceedsChainLimit: SdkException {
         public TxExceedsChainLimit(string message): base(message) {}
     }
     
     /// <summary>
-    /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
-    /// it. The operations that say so, all of which are handed back (OPL-0010, 8).
+    /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed it. The
+    /// operations that say so, all of which are handed back (OPL-0010, 8).
     /// </summary>
     public class PayIdPaid: SdkException {
         public PayIdPaid(string message): base(message) {}
     }
     
     /// <summary>
-    /// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
-    /// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
+    /// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account and index
+    /// among them. The way out is another account index (spec §7; CTR-UA-0016).
     /// </summary>
     public class RegistrationPqzKeyInUse: SdkException {
         public RegistrationPqzKeyInUse(string message): base(message) {}
     }
     
     /// <summary>
-    /// The token's own name (SAU-0004): no registered, listed or shared Zether key of the second auditor, this UA (`0x` hex).
+    /// The token's own name (SAU-0004): the second auditor has no key where the token reads one, and which one is missing (SAU-0027).
     /// </summary>
     public class SecondAuditorKeyMissing: SdkException {
         public SecondAuditorKeyMissing(string message): base(message) {}
@@ -68511,6 +69672,38 @@ internal class SdkException: UniffiException {
     /// </summary>
     public class HiddenFeeUnfit: SdkException {
         public HiddenFeeUnfit(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// The token's own name (SAU-0022): more payees than it takes in one payment with both auditors, by its view and no other list. A
+    /// larger payment is several payments, each with a signature, a proof and a landing of its own; the SDK splits none.
+    /// </summary>
+    public class SecondAuditorPayeesOverCap: SdkException {
+        public SecondAuditorPayeesOverCap(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// The token's own name: a form of a payment with a second auditor that this token does not take (SAU-0030, SAU-0070): several payees
+    /// on a token with the sealed opening, a number of payees no proof is made for, a token of the other proof system.
+    /// </summary>
+    public class OpUnsupported: SdkException {
+        public OpUnsupported(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// What the operation costs is above the cost the person confirmed, on a chain whose fees follow the signed call
+    /// (`L1Fee::Linea`): nothing was sent. The new quote, to confirm in its turn; an operation's is also
+    /// [`crate::op::Op::raised_quote`]'s.
+    /// </summary>
+    public class QuoteRaised: SdkException {
+        public QuoteRaised(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// A taxed payment that is not built, by the names of its rule (PTX-0012).
+    /// </summary>
+    public class Tax: SdkException {
+        public Tax(string message): base(message) {}
     }
     
     /// <summary>
@@ -68717,17 +69910,20 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 166: return new SdkException.QrDigestMismatch(FfiConverterString.INSTANCE.Read(stream));
             case 167: return new SdkException.SecondAuditorRequired(FfiConverterString.INSTANCE.Read(stream));
             case 168: return new SdkException.SecondAuditorFormUnsupported(FfiConverterString.INSTANCE.Read(stream));
-            case 169: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
-            case 170: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
-            case 171: return new SdkException.PayIdPaid(FfiConverterString.INSTANCE.Read(stream));
-            case 172: return new SdkException.RegistrationPqzKeyInUse(FfiConverterString.INSTANCE.Read(stream));
-            case 173: return new SdkException.SecondAuditorKeyMissing(FfiConverterString.INSTANCE.Read(stream));
-            case 174: return new SdkException.SecondAuditorAsParty(FfiConverterString.INSTANCE.Read(stream));
-            case 175: return new SdkException.HiddenFeeUnfit(FfiConverterString.INSTANCE.Read(stream));
-            case 176: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 177: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
-            case 178: return new SdkException.Qr(FfiConverterString.INSTANCE.Read(stream));
-            case 179: return new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.Read(stream));
+            case 169: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
+            case 170: return new SdkException.PayIdPaid(FfiConverterString.INSTANCE.Read(stream));
+            case 171: return new SdkException.RegistrationPqzKeyInUse(FfiConverterString.INSTANCE.Read(stream));
+            case 172: return new SdkException.SecondAuditorKeyMissing(FfiConverterString.INSTANCE.Read(stream));
+            case 173: return new SdkException.SecondAuditorAsParty(FfiConverterString.INSTANCE.Read(stream));
+            case 174: return new SdkException.HiddenFeeUnfit(FfiConverterString.INSTANCE.Read(stream));
+            case 175: return new SdkException.SecondAuditorPayeesOverCap(FfiConverterString.INSTANCE.Read(stream));
+            case 176: return new SdkException.OpUnsupported(FfiConverterString.INSTANCE.Read(stream));
+            case 177: return new SdkException.QuoteRaised(FfiConverterString.INSTANCE.Read(stream));
+            case 178: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
+            case 179: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 180: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 181: return new SdkException.Qr(FfiConverterString.INSTANCE.Read(stream));
+            case 182: return new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -69243,38 +70439,47 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.SecondAuditorFormUnsupported:
                 stream.WriteInt(168);
                 break;
-            case SdkException.Tax:
+            case SdkException.TxExceedsChainLimit:
                 stream.WriteInt(169);
                 break;
-            case SdkException.TxExceedsChainLimit:
+            case SdkException.PayIdPaid:
                 stream.WriteInt(170);
                 break;
-            case SdkException.PayIdPaid:
+            case SdkException.RegistrationPqzKeyInUse:
                 stream.WriteInt(171);
                 break;
-            case SdkException.RegistrationPqzKeyInUse:
+            case SdkException.SecondAuditorKeyMissing:
                 stream.WriteInt(172);
                 break;
-            case SdkException.SecondAuditorKeyMissing:
+            case SdkException.SecondAuditorAsParty:
                 stream.WriteInt(173);
                 break;
-            case SdkException.SecondAuditorAsParty:
+            case SdkException.HiddenFeeUnfit:
                 stream.WriteInt(174);
                 break;
-            case SdkException.HiddenFeeUnfit:
+            case SdkException.SecondAuditorPayeesOverCap:
                 stream.WriteInt(175);
                 break;
-            case SdkException.Ua:
+            case SdkException.OpUnsupported:
                 stream.WriteInt(176);
                 break;
-            case SdkException.Rpc:
+            case SdkException.QuoteRaised:
                 stream.WriteInt(177);
                 break;
-            case SdkException.Qr:
+            case SdkException.Tax:
                 stream.WriteInt(178);
                 break;
-            case SdkException.PayEnvelopeNoKey:
+            case SdkException.Ua:
                 stream.WriteInt(179);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(180);
+                break;
+            case SdkException.Qr:
+                stream.WriteInt(181);
+                break;
+            case SdkException.PayEnvelopeNoKey:
+                stream.WriteInt(182);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));
@@ -73880,6 +75085,130 @@ class FfiConverterOptionalTypePqzReceivedTax: FfiConverterRustBuffer<PqzReceived
 
 
 
+class FfiConverterOptionalTypePqzSecondAuditor: FfiConverterRustBuffer<PqzSecondAuditor?> {
+    public static FfiConverterOptionalTypePqzSecondAuditor INSTANCE = new FfiConverterOptionalTypePqzSecondAuditor();
+
+    public override PqzSecondAuditor? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzSecondAuditor.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzSecondAuditor? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzSecondAuditor.INSTANCE.AllocationSize((PqzSecondAuditor)value);
+        }
+    }
+
+    public override void Write(PqzSecondAuditor? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzSecondAuditor.INSTANCE.Write((PqzSecondAuditor)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypePqzSecondAuditorOf: FfiConverterRustBuffer<PqzSecondAuditorOf?> {
+    public static FfiConverterOptionalTypePqzSecondAuditorOf INSTANCE = new FfiConverterOptionalTypePqzSecondAuditorOf();
+
+    public override PqzSecondAuditorOf? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzSecondAuditorOf.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzSecondAuditorOf? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzSecondAuditorOf.INSTANCE.AllocationSize((PqzSecondAuditorOf)value);
+        }
+    }
+
+    public override void Write(PqzSecondAuditorOf? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzSecondAuditorOf.INSTANCE.Write((PqzSecondAuditorOf)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypePqzSecondAuditorPayer: FfiConverterRustBuffer<PqzSecondAuditorPayer?> {
+    public static FfiConverterOptionalTypePqzSecondAuditorPayer INSTANCE = new FfiConverterOptionalTypePqzSecondAuditorPayer();
+
+    public override PqzSecondAuditorPayer? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzSecondAuditorPayer.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzSecondAuditorPayer? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzSecondAuditorPayer.INSTANCE.AllocationSize((PqzSecondAuditorPayer)value);
+        }
+    }
+
+    public override void Write(PqzSecondAuditorPayer? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzSecondAuditorPayer.INSTANCE.Write((PqzSecondAuditorPayer)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypePqzSecondReview: FfiConverterRustBuffer<PqzSecondReview?> {
+    public static FfiConverterOptionalTypePqzSecondReview INSTANCE = new FfiConverterOptionalTypePqzSecondReview();
+
+    public override PqzSecondReview? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzSecondReview.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzSecondReview? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzSecondReview.INSTANCE.AllocationSize((PqzSecondReview)value);
+        }
+    }
+
+    public override void Write(PqzSecondReview? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzSecondReview.INSTANCE.Write((PqzSecondReview)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypePqzTaxSentAmounts: FfiConverterRustBuffer<PqzTaxSentAmounts?> {
     public static FfiConverterOptionalTypePqzTaxSentAmounts INSTANCE = new FfiConverterOptionalTypePqzTaxSentAmounts();
 
@@ -77077,6 +78406,52 @@ class FfiConverterSequenceTypePqzReceived: FfiConverterRustBuffer<PqzReceived[]>
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypePqzReceived.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypePqzSecondAuditorEntry: FfiConverterRustBuffer<PqzSecondAuditorEntry[]> {
+    public static FfiConverterSequenceTypePqzSecondAuditorEntry INSTANCE = new FfiConverterSequenceTypePqzSecondAuditorEntry();
+
+    public override PqzSecondAuditorEntry[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new PqzSecondAuditorEntry[length];
+        var readFn = FfiConverterTypePqzSecondAuditorEntry.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(PqzSecondAuditorEntry[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypePqzSecondAuditorEntry.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(PqzSecondAuditorEntry[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypePqzSecondAuditorEntry.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }

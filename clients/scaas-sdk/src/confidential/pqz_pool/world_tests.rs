@@ -832,10 +832,11 @@ pub(super) async fn sdk_of(
     sdk_priced(store, urls, classes, policy, Default::default()).await
 }
 
-/// The reference rows, a withdraw's two steps at one measured figure whatever the token.
+/// The reference rows but those of a payout with a second auditor, a withdraw's two steps at one measured figure whatever the token.
 pub(super) fn two_steps() -> crate::GasRows {
     let file = crate::op::gas::reference_file();
     let mut g = crate::op::gas::with_tx(crate::GasTable::parse_own(file).unwrap().rows);
+    g.base.retain(|b| !b.entry.ends_with("SecondAuditor"));
     let bits = |n: u8| [3, 2, 1, 0].map(|i| n >> i & 1);
     for (e, tails) in [
         (
@@ -1031,6 +1032,19 @@ pub(super) async fn sdk_edited(
     gateways: Vec<EndpointConfig>,
     edit: impl FnOnce(&mut ChainProfile),
 ) -> Arc<Sdk> {
+    let edit = |p: &mut ChainProfile, _: &mut Limits| edit(p);
+    sdk_limited(store, (urls, classes), policy, gas, gateways, edit).await
+}
+
+/// [`sdk_edited`] with the SDK's own limits edited too.
+pub(super) async fn sdk_limited(
+    store: Arc<dyn SecureStore>,
+    (urls, classes): (&[&str], &[Class]),
+    policy: Policy,
+    gas: crate::GasRows,
+    gateways: Vec<EndpointConfig>,
+    edit: impl FnOnce(&mut ChainProfile, &mut Limits),
+) -> Arc<Sdk> {
     let endpoint = |(u, c): (&&str, &Class)| at(u, *c);
     let mut p = ChainProfile {
         key: "local".into(),
@@ -1066,14 +1080,15 @@ pub(super) async fn sdk_edited(
         disabled_kinds: vec![],
         family_params: None,
     };
-    edit(&mut p);
+    let mut limits = Limits::default();
+    edit(&mut p, &mut limits);
     Sdk::open(SdkConfig {
         chain_profiles: vec![p],
         store,
         authenticator: None,
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
+        limits,
         clock: None,
         gas_tables: vec![],
     })
@@ -1156,7 +1171,7 @@ impl World {
         let store: Arc<dyn SecureStore> = mem.clone();
         let sdk = sdk_on(store.clone(), &[&node.url]).await;
         let seed = words_in(&sdk, words).await;
-        World {
+        let w = World {
             sim,
             node,
             sdk,
@@ -1170,7 +1185,10 @@ impl World {
             depositors: (OWNER_UA, OTHER),
             epoch: 0,
             to: OTHER,
-        }
+        };
+        // no kind of this pool has the tax round, until a test says so
+        w.answers("poolTaxPsid()", &[0; 32]);
+        w
     }
     /// The owner under its own key's UA, so that it signs: the deposits of this pool are that UA's.
     pub(super) async fn signing(creator: bool, kind: u16) -> (World, crate::op::KeyRef) {
@@ -1429,6 +1447,12 @@ impl World {
         let auth = fake_chain::keccak_hex(auth.as_bytes())[..10].to_owned();
         let mut c = self.node.c.lock().unwrap();
         c.answers.push((low(REG), auth, "0x".to_owned()));
+    }
+    /// The token answers its view `view` with `word`, whatever it is asked about.
+    pub(super) fn answers(&self, view: &str, word: &W) {
+        let of = fake_chain::keccak_hex(view.as_bytes())[..10].to_owned();
+        let mut c = self.node.c.lock().unwrap();
+        c.answers.push((low(TOKEN), of, hex::encode_prefixed(word)));
     }
     /// It takes a proof by its hash, or whole (CTR-PQZ-0082).
     pub(super) fn hash_carry(&self, hash: bool) {

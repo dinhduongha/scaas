@@ -229,7 +229,7 @@ pub enum L1Fee {
     /// `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
     InEstimate,
     /// the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
-    /// transaction, never below the chain's own
+    /// transaction, never below the chain's own, and a decrypting operation's quote is priced from the newest block's header
     Linea,
 }
 
@@ -860,6 +860,7 @@ impl GasTable {
 
     /// The table, and the first fault refused by name (the row read on so the rest is still checked).
     fn parse_inner(text: &str, bounded: bool) -> Option<(GasTable, Option<crate::SdkError>)> {
+        // before the parse, which it bounds with serde_json's own depth; the rows are counted after it
         if bounded && text.len() > GAS_TABLE_MAX_BYTES {
             return None;
         }

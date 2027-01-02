@@ -18,9 +18,10 @@ use super::pool_withdraw::{
     CHAIN_DERIVED,
 };
 use super::receive::{AnonPayee, AnonPayeeTerms};
+use super::second_shared::ua as second_ua;
 use super::words::W;
 use super::zether::{ZetherAuditorChoice, ZetherAuditorOf};
-use super::zether_second::{ua as second_ua, Form};
+use super::zether_second::Form;
 use super::zether_tax::{
     ended, envelopes, meta, num, own, shown, Paying, Tries, ZetherTaxPay, ZetherTaxReference,
     ZetherTaxReview, PAYMENT_MAX,
@@ -352,7 +353,7 @@ fn waiting(g: &Group) -> Result<ZetherTaxReview, SdkError> {
     let mut fields = vec![own("warning.live", v)];
     fields.extend(attempts(g)?);
     Ok(ZetherTaxReview {
-        confirm: shown(&fields, &[])?,
+        confirm: shown::<crate::confidential::ZetherTaxChange>(&fields, &[])?,
         fields,
         changes: vec![],
     })

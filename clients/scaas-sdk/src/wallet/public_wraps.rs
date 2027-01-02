@@ -1217,6 +1217,7 @@ impl Wallet {
                     let row = Row {
                         pqz_pool: None,
                         refusal: None,
+                        raised: None,
                         op: crate::vault::uuid4()?,
                         chain: req.chain.clone(),
                         entry: "createPublicWraps".into(),

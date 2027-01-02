@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! PQZ anonymity L4 Task 32: the ragequit's fit per depositor kind, against the rows of L2's run on a real chain. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
-use super::super::world::{low, World, TOKEN};
+use super::super::world::{fake_chain, low, World, TOKEN};
 use super::*;
-use crate::op::gas::{reference_file, with_tx};
+use crate::op::gas::{reference_file, with_margin, with_tx};
 use crate::GasTable;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -550,6 +550,62 @@ async fn a_payers_l1_gas_is_in_its_step_two() {
     }
 }
 
+/// docs/clients/scaas-sdk.md#linea-local-quote: on a `Linea` chain the payer's check of a step 2 holds the cost with the raise to the
+/// caps: refused one wei under it, a path at it. The control: with no raise the lower cap is no bar.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_payers_linea_raise_is_in_its_step_two() {
+    use super::super::world::{sdk_limited, words_in, OWNER};
+    let w = World::owner(false).await;
+    w.node.c.lock().unwrap().block_gas_limit = 200_000_000;
+    w.node.c.lock().unwrap().extra_data = fake_chain::linea_header();
+    let linea = Some(crate::L1Fee::Linea);
+    // the cost of the step 2 as its own quote has it, read from the first run
+    let mut cost = 0u128;
+    for (model, under, want) in [
+        (linea, None, "ok"),
+        (linea, Some(1), "FeeAboveCap"),
+        (linea, Some(0), "ok"),
+        (None, Some(1), "ok"),
+    ] {
+        let gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+        let (mem, urls) = (crate::vault::MemoryStore::new(), [&w.node.url[..]]);
+        let named = [scaas_rpc::Class::Named];
+        let sdk = sdk_limited(
+            mem,
+            (&urls, &named),
+            scaas_rpc::Policy::Failover,
+            gas,
+            vec![],
+            |p, l| {
+                (p.tx_gas_cap, p.l1_fee) = (None, model);
+                if let Some(under) = under {
+                    l.max_cost = (cost - under).to_string();
+                }
+            },
+        )
+        .await;
+        let key = crate::op::KeyRef::Native {
+            seed: words_in(&sdk, OWNER).await,
+            network: "evm".into(),
+            index: 0,
+        };
+        let f = Fit::read(&sdk, "local", TOKEN.into_array(), None).await;
+        let f = f.unwrap();
+        let (c, _, pool) = evm(&sdk, "local").unwrap();
+        let later = f.step_two(&sdk, &c, None, &[], sdk.now()).unwrap();
+        let (_, whole, n) = f.step_two_figure(&sdk, &c, &later).unwrap();
+        if under.is_none() {
+            let own = pool.fees(scaas_rpc::Purpose::Plain).await.unwrap();
+            let more = fake_chain::linea_priority(n, whole) - own.max_priority_fee_per_gas;
+            cost = u128::from(with_margin(whole)) * (own.max_fee_per_gas + more);
+        }
+        let at = (&f, &later);
+        let got = super::super::hidden::payer(&sdk, &c, "local", &key, TOKEN.into_array(), at);
+        let got = got.await.err().map_or("ok", |e| e.code());
+        assert_eq!(got, want, "{model:?}, {under:?} under {cost}");
+    }
+}
+
 /// CLI-SDK-0042, ARCH-POS-0018: under a cap of 2^24 every measured withdraw and every measured exit is built, each at its longest proof;
 /// the one row between the cap and the cap less the margin is among them.
 #[tokio::test(flavor = "multi_thread")]
@@ -728,7 +784,7 @@ async fn a_debit_is_its_paths_row_and_its_verifiers_check() {
             .per_item
             .as_ref()
             .map_or((0, 0), |p| (p.gas * 2, p.regular.unwrap() * 2));
-        let more = row.ua_extra.unwrap() + 2 * (delta + sig * byte) + 21_000 + (1_000 + 96) * byte;
+        let more = row.ua_extra.unwrap_or(0) + 2 * (delta + sig * byte) + 21_000 + (1_000 + 96) * byte;
         let base = of(figure(&c, e, eoa));
         assert_eq!(
             base,

@@ -35,6 +35,7 @@ const AUDITED: Modes = Modes {
     opening: false,
     pqzh_value: false,
     assoc_step: 0,
+    second: false,
 };
 
 /// Each entry's columns are the generator's, by name and order, and every reference row is one an entry here can name.
@@ -43,37 +44,123 @@ fn variant_columns_are_the_generators() {
     let inputs: serde_json::Value =
         serde_json::from_str(include_str!("../../../gas/inputs.json")).unwrap();
     let columns = inputs["pqz_pool"]["columns"].as_object().unwrap();
-    // the payouts with a second auditor have no entry here
-    let second = |e: &str| e.ends_with("SecondAuditor");
     let d = Some(false);
+    let second = Modes {
+        second: true,
+        ..AUDITED
+    };
     let all = [
-        Entry::DepositHidden { delivery: d },
-        Entry::DepositComplete,
-        Entry::DepositPublic { delivery: d },
-        Entry::Withdraw { delivery: d },
-        Entry::WithdrawHidden { delivery: d },
-        Entry::StepA { delivery: d },
-        Entry::StepB,
-        Entry::Link,
-        Entry::Ragequit { hidden: true },
-        Entry::PostAspRoot,
-        Entry::Exclude,
+        (Entry::DepositHidden { delivery: d }, AUDITED),
+        (Entry::DepositComplete, AUDITED),
+        (Entry::DepositPublic { delivery: d }, AUDITED),
+        (Entry::Withdraw { delivery: d }, AUDITED),
+        (Entry::WithdrawHidden { delivery: d }, AUDITED),
+        (Entry::StepA { delivery: d }, AUDITED),
+        (Entry::StepB, AUDITED),
+        (Entry::Link, AUDITED),
+        (Entry::Ragequit { hidden: true }, AUDITED),
+        (Entry::PostAspRoot, AUDITED),
+        (Entry::Exclude, AUDITED),
+        (Entry::WithdrawHidden { delivery: d }, second),
+        (Entry::StepA { delivery: d }, second),
+        (Entry::StepB, second),
     ];
-    assert_eq!(all.len(), columns.keys().filter(|k| !second(k)).count());
-    for e in all {
-        let v = e.variant(&AUDITED);
+    assert_eq!(all.len(), columns.len());
+    for (e, m) in all {
+        let v = e.variant(&m);
         let names: Vec<_> = v.split(',').map(|c| c.split('=').next().unwrap()).collect();
-        assert_eq!(serde_json::json!(names), columns[e.name()], "{}", e.name());
+        assert_eq!(
+            serde_json::json!(names),
+            columns[e.called(&m)],
+            "{}",
+            e.called(&m)
+        );
     }
     let rows = table().rows.base;
     // the PQZ kind's rows alone: the Zether pool's entries have variants of their own (ZAP-0080). Of a token that carries the proof's hash
     // the same forms have rows too
-    let named = |r: &&crate::GasBase| columns.contains_key(&r.entry) && !second(&r.entry);
+    let named = |r: &&crate::GasBase| columns.contains_key(&r.entry);
     let pqz = rows.iter().filter(|r| r.kind == "pqz").filter(named);
     let (hash, proof): (Vec<_>, Vec<_>) = pqz
-        .filter_map(|r| r.variant.as_deref())
-        .partition(|v| v.contains("carry=hash"));
-    assert_eq!((proof.len(), hash.len()), (53 + 174, 174));
+        .filter_map(|r| Some((&*r.entry, r.variant.as_deref()?)))
+        .partition(|(_, v)| v.contains("carry=hash"));
+    assert_eq!((proof.len(), hash.len()), (53 + 174 + 150, 174 + 84));
+    let mut can = std::collections::BTreeSet::new();
+    for n in 0..1u16 << 9 {
+        let on = |i: u16| n >> i & 1 == 1;
+        for step in 0..3 {
+            let m = Modes {
+                association: on(0),
+                creator: on(1),
+                link: on(2),
+                audited: on(3),
+                poseidon2: on(4),
+                offchain: on(5),
+                opening: on(6),
+                second: on(7),
+                assoc_step: step,
+                ..AUDITED
+            };
+            let d = Some(on(8));
+            for e in [
+                Entry::DepositHidden { delivery: d },
+                Entry::DepositComplete,
+                Entry::DepositPublic { delivery: d },
+                Entry::Withdraw { delivery: d },
+                Entry::WithdrawHidden { delivery: d },
+                Entry::StepA { delivery: d },
+                Entry::StepB,
+                Entry::Link,
+                Entry::Ragequit { hidden: on(8) },
+                Entry::PostAspRoot,
+                Entry::Exclude,
+            ] {
+                can.insert((e.called(&m), e.variant(&m)));
+            }
+        }
+    }
+    for (e, v) in proof {
+        assert!(can.contains(&(e, v.to_owned())), "no call asks for {e} {v}");
+    }
+}
+
+/// SAU-0030, SAU-0033: a payout of the pool with a second auditor is priced by its own entry's measured row, whose state is above that of the
+/// same payout without, and never by that one: without its own it has none. A form nobody measured, the merged payout under Poseidon2, has none.
+#[test]
+fn a_payout_with_a_second_auditor_has_its_own_rows() {
+    let t = [table()];
+    let d = Some(false);
+    let (merged, a) = (
+        Entry::WithdrawHidden { delivery: d },
+        Entry::StepA { delivery: d },
+    );
+    // an association step, which a payout in two steps has
+    let first = Modes {
+        association: true,
+        ..AUDITED
+    };
+    let second = Modes {
+        second: true,
+        ..first
+    };
+    for e in [merged, a, Entry::StepB] {
+        let (plain, own) = on(&t, |t| (t.row(e, &first), t.row(e, &second)));
+        let (plain, own) = (plain.unwrap().0, own.unwrap().0);
+        assert!(
+            // the regular side follows the length of the proof each was measured with
+            own.1 > plain.1 && own.0 != plain.0,
+            "{e:?} {own:?} {plain:?}"
+        );
+        let mut none = t.clone();
+        none[0].rows.base.retain(|b| b.entry != e.called(&second));
+        assert!(on(&none, |t| t.row(e, &first)).is_some(), "control");
+        assert!(on(&none, |t| t.row(e, &second)).is_none(), "{e:?}");
+        let p2 = Modes {
+            poseidon2: true,
+            ..second
+        };
+        assert_eq!(on(&t, |t| t.row(e, &p2)).is_none(), e == merged, "{e:?}");
+    }
 }
 
 /// `A=1,C=1,L=1` under Poseidon2 beside `A=0,C=1,L=0` under Cauchy: each its own run's figure.

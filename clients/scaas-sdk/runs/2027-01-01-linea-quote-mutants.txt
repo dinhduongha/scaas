@@ -1,0 +1,4 @@
+# linea-quote mutants (name | outcome | commit | test | first failure line)
+the nonce of a gateway's row read when it was raised | killed | baeb5e4ae dirty | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --config profile.dev.package.scaas-sdk.opt-level=0 --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,vectors --lib -- linea_raise_of_a_gateways_row_is_signed_at_a_nonce_read_then | panicked at src/op/tests.rs:2025:5:
+a row with a transaction taken as one without | killed | baeb5e4ae dirty | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --config profile.dev.package.scaas-sdk.opt-level=0 --features vault,account,wallet,zether,zether-anon,dex,admin,classical-roots,test-hooks --lib -- a_raise_for_a_second_account_leaves_the_first_ones_transaction | panicked at src/confidential/pool_withdraw_tests.rs:2093:5:
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure

@@ -47,7 +47,7 @@ def _slot36(name, old, new):
 TASKS["36b"] = [
     _m36b("one-check-counted", _G36, "Some(_) => (gas.saturating_mul(2), bytes.saturating_mul(2))", "Some(_) => (gas, bytes.saturating_mul(2))", _LAST),
     _m36b("a-transfers-statement-left-out", _G36, "        \"mtxConfidentialTransfer\"\n        | \"mtxConfidentialTransferCompact\"\n", "        \"mtxConfidentialTransferCompact\"\n", _LAST),
-    _m36b("a-taxed-payments-statement-left-out", _G36, "        | \"mtxConfidentialPayWithTax\"\n        | \"mtxConfidentialTransferSecondAuditor\"\n", "        | \"mtxConfidentialTransferSecondAuditor\"\n", _LAST),
+    _m36b("a-taxed-payments-statement-left-out", _G36, "        | \"mtxUnshieldUnwrap\"\n        | \"mtxConfidentialPayWithTax\"\n", "        | \"mtxUnshieldUnwrap\"\n", _LAST),
     _m36b("the-two-figures-of-a-sum-exchanged", _G36, "Some(((regular, total), from)) => Some(((*total, *regular), from.clone())),", "Some(((regular, total), from)) => Some(((*regular, *total), from.clone())),", _LAST),
     _m36b("an-entry-left-on-the-unmeasured-list", _P36, "    (\"mtxEnrolAuditorUA\", &[\"gov_router\"]),\n];", "    (\"mtxEnrolAuditorUA\", &[\"gov_router\"]),\n    (\"mtxConfidentialTransfer\", &[\"pqz\"]),\n];", _COVER),
     _m36b("a-forms-row-missing", _T36, "\"entry\": \"mtxPoolPayWithTax\",\n      \"kind\": \"pqz.110\",\n      \"fresh\": true,\n      \"gas\": 53211000,", "\"entry\": \"mtxPoolPayWithTax\",\n      \"kind\": \"pqz.112\",\n      \"fresh\": true,\n      \"gas\": 53211000,", _COVER),

@@ -211,8 +211,8 @@ TASKS["27"] = [
         [
             (
                 f"{_P}/spend.rs",
-                "    let word = reader_.withdraw_form().await?;\n",
-                "    scan(&on, &r.scan, None).await?;\n    let word = reader_.withdraw_form().await?;\n",
+                "    let has = reader_.withdraw_form().await?;\n",
+                "    scan(&on, &r.scan, None).await?;\n    let has = reader_.withdraw_form().await?;\n",
             )
         ],
         _FIRST,

@@ -909,6 +909,7 @@ async fn pqz_anon_asp_root_by_msig_lands() {
         confirmed: None,
         change: None,
         valid_blocks: 100,
+        second_auditor: None,
     };
     let x = w.sdk.confidential().pqz_anon_withdraw(r).await.unwrap();
     assert_eq!(x.entry(), "mtxPoolWithdraw");
