@@ -8,9 +8,9 @@ use alloy::primitives::{Bytes, B256, U256};
 use axum::response::IntoResponse;
 use common::*;
 use scaas_pqz_verifier::abi::PqzVerdict;
-use scaas_pqz_verifier::lean::{read, read_row, result_abi, result_json, Encoding, Outcome};
+use scaas_pqz_verifier::lean::{read, read_row, result_abi, result_json, Encoding, Held, Outcome};
 use scaas_pqz_verifier::{refuse, Config};
-use scaas_rpc::verify::{read_result, PqzOutcome};
+use scaas_rpc::verify::{read_result, PqzKept, PqzOutcome};
 use serde_json::{json as j, Value};
 
 const SINGLE: &str = "mtxConfidentialTransferSingle";
@@ -261,16 +261,22 @@ const ID: B256 = B256::repeat_byte(0x1d);
 const WRITER: B256 = B256::repeat_byte(0x3e);
 
 fn outcomes() -> [Outcome; 3] {
+    outcomes_held(None)
+}
+
+fn outcomes_held(held: Option<Held>) -> [Outcome; 3] {
     [
         Outcome::Verdict {
             verdict: verdict(),
             key_data: Bytes::new(),
             signature: vec![0x55; 65].into(),
+            held,
         },
         Outcome::Part {
             verdict: verdict(),
             index: 3,
             sig: vec![0x55; 65].into(),
+            held,
         },
         Outcome::refusal("VERDICT_ZERO", "not \"accepted\"\n"),
     ]
@@ -317,6 +323,62 @@ fn fixed_json_form_of_each_outcome_and_its_size() {
         unreachable!()
     };
     assert_eq!(detail, "");
+}
+
+/// VS-0081: the two fields stand last in both encodings, the rest as it is without them; a refusal has neither; and what the writers
+/// do not write, no reader takes.
+#[test]
+fn a_kept_proof_is_said_at_the_results_end() {
+    let plain = outcomes();
+    let not = |why: &str| PqzKept::NotKept(why.into());
+    for (held, text, want) in [
+        (Held::Yes, r#", "kept": true}"#, PqzKept::Kept),
+        (
+            Held::FULL,
+            r#", "kept": false, "keptReason": "PROOF_STORE_FULL"}"#,
+            not("PROOF_STORE_FULL"),
+        ),
+        (
+            Held::OFF,
+            r#", "kept": false, "keptReason": "PROOFS_NOT_KEPT"}"#,
+            not("PROOFS_NOT_KEPT"),
+        ),
+    ] {
+        for (o, p) in outcomes_held(Some(held)).iter().zip(&plain).take(2) {
+            let (json, abi) = (result_json(ID, WRITER, o), result_abi(ID, WRITER, o));
+            let (json_p, abi_p) = (result_json(ID, WRITER, p), result_abi(ID, WRITER, p));
+            assert_eq!(json, format!("{}{text}", json_p.strip_suffix('}').unwrap()));
+            // the version, the two ids, the outcome and the verdict's seven words
+            assert_eq!(abi[32..32 * 12], abi_p[32..32 * 12]);
+            let p = read_result(&abi_p).unwrap();
+            assert_eq!(p.kept, None);
+            for b in [json.as_bytes(), &abi] {
+                let r = read_result(b).unwrap();
+                assert_eq!((r.kept, &r.outcome), (Some(want.clone()), &p.outcome));
+            }
+        }
+    }
+    let with = |o: usize, more: &str| {
+        let t = result_json(ID, WRITER, &plain[o]);
+        read_result(format!("{}{more}}}", t.strip_suffix('}').unwrap()).as_bytes())
+    };
+    assert!(with(0, r#", "kept": true"#).is_ok(), "the control");
+    for (o, more) in [
+        (0, r#", "kept": false"#),
+        (0, r#", "kept": true, "keptReason": "PROOF_STORE_FULL""#),
+        (0, r#", "kept": false, "keptReason": """#),
+        (0, r#", "keptReason": "PROOF_STORE_FULL""#),
+        (2, r#", "kept": true"#),
+        (2, r#", "kept": false, "keptReason": "PROOF_STORE_FULL""#),
+    ] {
+        assert!(with(o, more).is_err(), "{o}: {more}");
+    }
+    // in ABI `kept` is the head's fifteenth word; without it the empty reason is none
+    let yes = result_abi(ID, WRITER, &outcomes_held(Some(Held::Yes))[0]);
+    let mut no = yes.clone();
+    let kept = &mut no[32 * 15 + 31];
+    assert_eq!(std::mem::take(kept), 1);
+    assert!(read_result(&yes).is_ok() && read_result(&no).is_err());
 }
 
 #[test]

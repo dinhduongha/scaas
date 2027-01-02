@@ -106,14 +106,21 @@ poll_ms = 2000
 # keep_pqz_keys = true
 # the public KEM keys of each UA it served
 # keep_kem_keys = true
-# the arguments and the proof of each request it answered valid, a disclosure's never. A pool link's proof is served to whoever names
-# the link and the proof's hash; no other item is served, and no key
+# the arguments and the proof of each request it answered valid, a disclosure's never. Each is served to whoever names its record of
+# state and the proof's hash; no key is
 # keep_proofs = true
 # the most bytes of all kept keys together (default 256 MiB: 12,103 UAs at 22,178 B) and of all kept proofs together (default 4 GiB:
 # at least 9,959 of the longest items, 431,232 B each); a full store drops its oldest items.
 # A disk smaller than both bounds fills, and then requests end VERIFIER_FAULT: size it for both, or lower them
 # keep_keys_bytes = 268435456
 # keep_proofs_bytes = 4294967296
+# tokens whose transactions may carry the proof's hash alone (VS-0081): the shortest time, in seconds, you state you keep a landed proof.
+# 0, the default, states none and holds none; above 0 a landed proof leaves only after it. Size keep_proofs_bytes to the landings of that
+# time x the item size: a full store still signs, and its answers say `kept: false`
+# keep_proofs_secs = 0
+# the shares of keep_proofs_bytes, each over 0 and at most 1: of those not landed yet, and of those of one token
+# keep_proofs_unlanded_share = 0.125
+# keep_proofs_token_share = 0.25
 
 # the PQZ release (implementation) address of each token this verifier serves -> its parameter set; this build
 # verifies one set only (pqz-ffi's feature), and a release of another set is refused at start

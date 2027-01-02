@@ -245,14 +245,19 @@ their own in the `record_store` file, public data only:
 | `keep_signing_keys` | the kind and the public signing key of each UA the signer served | the operator's own copy |
 | `keep_pqz_keys` | each public PQZ key that passed its check, with the pointer and the hash of the record it passed under | after a restart under the same `rpc_policy`, no second check of its registration proof |
 | `keep_kem_keys` | the public KEM keys of each UA served: the registry's own record and the PQZ pool's payment record | the operator's own copy |
-| `keep_proofs` | the arguments and the proof of each request answered valid | a pool link's proof is served by the route below |
+| `keep_proofs` | the arguments and the proof of each request answered valid | each is served by the routes below |
 
 - **A disclosure (`verifyTransferAmount`, `verifyTransferAmountSecondAuditor`) is never kept**: its request holds a plain amount.
 - **A UA served** is a request's subject and each UA whose PQZ key was checked for it. Its signing key and KEM keys are read after the
   answer, by an endpoint once a day and after a start; no answer waits for them. A kept key holds nothing of the request.
 - **Nothing kept decides.** The owner of a key and the record of its version are read from the chain on every request; under
   `strict_majority` every other read is made too.
-- **No route serves a key.** One route serves a proof, that of a pool link (`mtxPoolLink`):
+- **No route serves a key.** A kept proof is served by the record of state that names its hash:
+  `GET /v1/pqz-kept-proof/{token}/{recordKey}/{proofHash}`, `recordKey` = `keccak256(abi.encode(nullifier))` for a pool payout, its step A
+  and a link, `keccak256(abi.encode(ua, counter))` for a debit, the deposit's number as a word for `mtxPoolDepositComplete`
+  (`stateKeys` of `smartcontracts/vectors/pqz/verdict_wire.json`). `200` is the item, `abi.encode` of the chain id, the token, the
+  request's operation and the proof, or a link's as below; `404 UNKNOWN_KEPT_PROOF` is a normal answer. A pool link (`mtxPoolLink`) has
+  a route of its own beside it:
   `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`, `linkKey` = `keccak256(abi.encode(nullifier))`, the state key of the link's
   record, `proofHash` the word that record holds. `200` is `abi.encode` of
   `PqzPoolLinkProofWire(uint256 chainId,address token,PqzPoolLinkOpen l,PqzPoolLink link,bytes proof)`
@@ -263,6 +268,24 @@ their own in the `record_store` file, public data only:
   9,959 items of 431,232 B, the longest, or 21,277 of a lattice proof's 201,856 B. Both by arithmetic, not measured. A full store drops
   its oldest items, never a record or a claim, and refuses no request. **A disk smaller than both bounds fills**, and then no record is
   written either and requests end `VERIFIER_FAULT`: size the disk for both, or lower them.
+- **A token whose transactions may carry the proof's hash alone** (`pqzProofCarry` `HASH`,
+  [VS-0081](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0081); BUILT, UNAUDITED): the chain may hold no copy of its
+  proofs. The proof is in the store before the verdict over it is signed; a store that fails is `VERIFIER_FAULT`, and nothing is signed. The
+  answer ends with `kept`, and with `keptReason` where it is false: `PROOF_STORE_FULL`, or `PROOFS_NOT_KEPT` with `keep_proofs` off and for a
+  disclosure. A full store signs as always.
+  - `keep_proofs_secs` states the shortest time a landed proof is kept, answered by `GET /v1/pqz-keeping`
+    (`{"keepProofs": true, "keepProofsSecs": "0"}`), unsigned, your own word; 0, the default, states none and holds nothing. Where a time is
+    stated, a landed proof leaves only after it, and one that has not landed only once its verdict has ended and a final block after that
+    does not name it. To know that, the service reads the records of up to 32 such proofs a pass, each at most once a minute.
+  - Within `keep_proofs_bytes` those not landed have a share, `keep_proofs_unlanded_share` (an eighth), and each token one,
+    `keep_proofs_token_share` (a quarter). The proofs of other tokens, which the chain carries, go out first.
+  - `POST /v1/pqz-kept-proof` takes a landed proof that is not kept again: the body is the request as it was sent, its authentication not
+    checked. Its hash must be the word of state at the final block, else `PROOF_NOT_LANDED`. Where this signer answered a request over the
+    proof, that request alone is taken, without another check, else `PROOF_ARGUMENTS`; where it did not, `?block=` names a block before the
+    landing, at which the arguments give the statement the proof is checked against (`STATEMENT_BLOCK` for one after the final block or one
+    the nodes do not hold); four failed checks an hour for one proof, then `HAND_OVER_LIMITED`.
+  - Each hour the log says the bytes of all kept proofs, of those not landed and of the 16 fullest tokens against their shares, a warning
+    from 80 %.
 - **Nothing is promised:** no backup, no warning, no guarantee. What is kept may be dropped or lost, which is the operator's own matter.
   With a switch off nothing of its kind is kept or served; what the file holds already stays in it. State which switches are on
   where you publish your endpoints.
@@ -277,6 +300,7 @@ their own in the `record_store` file, public data only:
 | `sync_wait_ms` | how long an answer waits before it says pending |
 | `result_keep_secs` | how long a final record and its rows are kept past the request's own ends |
 | `keep_keys_bytes`, `keep_proofs_bytes` | what the signer keeps: all kept keys together, all kept proofs together |
+| `keep_proofs_unlanded_share`, `keep_proofs_token_share` | within it, of tokens whose transactions may carry the hash alone: what has not landed, what one token has |
 | `key_claims_max`, `list_max`, `poll_ms` | keys held, rows processed in one pass over a store, the pause between two passes of a store |
 
 **Quota:** a deployment's own bound on what it does for a subject is a hook, `Quota` of the library (`Service::with_quota`), asked

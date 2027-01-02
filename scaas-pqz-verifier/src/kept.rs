@@ -14,9 +14,12 @@ use alloy::primitives::{keccak256, Address, B256};
 use alloy::sol_types::SolValue;
 use tokio::sync::Semaphore;
 
+use scaas_rpc::pool::BlockChoice;
+
 use crate::abi::{IUARegistry, KemKey, PqzPoolLinkProofWire};
 use crate::chain::{Block, Chain};
 use crate::checks::node_fault;
+use crate::held::{held_schema, Hold, StateRecord};
 use crate::lean::Request;
 use crate::records::{int, Db};
 use crate::{
@@ -24,9 +27,10 @@ use crate::{
 };
 
 /// `at` is where an item begins in the row of all bytes its table ever took: the order the items were kept in. A table loses its
-/// oldest items alone, so the bytes it holds run from its first `at` to its last item's end, and no statement sums them.
+/// oldest items alone, so the bytes it holds run from its first `at` to its last item's end, and no statement sums them. `$beside`:
+/// what another table holds of the same bound.
 macro_rules! table {
-    ($name:literal) => {
+    ($name:literal, $beside:literal) => {
         Table {
             put: concat!(
                 "INSERT INTO ",
@@ -40,7 +44,8 @@ macro_rules! table {
                 $name,
                 " WHERE at < (SELECT at + length(item) FROM ",
                 $name,
-                " ORDER BY at DESC LIMIT 1) - ?"
+                " ORDER BY at DESC LIMIT 1) - ?",
+                $beside
             ),
             get: concat!("SELECT item FROM ", $name, " WHERE id = ?"),
         }
@@ -53,13 +58,19 @@ pub(crate) struct Table {
     get: &'static str,
 }
 
-/// Two tables: the place of a proof tells nothing of a key's.
-const SCHEMA: &str = "
+/// Two tables: the place of a proof tells nothing of a key's. Then `held.rs`'s.
+const SCHEMA: &str = concat!(
+    "
 CREATE TABLE IF NOT EXISTS kept_proofs (at INTEGER PRIMARY KEY, id BLOB NOT NULL UNIQUE, item BLOB NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS kept_keys (at INTEGER PRIMARY KEY, id BLOB NOT NULL UNIQUE, item BLOB NOT NULL) STRICT;
-";
-pub(crate) const PROOFS: Table = table!("kept_proofs");
-const KEYS: Table = table!("kept_keys");
+",
+    held_schema!()
+);
+pub(crate) const PROOFS: Table = table!(
+    "kept_proofs",
+    " + (SELECT coalesce(sum(size), 0) FROM held_proofs)"
+);
+const KEYS: Table = table!("kept_keys", "");
 
 /// The kinds of kept key, each the first byte of its items' ids.
 const SIGNING_KEY: u8 = 1;
@@ -76,9 +87,11 @@ const LOOKUP: Duration = Duration::from_secs(1);
 const AT_ONCE: u32 = 64;
 
 pub(crate) struct Kept {
-    db: Db,
+    pub(crate) db: Db,
     /// the most bytes of all kept proofs together; `None`: they are not kept
-    proofs: Option<u64>,
+    pub(crate) proofs: Option<u64>,
+    /// within it, those of the tokens whose transactions may carry the hash alone
+    pub(crate) hold: Hold,
     /// the most bytes of all kept keys together, and which kinds of them are kept
     keys: u64,
     pqz_keys: bool,
@@ -101,6 +114,7 @@ impl Kept {
     pub fn open(cfg: &Config) -> Self {
         Self {
             proofs: cfg.keep_proofs.then_some(cfg.keep_proofs_bytes),
+            hold: Hold::of(cfg),
             keys: cfg.keep_keys_bytes,
             pqz_keys: cfg.keep_pqz_keys,
             chain_uid: cfg.chain_uid,
@@ -116,6 +130,7 @@ impl Kept {
         Self {
             db: Db::open(path, SCHEMA),
             proofs: None,
+            hold: Hold::default(),
             keys: 0,
             pqz_keys: false,
             chain_uid: B256::ZERO,
@@ -154,23 +169,9 @@ impl Kept {
     /// Keeps the call's arguments and the proof of `r`, answered valid. Never a disclosure's: its request holds a plain amount.
     pub fn proof(self: &Arc<Self>, r: &Request) {
         let Some(bound) = self.proofs else { return };
-        let (link, item) = match &r.op.plan {
-            Plan::Disclose(_) | Plan::DiscloseSecond(_) => return,
-            Plan::Pool(Pool::Link((l, link))) => {
-                let item = PqzPoolLinkProofWire {
-                    chainId: r.chain_id,
-                    token: r.token,
-                    l: l.clone(),
-                    link: link.clone(),
-                    proof: r.proof.clone(),
-                };
-                // `PqzPoolDigestLib.nfKey`
-                (keccak256(l.nullifier.abi_encode()), item.abi_encode())
-            }
-            _ => (B256::ZERO, r.kept()),
-        };
-        let id = proof_id(&r.token, &link, &keccak256(&r.proof));
-        self.keep(&PROOFS, id, item, bound);
+        if let Some(p) = Item::of(r) {
+            self.keep(&PROOFS, p.id, p.item, bound);
+        }
     }
 
     fn keep(self: &Arc<Self>, t: &'static Table, id: Vec<u8>, item: Vec<u8>, bound: u64) {
@@ -238,7 +239,11 @@ impl Kept {
                     kem: kept.kem_keys,
                 };
                 let read = match &strict {
-                    Some(pool) => agree_at(&*chain, pool, registry, &of, Some(block)).await,
+                    Some(pool) => {
+                        let at = (BlockChoice::Depth(1), Some(block));
+                        let r = agree_at(&*chain, pool, registry, &of, at.0, at.1).await;
+                        r.map(|r| r.0)
+                    }
                     None => of.by_the_first_node(&*chain, block).await,
                 };
                 let done = match read {
@@ -296,11 +301,34 @@ impl Kept {
         link: &B256,
         proof: &B256,
     ) -> anyhow::Result<Option<Vec<u8>>> {
-        if self.proofs.is_none() || link.is_zero() {
+        self.proof_by(&[proof_id(token, link, proof, true)]).await
+    }
+
+    /// The item of any entry, by the key of the record that names its hash.
+    pub async fn any_proof(
+        &self,
+        token: &Address,
+        record: &B256,
+        proof: &B256,
+    ) -> anyhow::Result<Option<Vec<u8>>> {
+        let of = |link| proof_id(token, record, proof, link);
+        self.proof_by(&[of(false), of(true)]).await
+    }
+
+    async fn proof_by(&self, ids: &[Vec<u8>]) -> anyhow::Result<Option<Vec<u8>>> {
+        if self.proofs.is_none() {
             return Ok(None);
         }
-        let item = sqlx::query_scalar(PROOFS.get).bind(proof_id(token, link, proof));
-        Ok(item.fetch_optional(self.db.get().await?).await?)
+        for id in ids {
+            for get in [PROOFS.get, "SELECT item FROM held_proofs WHERE id = ?"] {
+                let item = sqlx::query_scalar(get).bind(id);
+                let item = item.fetch_optional(self.db.get().await?).await?;
+                if item.is_some() {
+                    return Ok(item);
+                }
+            }
+        }
+        Ok(None)
     }
 
     /// Adds `item` unless `id` is there, then drops the oldest until `bound` holds. One transaction that begins with its write: two
@@ -319,8 +347,42 @@ impl Kept {
     }
 }
 
-fn proof_id(token: &Address, link: &B256, proof: &B256) -> Vec<u8> {
-    [&token[..], &link[..], &proof[..]].concat()
+/// The key a kept proof is served by: the token, the key of the record of state that names its hash, the hash; then whether it is a
+/// pool link's, which alone has a route of its own.
+fn proof_id(token: &Address, record: &B256, proof: &B256, link: bool) -> Vec<u8> {
+    [&token[..], &record[..], &proof[..], &[link.into()]].concat()
+}
+
+/// What is kept of a request answered valid.
+pub(crate) struct Item {
+    pub id: Vec<u8>,
+    pub record: StateRecord,
+    pub item: Vec<u8>,
+}
+
+impl Item {
+    /// None of a disclosure: its request holds a plain amount, and no record of state names its proof.
+    pub fn of(r: &Request) -> Option<Self> {
+        let record = StateRecord::of(r)?;
+        let (link, item) = match &r.op.plan {
+            Plan::Pool(Pool::Link((l, link))) => {
+                let item = PqzPoolLinkProofWire {
+                    chainId: r.chain_id,
+                    token: r.token,
+                    l: l.clone(),
+                    link: link.clone(),
+                    proof: r.proof.clone(),
+                };
+                (true, item.abi_encode())
+            }
+            _ => (false, r.kept()),
+        };
+        Some(Self {
+            id: proof_id(&r.token, &record.key(), &keccak256(&r.proof), link),
+            record,
+            item,
+        })
+    }
 }
 
 fn pqz_item(record: &Proven, pk: &[u8]) -> Vec<u8> {

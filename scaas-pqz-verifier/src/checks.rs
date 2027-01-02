@@ -113,6 +113,24 @@ impl Service {
             let what = format!("verifier {}, not {}", r.verifier, self.ua);
             return Err(refuse("NOT_THIS_VERIFIER", what));
         }
+        self.shaped(r)?;
+        let now = (self.clock)();
+        let ahead = |t: u64, max: u64| now < t && t <= now.saturating_add(max);
+        if !r.expires_at.is_multiple_of(EXPIRY_STEP) || !ahead(r.expires_at, self.request_max_secs)
+        {
+            let max = self.request_max_secs;
+            let what = format!("expiresAt: a multiple of {EXPIRY_STEP}, at most {max} s ahead");
+            return Err(refuse("REQUEST_EXPIRED", what));
+        }
+        if !ahead(r.verdict_valid_until, self.valid_max_secs) {
+            let what = format!("verdictValidUntil: at most {} s ahead", self.valid_max_secs);
+            return Err(refuse("VALID_UNTIL_RANGE", what));
+        }
+        Ok(())
+    }
+
+    /// The part of step 2 on the operation and its bytes alone: an entry served, a statement and a proof of its lengths.
+    pub(crate) fn shaped(&self, r: &Request) -> Result<(), Refusal> {
         if !self.entries.contains(r.op.entry) {
             return Err(not_served(r.op.entry));
         }
@@ -144,18 +162,6 @@ impl Service {
             .is_some_and(|n| lanes(n).iter().any(|l| *l >= stmt::Q))
         {
             return Err(refuse("BAD_REQUEST", "nullifier: a lane not below q"));
-        }
-        let now = (self.clock)();
-        let ahead = |t: u64, max: u64| now < t && t <= now.saturating_add(max);
-        if !r.expires_at.is_multiple_of(EXPIRY_STEP) || !ahead(r.expires_at, self.request_max_secs)
-        {
-            let max = self.request_max_secs;
-            let what = format!("expiresAt: a multiple of {EXPIRY_STEP}, at most {max} s ahead");
-            return Err(refuse("REQUEST_EXPIRED", what));
-        }
-        if !ahead(r.verdict_valid_until, self.valid_max_secs) {
-            let what = format!("verdictValidUntil: at most {} s ahead", self.valid_max_secs);
-            return Err(refuse("VALID_UNTIL_RANGE", what));
         }
         Ok(())
     }
@@ -210,7 +216,9 @@ impl Service {
         };
         let ok = self.finalise(r.id, encoding, &outcome).await?;
         if ok {
-            self.kept.proof(r);
+            if outcome.held().is_none() {
+                self.kept.proof(r);
+            }
             if let Some(Served { block, uas }) = served {
                 let nodes = (self.chain.clone(), self.strict.clone());
                 let now = (self.clock)();
@@ -242,7 +250,8 @@ impl Service {
             let result = written(encoding, id, self.ua, &lost);
             self.records.finalise(&id, &result).await?;
         }
-        self.records.expire(now, self.result_keep_secs).await
+        self.records.expire(now, self.result_keep_secs).await?;
+        self.kept.forget(now, self.result_keep_secs).await
     }
 
     /// Ends when what the signer began to keep before (VS-0027) is kept or given up; no answer waits for it.
@@ -259,6 +268,20 @@ impl Service {
         })
     }
 
+    /// The kept proof named by the record of state `record` and the hash it holds (VS-0081); none as [`Self::link_proof`]'s.
+    pub async fn kept_proof(
+        &self,
+        token: &Address,
+        record: &B256,
+        proof: &B256,
+    ) -> Option<Vec<u8>> {
+        let item = self.kept.any_proof(token, record, proof).await;
+        item.unwrap_or_else(|e| {
+            tracing::warn!("a kept proof is not read: {e:#}");
+            None
+        })
+    }
+
     /// The record of `id`, whoever asks (VS-0021), to the end of its retention.
     pub async fn record(&self, id: &B256) -> Result<Option<Record>, Refusal> {
         let kept = self.records.get(id).await.map_err(store_fault)?;
@@ -267,7 +290,7 @@ impl Service {
     }
 
     /// Step 3: the token, a proxy of a configured release over the pinned registry; its class; the entry's proof system.
-    async fn released(&self, at: At<'_>, r: &Request) -> Result<Released, Refusal> {
+    pub(crate) async fn released(&self, at: At<'_>, r: &Request) -> Result<Released, Refusal> {
         let (st, plan) = (&r.statement[..], &r.op.plan);
         let (tax, second) = (plan.tax(), plan.second());
         let token = self.token(at, r.token).await?;
@@ -287,24 +310,13 @@ impl Service {
             }
             None => None,
         };
-        // the pool's bound is the relation's, which the statement's tag names; an unknown tag is no view's, step 6
-        let max = match &pool {
-            None if second => stmt::aud2::MAX_PROOF_AUD2,
-            None => stmt::MAX_PROOF_PQZL,
-            Some((op, id)) => {
-                let tag = B256::from_slice(&st[..32]);
-                // SAU-0021: the flag is the token's, never the request's
-                if !opening && stmt::pool::opening_only(&tag.0) {
-                    let what = "word 0 of the statement: a relation of the opening tokens alone";
-                    return Err(refuse("PROOF_SYSTEM", what));
-                }
-                pqz_ffi::pool::max_proof_len(*op, &tag.0, &id.0).unwrap_or(stmt::MAX_PROOF_PQZH)
-            }
-        };
-        if r.proof.len() > max {
-            let what = format!("{} B, over {max} B", r.proof.len());
-            return Err(refuse("PROOF_TOO_LARGE", what));
+        let tag = B256::from_slice(&st[..32]);
+        // SAU-0021: the flag is the token's, never the request's
+        if pool.is_some() && !opening && stmt::pool::opening_only(&tag.0) {
+            let what = "word 0 of the statement: a relation of the opening tokens alone";
+            return Err(refuse("PROOF_SYSTEM", what));
         }
+        proof_fits(r, pool.map_or(B256::ZERO, |(_, id)| id))?;
         if let Some((_, psid)) = pool {
             return Ok(Released { token, cfg, psid });
         }
@@ -324,6 +336,16 @@ impl Service {
             return Err(refuse("PROOF_SYSTEM", what));
         }
         Ok(Released { token, cfg, psid })
+    }
+
+    /// Whether a transaction of the token may carry the hash of its proof alone (`pqzProofCarry`, CTR-PQZ-0082).
+    pub(crate) async fn carries_hash(&self, at: At<'_>, t: &Token) -> Result<bool, Refusal> {
+        let c = IPqzToken::pqzProofCarryCall {};
+        match self.read(at, t.at, c).await? {
+            0 => Ok(false),
+            1 => Ok(true),
+            n => Err(refuse("CHAIN_READ_FAILED", format!("pqzProofCarry: {n}"))),
+        }
     }
 
     /// Step 4, first half: the subject is the entry's party (VS-0003), read from the statement or from the chain, never believed.
@@ -509,7 +531,12 @@ impl Service {
     /// Step 6: the token's own view builds the statement from `op` at the pinned block, byte for byte the request's. For a payment the
     /// view first runs the landing's checks of the named auditors, and its refusal there is answered by the contract's name.
     /// A pool payout's view checks no state, so its second auditor is held here first ([`Self::payout_second_auditor`]).
-    async fn rebuilt(&self, at: At<'_>, r: &Request, t: &Released) -> Result<(), Refusal> {
+    pub(crate) async fn rebuilt(
+        &self,
+        at: At<'_>,
+        r: &Request,
+        t: &Released,
+    ) -> Result<(), Refusal> {
         if let Plan::Pool(p) = &r.op.plan {
             self.payout_second_auditor(at, p, t).await?;
         }
@@ -896,13 +923,10 @@ impl Service {
         Ok(owners)
     }
 
-    /// Steps 8 and 9: the proof, over the token's own framing; then the verdict, its words the request's and the token's.
-    async fn verdict_of(&self, at: At<'_>, r: &Request, t: &Released) -> Result<Outcome, Refusal> {
-        if at.reads_only {
-            return Err(refuse(READS_DONE, ""));
-        }
+    /// Step 8: the proof, over the token's own framing under its proof system `psid`. `Ok`: the statement's hash and the proof's.
+    pub(crate) async fn proven(&self, r: &Request, psid: B256) -> Result<(B256, B256), Refusal> {
         let (op, st) = (r.op.plan.op(), &r.statement[..]);
-        let of = (t.psid, op, keccak256(st), keccak256(&r.proof));
+        let of = (psid, op, keccak256(st), keccak256(&r.proof));
         let kept = self.answers.lock().unwrap().get(&of);
         let answer = match kept {
             Some(answer) => answer,
@@ -915,12 +939,32 @@ impl Service {
         if answer != VALID {
             return Err(refuse("VERDICT_ZERO", "the proof is not accepted"));
         }
+        Ok((of.2, of.3))
+    }
+
+    /// Steps 8 and 9: the proof; then the verdict, its words the request's and the token's. Of a token whose transactions may carry the
+    /// hash alone (`hash`) the proof is held before the verdict is signed, and a store that fails is no verdict (VS-0081).
+    async fn verdict_of(
+        &self,
+        at: At<'_>,
+        r: &Request,
+        t: &Released,
+        hash: bool,
+    ) -> Result<Outcome, Refusal> {
+        if at.reads_only {
+            return Err(refuse(READS_DONE, ""));
+        }
+        let (statement, proof) = self.proven(r, t.psid).await?;
+        let held = match hash {
+            true => Some(self.hold(r).await?),
+            false => None,
+        };
         let verdict = PqzVerdict {
             token: t.token.at,
             chainId: r.chain_id,
             proofSystemId: t.psid,
-            statementHash: of.2,
-            proofHash: of.3,
+            statementHash: statement,
+            proofHash: proof,
             pqzVerifierEpoch: r.pqz_verifier_epoch,
             validUntil: r.verdict_valid_until,
         };
@@ -931,6 +975,7 @@ impl Service {
                 verdict,
                 index,
                 sig,
+                held,
             });
         }
         let sig = self.sign_verdict(&verdict)?;
@@ -938,16 +983,17 @@ impl Service {
             verdict,
             key_data: sig.key_data,
             signature: sig.signature,
+            held,
         })
     }
 }
 
 /// What step 3 leaves for the steps after it, at the same block.
-struct Released {
+pub(crate) struct Released {
     token: Token,
     cfg: PqzVerifyConfig,
     /// the token's proof system of the entry: the taxed payment's own for it (VS-0010)
-    psid: B256,
+    pub(crate) psid: B256,
 }
 
 impl Released {
@@ -964,6 +1010,24 @@ fn step_a_second_of(nf: &PqzPoolDigest) -> IPqzSecondAuditor::poolStepASecondAud
     IPqzSecondAuditor::poolStepASecondAuditorCall {
         nullifier: nf.clone(),
     }
+}
+
+/// The proof of `r` within the bound of its relation, which the statement's tag names, a pool entry's under the pool's proof system
+/// `pool`; an unknown tag is no view's, step 6.
+pub(crate) fn proof_fits(r: &Request, pool: B256) -> Result<(), Refusal> {
+    let max = match r.op.plan.pool_op() {
+        None if r.op.plan.second() => stmt::aud2::MAX_PROOF_AUD2,
+        None => stmt::MAX_PROOF_PQZL,
+        Some(op) => {
+            let tag = B256::from_slice(&r.statement[..32]);
+            pqz_ffi::pool::max_proof_len(op, &tag.0, &pool.0).unwrap_or(stmt::MAX_PROOF_PQZH)
+        }
+    };
+    if r.proof.len() > max {
+        let what = format!("{} B, over {max} B", r.proof.len());
+        return Err(refuse("PROOF_TOO_LARGE", what));
+    }
+    Ok(())
 }
 
 /// `e` of a read that takes a word of the request: a revert without data, or by an error the contracts declare, is the request's
@@ -991,7 +1055,7 @@ fn entry_ref_of(chain_id: u64, chain_uid: B256, token: Address, from: B256, coun
     keccak256((tag, id, chain_uid, token, from, U256::from(counter)).abi_encode())
 }
 
-fn store_fault(e: anyhow::Error) -> Refusal {
+pub(crate) fn store_fault(e: anyhow::Error) -> Refusal {
     tracing::error!("the record store: {e:#}");
     refuse("VERIFIER_FAULT", "the record store")
 }
@@ -1086,7 +1150,8 @@ impl Run<'_> {
         s.rebuilt(at, r, &t).await?;
         let mut uas = s.keys_held(at, r, &t).await?;
         uas.push(r.subject);
-        let outcome = s.verdict_of(at, r, &t).await?.into();
+        let hash = s.carries_hash(at, &t.token).await?;
+        let outcome = s.verdict_of(at, r, &t, hash).await?.into();
         let block = at.block;
         Ok(End::Final(outcome, Some(Served { block, uas })))
     }

@@ -9,16 +9,16 @@ def _m(name, path, old, new, test, file="lean_keep"):
 TASKS["22"] = [
     _m(
         "disclosure-kept",
-        "kept.rs",
-        "            Plan::Disclose(_) | Plan::DiscloseSecond(_) => return,\n",
+        "held.rs",
+        "            Plan::Disclose(_) | Plan::DiscloseSecond(_) => return None,\n",
         "",
         "every_checked_proof_but_a_disclosures_leaves_one_item",
     ),
     _m(
         "item-kept-for-a-refused-request",
         "checks.rs",
-        "if ok {\n            self.kept.proof(r);",
-        "if ok || true {\n            self.kept.proof(r);",
+        "if ok {\n            if outcome.held().is_none() {\n                self.kept.proof(r);",
+        "if ok || true {\n            if outcome.held().is_none() {\n                self.kept.proof(r);",
         "refused_request_and_the_switch_off_leave_none",
     ),
     _m(
@@ -66,8 +66,8 @@ TASKS["22"] = [
     _m(
         "other-entry-served-by-the-link-route",
         "kept.rs",
-        " || link.is_zero()",
-        "",
+        "&[link.into()]].concat()",
+        "&[u8::from(link || !record.is_zero())]].concat()",
         "refused_link_another_entry_and_the_switch_off_serve_none",
         "lean_link_store",
     ),

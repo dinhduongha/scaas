@@ -4,7 +4,9 @@
 _SECOND = svc("lean_second_auditor", "--no-fail-fast")
 _POOL = svc("lean_pool_checks", "--no-fail-fast")
 # the one set with an opening-only tag of the pool (SAU-0028)
-_OPENING = cargo(SVC, "--no-default-features --features set-n2048-kmax1024 --test lean_pool_checks opening_only_relation")
+_OPENING = cargo(
+    SVC, "--no-default-features --features set-n2048-kmax1024 --test lean_pool_checks opening_only_relation"
+)
 _MAIL = svc("lean_mailbox", "--no-fail-fast")
 _KEEP = svc("lean_keep", "--no-fail-fast")
 
@@ -45,8 +47,8 @@ TASKS["25"] = [
     _m(
         "opening-only-tag-accepted-without-the-opening",
         "checks.rs",
-        "if !opening && stmt::pool::opening_only(&tag.0) {",
-        "if false && stmt::pool::opening_only(&tag.0) {",
+        "!opening && stmt::pool::opening_only(&tag.0) {",
+        "false && stmt::pool::opening_only(&tag.0) {",
         "opening_only_relation_refused_without_the_opening",
         _OPENING,
     ),
@@ -106,7 +108,7 @@ TASKS["25"] = [
     _m(
         "missing-key-of-c-has-no-name",
         "lib.rs",
-        "        SecondRefusal::SecondAuditorKeyMissing(_) => \"SECOND_AUDITOR_REFUSED\",\n",
+        '        SecondRefusal::SecondAuditorKeyMissing(_) => "SECOND_AUDITOR_REFUSED",\n',
         "",
         "refusals_of_the_view_by_the_contracts_names",
     ),
@@ -134,9 +136,9 @@ TASKS["25"] = [
     ),
     _m(
         "disclosure-of-c-kept",
-        "kept.rs",
-        "Plan::Disclose(_) | Plan::DiscloseSecond(_) => return,",
-        'Plan::Disclose(_) => return,',
+        "held.rs",
+        "Plan::Disclose(_) | Plan::DiscloseSecond(_) => return None,",
+        "Plan::Disclose(_) => return None,",
         "every_checked_proof_but_a_disclosures_leaves_one_item",
         _KEEP,
     ),
