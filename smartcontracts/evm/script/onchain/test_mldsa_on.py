@@ -31,8 +31,15 @@ FAILS = []
 
 def t_cont_argv():
     """True iff `continuation` broadcasts `continuePqz()` with `--slow --skip-simulation` (Deploy.s.sol's rule: forge's
-    replay has no PQZ precompile) and passes the key by the environment, never on the command line (G-1)."""
-    seen, run0, dep0, rpc0 = [], Q.subprocess.run, dict(Q.M.DEP), Q.E.RPC
+    replay has no PQZ precompile) and passes the key by the environment, never on the command line (G-1), and a fee that a
+    risen base fee does not strand: fee.sh's tip of 1 gwei and 2 x the base fee + the tip, here at base fee 0 and 3."""
+    return t_cont_argv_at(0, 10**9) and t_cont_argv_at(3, 10**9 + 6)
+
+
+def t_cont_argv_at(base, maxfee):
+    seen, run0, dep0, rpc0, call0 = [], Q.subprocess.run, dict(Q.M.DEP), Q.E.RPC, Q.E.rpc
+    fees = {k: os.environ.pop(k) for k in ("ONCHAIN_TIP", "ONCHAIN_MAXFEE") if k in os.environ}
+    Q.E.rpc = lambda method, params=(): {"baseFeePerGas": hex(base)}
     Q.subprocess.run = lambda argv, **k: seen.append((argv, k["env"])) or type("R", (), {"returncode": 0, "stdout": "",
                                                                                          "stderr": ""})()  # fmt: skip
     Q.M.DEP.update(token_factory="0x" + "fa" * 20)
@@ -40,7 +47,8 @@ def t_cont_argv():
     try:
         Q.continuation(type("S", (), {"key": 7, "addr": "0x" + "5e" * 20})())
     finally:
-        Q.subprocess.run, Q.E.RPC = run0, rpc0
+        Q.subprocess.run, Q.E.RPC, Q.E.rpc = run0, rpc0, call0
+        os.environ.update(fees)
         Q.M.DEP.clear()
         Q.M.DEP.update(dep0)
     if len(seen) != 1:
@@ -48,7 +56,8 @@ def t_cont_argv():
     argv, env = seen[0]
     i = argv.index("--broadcast")
     return ("continuePqz()" in argv and {"--slow", "--skip-simulation"} <= set(argv[i:]) and env["PRIVATE_KEY"] == hex(7)
-            and hex(7) not in argv and "7" not in argv)  # fmt: skip
+            and hex(7) not in argv and "7" not in argv
+            and (env["ETH_PRIORITY_GAS_PRICE"], env["ETH_GAS_PRICE"]) == (str(10**9), str(maxfee)))  # fmt: skip
 
 
 def admissible(k):
@@ -511,7 +520,8 @@ if __name__ == "__main__":
     check(kind5_order_ok(t_kind5_order()), "test_pqzkeys_kind5_after_registration: kind 5 after the registry key")
     check(t_kind5_order(False) == "PQZ_KINDS_MISSING", "a key stored unproven: kind 5 still absent, PQZ_KINDS_MISSING")
     check(
-        t_cont_argv(), "continuation (G-1): continuePqz() broadcast with --slow --skip-simulation, the key by env only"
+        t_cont_argv(),
+        "continuation (G-1): continuePqz() broadcast with --slow --skip-simulation, the key and the fee by env",
     )
     print(f"test_mldsa_on: {len(FAILS)} failure(s)")
     sys.exit(1 if FAILS else 0)

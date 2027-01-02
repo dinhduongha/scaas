@@ -10,6 +10,7 @@
 # the `on` side is not run, by name. From smartcontracts/evm, under matrix.sh (compiled there: out/onchain-mldsaalt). Short lines on stdout; full output in
 # the git-ignored logs of run.sh / this group.
 set -eu
+python3 -I script/deploybook.py both-max-payees >/dev/null # SAU-0022: the PQZ releases' payee cap, refused before any send
 : "${NET:?}" "${RPC:?}" "${DEPLOY_JSON:?}" "${PRIVATE_KEY:?}"
 OUTD=${MATRIX_OUT:-runs/$(date +%Y-%m-%d)-matrix}
 mkdir -p "$OUTD"

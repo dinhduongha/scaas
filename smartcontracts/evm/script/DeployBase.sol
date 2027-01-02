@@ -88,7 +88,7 @@ import {MldsaVerifier} from "../src/ua/MlDsa.sol";
 import {FndsaVerifier} from "../src/ua/FnDsa.sol";
 import {SlhdsaVerifier} from "../src/ua/SlhDsa.sol";
 import {UAPrecompileProbe} from "./UAPrecompileProbe.sol";
-import {kindModuleNames, kindImplArgs} from "./KindModules.sol";
+import {kindModuleNames, kindImplArgs, secondAuditorBothMaxPayees} from "./KindModules.sol";
 import {pqzLibs, withRegulatedLib, withConfTaxLib} from "./PqzClosure.sol";
 import {ImplArgs} from "../src/metatx/ITokenModule.sol";
 import {ZetherDisclosure} from "../src/zether/ZetherDisclosure.sol";
@@ -708,9 +708,13 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         snapshot of this simulation (as `_measuredGas`, the broadcast paused, nothing of it sent) and its
     ///         implementation asked both hooks (`PublishGuard.wrapHooks`): a release without them on a factory with the entry
     ///         reverts `PUBLISH_WRAP_HOOKLESS` with its remedy, nothing sent. **UNAUDITED.**
-    function _requireWrapHooks(OpenFactory f, IOpenFactory.TokenKind kind, bytes memory code, bytes memory implArgs)
-        internal
-    {
+    function _requireWrapHooks(
+        OpenFactory f,
+        IOpenFactory.TokenKind kind,
+        uint64 v,
+        bytes memory code,
+        bytes memory implArgs
+    ) internal {
         if (uint8(kind) != 3 && uint8(kind) != 5) return;
         (VmSafe.CallerMode mode, address sender,) = vm.readCallers();
         bool broadcasting = mode == VmSafe.CallerMode.RecurrentBroadcast;
@@ -720,7 +724,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         bytes32 uid = f.chainUid();
         uint256 snap = vm.snapshotState();
         vm.prank(sender);
-        address impl = f.deployTokenImplementation(kind, 1, 1, code, implArgs, uid);
+        address impl = f.deployTokenImplementation(kind, v, 1, code, implArgs, uid);
         string memory refusal = PublishGuard.wrapHooks(address(f), uint8(kind), impl);
         vm.revertToStateAndDelete(snap);
         if (broadcasting) vm.startBroadcast(sender);
@@ -815,6 +819,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             "COMPLIANCE_ADMIN: a UA id (bytes32), required with DEPLOY_REGULATED"
         );
         factoryAdminNext = vm.envOr("FACTORY_ADMIN_NEXT", bytes32(0));
+        _bothMaxPayees(); // SAU-0022: a value no release takes is refused here, before anything is sent
         noticePeriod = _checkedNotice(block.chainid, vm.envOr("NOTICE_PERIOD", _defaultNotice(block.chainid)));
         uid = _chainUid();
         releasesPath = vm.envOr("RELEASES_JSON", string("./releases.json"));
@@ -1336,7 +1341,8 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     }
 
     /// @notice The factory's release of `kind`, version 1 on env 1, with its `implArgs` (T66b: `kindImplArgs`), after its gate
-    ///         (`_requireReleaseGas`).
+    ///         (`_requireReleaseGas`). A PQZ kind's is the next version: its first, or one with another payee cap (SAU-0022), its
+    ///         row then named `<name>_v<version>`.
     function _release(
         OpenFactory f,
         IOpenFactory.TokenKind kind,
@@ -1344,23 +1350,36 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         bytes memory code,
         bytes memory implArgs
     ) internal returns (address) {
-        _requireReleaseGas(
-            name, address(f), abi.encodeCall(f.deployTokenImplementation, (kind, 1, 1, code, implArgs, f.chainUid()))
-        );
-        _requireWrapHooks(f, kind, code, implArgs);
-        address at = f.deployTokenImplementation(kind, 1, 1, code, implArgs, f.chainUid());
+        uint64 v = _isPqzKind(uint8(kind)) ? f.latestVersion(kind) + 1 : 1;
+        address at = _publish(f, kind, v, name, code, implArgs);
+        if (v != 1) name = string.concat(name, "_v", vm.toString(v));
         _taxFields(f, kind, name);
         _capField(kind, name, at);
         _releaseRow(
             name,
             1,
             uint8(kind),
-            1,
+            v,
             at,
             keccak256(abi.encodePacked(code, abi.encode(address(f), implArgs))),
             keccak256(implArgs)
         );
         return at;
+    }
+
+    /// @dev `_release`'s send after its gates, in a frame of its own (the stack).
+    function _publish(
+        OpenFactory f,
+        IOpenFactory.TokenKind kind,
+        uint64 v,
+        string memory name,
+        bytes memory code,
+        bytes memory implArgs
+    ) private returns (address) {
+        bytes memory data = abi.encodeCall(f.deployTokenImplementation, (kind, v, 1, code, implArgs, f.chainUid()));
+        _requireReleaseGas(name, address(f), data);
+        _requireWrapHooks(f, kind, v, code, implArgs);
+        return f.deployTokenImplementation(kind, v, 1, code, implArgs, f.chainUid());
     }
 
     /// @notice T66b §4.5: `kind`'s body modules (`_modules`, with the kind's own constructor arguments `coreArgs`: "" on 0-5,
@@ -1393,7 +1412,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
                 )
             );
         }
-        return _release(f, kind, name, code, kindImplArgs(uint8(kind), ms, coreArgs));
+        return _release(f, kind, name, code, kindImplArgs(uint8(kind), ms, coreArgs, _bothMaxPayees()));
     }
 
     /// @notice One body module (T66b §4.5): the artifact's init code with `args`, by CREATE2 through the deterministic
@@ -1581,16 +1600,34 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         _taxFieldsMatch(file, name, row);
     }
 
-    /// @dev SAU-0022: a PQZ release's row names its most payees with both auditors, read from the implementation. Additive too.
+    /// @dev SAU-0022: a PQZ release's row names its most payees with both auditors, the implementation's own answer, which must be
+    ///      the run's value; `ReleaseCaps.s.sol` asks a token of the release after the deploy. Additive too.
     function _capField(IOpenFactory.TokenKind kind, string memory name, address at) internal {
-        uint8 n = uint8(kind);
-        if (n == 4 || n == 5 || n == 12 || n == 13) {
-            vm.serializeUint(
-                string.concat("releases.", name),
-                "secondAuditorBothMaxPayees",
-                IPqzSecondAuditor(at).secondAuditorBothMaxPayees()
-            );
+        if (!_isPqzKind(uint8(kind))) return;
+        uint256 n = IPqzSecondAuditor(at).secondAuditorBothMaxPayees();
+        require(n == _bothMaxPayees(), string.concat(name, ": secondAuditorBothMaxPayees() is not this run's value"));
+        vm.serializeUint(string.concat("releases.", name), "secondAuditorBothMaxPayees", n);
+        vm.serializeUint("deploy", "second_auditor_both_max_payees", n);
+    }
+
+    function _isPqzKind(uint8 n) internal pure returns (bool) {
+        return n == 4 || n == 5 || n == 12 || n == 13;
+    }
+
+    /// @dev `SECOND_AUDITOR_BOTH_MAX_PAYEES` checked (a test harness names it).
+    function _bothMaxPayees() internal view virtual returns (uint256) {
+        return secondAuditorBothMaxPayees();
+    }
+
+    /// @dev Whether a live release of `kind` has this run's value already.
+    function _capReleased(OpenFactory f, IOpenFactory.TokenKind kind) internal view returns (bool) {
+        for (uint64 v = f.latestVersion(kind); v != 0; --v) {
+            if (
+                !f.isTokenDeprecated(kind, v)
+                    && IPqzSecondAuditor(f.implementationOf(kind, v)).secondAuditorBothMaxPayees() == _bothMaxPayees()
+            ) return true;
         }
+        return false;
     }
 
     /// @dev Each `_taxFields` and `_capField` word the listed row of `name` has is the one of this deploy's `row`.
@@ -2432,8 +2469,9 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         _pqzKinds(f, reg, ska, isHedera, deps);
     }
 
-    /// @notice The continuation (Task 27, "A fresh deployment"): on an existing factory, each PQZ kind not yet in its
-    ///         catalogue (`latestVersion` 0) published as `_deployPqz` does, on kind 4's env 1 (its registry, account
+    /// @notice The continuation (Task 27, "A fresh deployment"): on an existing factory, each PQZ kind its catalogue holds no
+    ///         live release of with this run's payee cap (SAU-0022; none at all, or only of another value: then as the next version,
+    ///         the older ones untouched) published as `_deployPqz` does, on kind 4's env 1 (its registry, account
     ///         implementation, Hedera flag and deps): kind 5 once a proven PQZ key is on the line. At a set with a pool that
     ///         env holds the sink pointer: the one zero dependency of a harness's release is refused, its factory's kind 5
     ///         would hold no pool. **UNAUDITED.**
@@ -2457,7 +2495,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         }
         for (uint256 i; i < 4; ++i) {
             IOpenFactory.TokenKind k = IOpenFactory.TokenKind(ks[i]);
-            if (f.latestVersion(k) != 0) continue;
+            if (_capReleased(f, k)) continue;
             IFactoryToken.Env memory e = _pqzEnv(f, reg, ska, isHedera, k, deps);
             string memory refusal = PublishGuard.check(ks[i], f.chainUid(), e);
             if (bytes(refusal).length != 0) {
@@ -2476,8 +2514,22 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
                 "implementation_normal_pqz_regulated",
                 "implementation_wrapped_pqz_regulated"
             ];
+            if (f.latestVersion(k) != 0) {
+                string memory next = vm.toString(f.latestVersion(k) + 1);
+                keys[i] = string.concat(keys[i], "_v", next);
+                console.log(
+                    string.concat(
+                        names[i],
+                        ": version ",
+                        next,
+                        ", no live release has the payee cap ",
+                        vm.toString(uint256(_bothMaxPayees()))
+                    )
+                );
+            }
             _pqzRelease(f, k, names[i], vm.getCode(string.concat(names[i], ".sol:", names[i])), keys[i], e);
-            f.setTokenKindEnabled(k, true, f.chainUid());
+            // the kind's first release switches it on; a later one leaves the admin's switch as it is
+            if (f.latestVersion(k) == 1) f.setTokenKindEnabled(k, true, f.chainUid());
         }
     }
 

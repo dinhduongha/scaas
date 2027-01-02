@@ -850,6 +850,9 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
   bindings).
   Mutants: a secret accepted as a flag's value; C filled from the profile; C's `read` making a request after its
   outcome. After `capped dotnet`, `dotnet build-server shutdown`.
+- [ ] **Open from X1: two readers the bindings of `ua-rs` lack** (C, C++, C#, Go, Python, Dart): C's own read of an entry
+  (`read_second_auditor` in `ua-rs`) and the payee's pool credit (`pool_recover`). Their `call` reads the token's
+  auditor's rows of `zether/state_second_auditor.json` only. Test: each binding reads the file's other rows too.
 
 ### C2 — L5 and L7 (SAU-0071)
 

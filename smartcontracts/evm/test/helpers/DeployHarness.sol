@@ -25,6 +25,7 @@ contract DeployHarness is DeployBase {
     }
 
     address internal poolSet;
+    uint256 internal bothMax = 4;
 
     /// zether-pool L2 Task 31: a pool verifier set made by the test (a test-key set) in place of the release set.
     function setPoolSet(address set) external {
@@ -303,7 +304,7 @@ contract DeployHarness is DeployBase {
         bytes calldata implArgs
     ) external {
         vm.startBroadcast(sender);
-        _requireWrapHooks(f, kind, code, implArgs);
+        _requireWrapHooks(f, kind, 1, code, implArgs);
         vm.stopBroadcast();
     }
 
@@ -454,6 +455,15 @@ contract DeployHarness is DeployBase {
         (salt, uid) = (keccak256("scaas.deploy.v1"), uid_);
         _continuePqz(f);
         json = vm.serializeBytes32("deploy", "chain_uid", uid);
+    }
+
+    /// The payee cap of this harness's PQZ releases (SAU-0022), 4 unless set: no test reads the process's environment for it.
+    function setBothMaxPayees(uint256 n) external {
+        bothMax = n;
+    }
+
+    function _bothMaxPayees() internal view override returns (uint256) {
+        return bothMax;
     }
 
     /// MD-5: `_cacheFits` of ML-DSA kind `i` at the (stood-in) block gas limit.

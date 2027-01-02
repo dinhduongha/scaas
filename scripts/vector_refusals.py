@@ -312,6 +312,27 @@ TABLE = [
         },
     },
     {
+        # SAU-0038, SAU-0074: the readers of a payment with a second auditor (`cmd`), each refused row beside the accepted row of
+        # `reads` it differs from (`twin`); every reader runs both lists
+        "file": "zether/state_second_auditor.json",
+        "path": "refused",
+        "class": "refusal",
+        "fields": {"error": vocab(codes=False, words=("UAArgument",))},
+        "readers": {
+            "ua-rs": "tests/facade_zether_state.rs::second_auditor_reads_answer_or_refuse_their_rows",
+            "clientkeys": NONE + " (no Zether decryption on raw words: the words commands are zether-prover's)",
+            "ua-c": f"{_C}::test_words_commands_on_the_forge_rows",
+            "ua-cxx": "tests/wallet_test.cpp::zether_words",
+            "ua-qt": NONE + " (its tests run no words command; its C++ calls are ua-cxx's)",
+            "ua-cs": "Scaas.Ua.Tests/WalletTests.cs::ZetherWordsOnTheForgeRows",
+            "ua-py": "tests/test_wallet.py::test_words_commands_on_the_forge_rows",
+            "ua-go": "wallet/wallet_test.go::TestZetherWordsOnTheForgeRows",
+            "ua-dart": NONE + " (builders, digests and the display check only; ua-dart-frb reads it)",
+            "ua-dart-frb": "test/wallet_test.dart::zether_words",
+            "zether-prover": "tests/state_second.rs::contract_written_rows",
+        },
+    },
+    {
         # pqz-pool L3 Task 3 (PQP-0126): the view key import's refusals beside their accept twins, one file for every pool
         # build; the wrappers reach the pool through ua-c's pool door (controller call 3)
         "file": "pqz-pool/viewkeys.json",
