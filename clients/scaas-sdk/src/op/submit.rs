@@ -1043,7 +1043,7 @@ impl Op {
                     (SubmitPath::Gateway, _) if !row.op_json.is_null() => {
                         row.path = "gateway".into()
                     }
-                    (SubmitPath::SelfRelay { .. }, "self") if same && row.raised.is_none() => {
+                    (SubmitPath::SelfRelay { .. }, "self") if same && !unconfirmed(&row) => {
                         if nonce_taken(&sdk, &row) {
                             return Err(SdkError::PreparedStale);
                         }
@@ -1051,8 +1051,7 @@ impl Op {
                     (SubmitPath::SelfRelay { payer }, _) => {
                         let from = payer_address(&sdk, payer)?;
                         // the payer a raised quote is of has its relayer's place already
-                        let again = row.path == "self"
-                            && row.raised.is_some()
+                        let again = unconfirmed(&row)
                             && row.payer.as_deref() == Some(format!("{from:#x}").as_str());
                         if row.relayer_bound && !again {
                             return Err(SdkError::Argument);
@@ -1077,8 +1076,8 @@ impl Op {
                             }
                             q => q?,
                         };
-                        if again {
-                            // its nonce was taken by nobody when the quote was made
+                        if row.raised.is_some() {
+                            // confirmed after it was raised: the payer may have sent at the quote's since
                             quote.tx_nonce = payer_nonce(&sdk, &row.chain, from).await?;
                         }
                         let (raw, id, taken) = sign_tx(
@@ -1706,9 +1705,10 @@ pub(crate) fn raised_of(row: &Row) -> Result<Option<SubmitQuote>, SdkError> {
 /// [`Op::refusal`] of a row whose quote was raised: the error's own code.
 const RAISED: &str = "QuoteRaised";
 
-/// Whether `row` is a self-relay that waits for a new quote's confirmation: there is no transaction of it to send.
+/// Whether `row` is a self-relay that waits for a new quote's confirmation: there is no transaction of it to send. One whose quote was
+/// raised for another account than the one that sent it has that one's, which is sent as any other.
 fn unconfirmed(row: &Row) -> bool {
-    row.path == "self" && row.raised.is_some()
+    row.path == "self" && row.raised.is_some() && row.raw.is_none()
 }
 
 /// The payer's transaction `row` carries from here on: `raw`, its `id`, signed over `quote` from the account `from`. It was sent to no

@@ -1995,6 +1995,36 @@ async fn linea_raise_at_a_resend_leaves_the_gateways_row() {
     sent_txs(&t, 1).await;
 }
 
+/// The same new quote confirmed after the payer sent something else at the nonce it was quoted with: signed at the nonce read then, whose
+/// transaction takes nobody's place.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_raise_of_a_gateways_row_is_signed_at_a_nonce_read_then() {
+    let t = linea(1, 1_000).await;
+    let path = || SubmitPath::SelfRelay { payer: payer(&t) };
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let own = t.sdk.op().quote(p.clone(), path()).await.unwrap();
+    let g = gateway_quote(&t, &p).await;
+    let id = t.sdk.op().submit(p, g).await.unwrap();
+    bodies(&t, 1).await;
+    let ask = |n| t.chain.lock().unwrap().linea = Some(fake_chain::linea_asks(n));
+    ask(1_001);
+    let r = t.sdk.op().resend(id.clone(), own).await;
+    let Err(SdkError::QuoteRaised(new)) = r else {
+        panic!("{r:?}");
+    };
+    ask(1_000);
+    let other = p2(&t).await;
+    let q = t.sdk.op().quote(other.clone(), path()).await.unwrap();
+    assert_eq!(q.tx_nonce, new.tx_nonce, "nobody used it");
+    t.sdk.op().submit(other, q).await.unwrap();
+    sent_txs(&t, 1).await;
+    ask(1_001);
+    t.sdk.op().resend(id.clone(), *new.clone()).await.unwrap();
+    sent_txs(&t, 2).await;
+    let row = state::row(&t.sdk, &id).await.unwrap();
+    assert_eq!(row.tx_nonce, Some(new.tx_nonce + 1));
+}
+
 /// Another prepared operation, for a quote of the gateway path.
 async fn p2(t: &T) -> Arc<Prepared> {
     prepare(t, cancel(t, "token", TOKEN, "8", "0")).await
