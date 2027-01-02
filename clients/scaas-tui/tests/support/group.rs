@@ -316,7 +316,7 @@ pub struct Instance {
     pub user: String,
 }
 
-fn rows_of(s: &vt100::Screen) -> Vec<String> {
+pub fn rows_of(s: &vt100::Screen) -> Vec<String> {
     s.rows(0, s.size().1.get()).collect()
 }
 
@@ -357,7 +357,7 @@ impl Instance {
         self.wait("The seed's vault passphrase");
         let pass = self.pass.clone();
         self.p.write(pass.as_bytes());
-        self.wait("(secret)");
+        self.wait("(filled)");
         self.p.write(b"\r");
         self.wait("> unlocked");
     }

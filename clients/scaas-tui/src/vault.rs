@@ -159,8 +159,16 @@ fn field_text(f: &Field) -> Option<String> {
     })
 }
 
-/// An item's fields as review rows (the type first), each drawn by its kind ([`field_text`]); a custom field by its name.
-fn item_rows(prefix: &str, v: &PvItem) -> Vec<ReviewField> {
+/// A stored secret the edit erases, in its review.
+pub const ERASED: &str = "secret erased";
+
+/// An item's fields as review rows (the type first), each drawn by its kind ([`field_text`]); a custom field by its name; a
+/// secret of `base` (the version an edit started from) that is gone in `v` named as erased.
+fn item_rows(prefix: &str, v: &PvItem, base: Option<&PvItem>) -> Vec<ReviewField> {
+    let erased = |k: &str, f: &Field| {
+        matches!(f, Field::Plain(Value::Null))
+            && matches!(base.and_then(|b| b.fields.get(k)), Some(Field::Secret(_)))
+    };
     let mut out = vec![row(&format!("{prefix}.type"), &v.ty, Source::Derived)];
     for (k, f) in &v.fields {
         match f {
@@ -172,6 +180,7 @@ fn item_rows(prefix: &str, v: &PvItem) -> Vec<ReviewField> {
                     Source::Derived,
                 ))
             })),
+            f if erased(k, f) => out.push(row(&format!("{prefix}.{k}"), ERASED, Source::Derived)),
             f => {
                 if let Some(t) = field_text(f) {
                     out.push(row(&format!("{prefix}.{k}"), &t, Source::Derived));
@@ -507,7 +516,12 @@ impl Vaults {
             VaultReq::Accept { .. } => return Err("Argument"),
             VaultReq::Item { value, .. } => {
                 let p = pv.create_item(u, &value, payer).await.map_err(c)?;
-                built(u, quote_of(&p), item_rows("item", &value), Pending::Item(p))
+                built(
+                    u,
+                    quote_of(&p),
+                    item_rows("item", &value, None),
+                    Pending::Item(p),
+                )
             }
             VaultReq::Edit { item, changes, .. } => {
                 let base = self.base(vault, item).await?;
@@ -522,7 +536,7 @@ impl Vaults {
                     .edit_item(u, &base, &value, payer.clone())
                     .await
                     .map_err(c)?;
-                let rows = item_rows("item", &value);
+                let rows = item_rows("item", &value, Some(&before));
                 let redo = Redo {
                     vault,
                     item,
@@ -661,7 +675,7 @@ impl Vaults {
         for f in both {
             extra.push(row("merge.both changed", &f, Source::Derived));
         }
-        extra.extend(item_rows("merged", merged));
+        extra.extend(item_rows("merged", merged, Some(&r.base)));
         let ours = merged.clone();
         let redo = Redo {
             ours,

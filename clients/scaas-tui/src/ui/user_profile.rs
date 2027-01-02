@@ -35,7 +35,7 @@ pub fn picker(f: &mut Frame, area: Rect, vm: &Picker, look: Look) -> Range<usize
         }
     }
     if vm.busy {
-        doc.extend([Line::default(), Line::from("opening it")]);
+        doc.extend([Line::default(), Line::from("working: waiting for the SDK")]);
     }
     if let Some(n) = vm.note {
         doc.push(Line::default());

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The dialogs over the seed list (spec §5.3, §8): the forms (a secret field is one fixed placeholder, whatever it holds), the
+//! The dialogs over the seed list (spec §5.3, §8): the forms (a secret field is its state in one word, never its length), the
 //! backup's gate with its warning (CLI-TUI-0015), the words once, the purge offer (CLI-TUI-0016). UNAUDITED.
 
 use super::messages::said;
 use super::Look;
-use crate::input::secret::{Check, Field, PLACEHOLDER};
+use crate::input::secret::{Check, Field};
 use crate::vm::backup::WARNING;
 use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind, Seeds, IMPORT_WORDS};
@@ -28,7 +28,10 @@ pub fn dialog(
     let lines = match d {
         Dialog::Form(form) => form_lines(form, seeds, warn, look, area.width),
         // drawn by `ui::review` and `ui::activity` (the App never passes them here)
-        Dialog::Review { .. } | Dialog::Blocked { .. } | Dialog::Resending { .. } => vec![],
+        Dialog::Review { .. }
+        | Dialog::Local(_)
+        | Dialog::Blocked { .. }
+        | Dialog::Resending { .. } => vec![],
         Dialog::Ops { ops, sel, .. } => return ops_list(f, area, ops, *sel, look),
         Dialog::Purge { .. } => vec![
             Line::from("The terminal did not confirm its alternate screen: the words may"),
@@ -56,7 +59,7 @@ pub fn dialog(
     if let Dialog::Form(x) = d {
         let picker = payer_lines(x, look).len();
         let at = lines.len().saturating_sub(x.fields.len() + picker) + x.focus;
-        if x.op.is_some() {
+        if tall(x) {
             let w = usize::from(area.width).max(1);
             // ponytail: a line's rows as its width over the view's, which a word wrap may exceed by a row; ratatui's own
             // count (`Paragraph::line_count`) is behind an unstable feature
@@ -67,17 +70,11 @@ pub fn dialog(
                 at + 1
             };
             let pinned = 1 + usize::from(x.busy) + usize::from(x.note.is_some());
-            let tall = |cut: usize| {
-                let top = lines
-                    .get(..pinned)
-                    .map_or(0, |v| v.iter().map(rows).sum::<usize>());
-                let rest = lines
-                    .get(pinned + cut..end)
-                    .map_or(0, |v| v.iter().map(rows).sum::<usize>());
-                top + rest > usize::from(area.height)
-            };
+            // the rows down to the field, less each line cut: one pass, an import may ask of many thousands
+            let mut left: usize = lines.iter().take(end).map(rows).sum();
             let mut cut = 0;
-            while pinned + cut < at && tall(cut) {
+            while pinned + cut < at && left > usize::from(area.height) {
+                left -= lines.get(pinned + cut).map_or(0, rows);
                 cut += 1;
             }
             lines.drain(pinned..pinned + cut);
@@ -86,7 +83,7 @@ pub fn dialog(
     let n = lines.len().min(usize::from(area.height));
     let p = Paragraph::new(lines);
     // a send or pay form's values are drawn whole: a long one wraps
-    let op = matches!(d, Dialog::Form(x) if x.op.is_some());
+    let op = matches!(d, Dialog::Form(x) if tall(x));
     f.render_widget(
         if op {
             p.wrap(ratatui::widgets::Wrap { trim: false })
@@ -96,6 +93,11 @@ pub fn dialog(
         area,
     );
     0..n
+}
+
+/// A form that may be taller than the view: a send or pay form, an import's answers (one a setting of the file).
+fn tall(x: &Form) -> bool {
+    x.op.is_some() || x.import.is_some()
 }
 
 /// The payer picker's mark of a balance below the last quote's `max_cost` (CLI-TUI-0013).
@@ -210,7 +212,7 @@ fn status(c: Check) -> &'static str {
     }
 }
 
-/// One field's line: the focus mark, the name, the value (a secret: the placeholder only), the word-list verdict.
+/// One field's line: the focus mark, the name, the value (a secret: its state only), the word-list verdict.
 fn field_line(x: &Field, focused: bool, op: bool, look: Look) -> Line<'static> {
     let mut name = x.name.to_string();
     if let Some(n) = x.number {
@@ -228,7 +230,7 @@ fn field_line(x: &Field, focused: bool, op: bool, look: Look) -> Line<'static> {
             n => format!("(kept as stored: {n} bytes, not text)"),
         }
     } else if x.secret {
-        PLACEHOLDER.to_string()
+        x.state().to_string()
     } else if op {
         crate::ui::text::inert_value(x.text_value())
             .text(look.ascii)
@@ -268,6 +270,10 @@ fn busy(kind: Kind) -> &'static str {
         if crate::vm::confidential::proved(op) {
             return crate::vm::confidential::PROVING;
         }
+        #[cfg(feature = "zether")]
+        if op == crate::vm::confidential::Family::Zether.balance() {
+            return crate::vm::confidential::TABLE;
+        }
     }
     let _ = kind;
     "working: waiting for the SDK"
@@ -290,6 +296,21 @@ fn intro(kind: Kind) -> &'static [&'static str] {
         Kind::ProfileProtect => &[
             "This user profile has no passphrase yet, so it keeps no secret. Choose one: it",
             "opens the user profile from now on, and nothing recovers it.",
+        ],
+        Kind::ProfileCreate => &["Its name, drawn in the list."],
+        Kind::ProfileCreateHidden => {
+            &["Its name and its passphrase, each typed twice: neither is drawn."]
+        }
+        Kind::ProfileExport => &[
+            "The name of this user profile typed again, its passphrase, then a passphrase of",
+            "the file's own, twice: the file is made to leave this device.",
+        ],
+        Kind::ProfileImport => {
+            &["The file is opened in memory and shown first: nothing is written yet."]
+        }
+        Kind::ProfileChoices => &[
+            "yes keeps a setting; no or nothing leaves it out. Another name: empty for the",
+            "file's own. The new passphrase opens the user profile on this device.",
         ],
         #[cfg(feature = "pqchat")]
         Kind::OldMatrix => &[
@@ -317,6 +338,11 @@ fn intro(kind: Kind) -> &'static [&'static str] {
         Kind::Op(Op::NativeSend) => {
             &["The value in wei, to an address; no calldata. Nothing is signed before Ctrl-Y."]
         }
+        #[cfg(feature = "pqvault")]
+        Kind::Op(Op::Vault(crate::vm::vault::VaultOp::Edit)) => &[
+            "What is typed in a secret field replaces the stored secret; Bksp there, with",
+            "nothing typed, erases it, and Esc takes that back. Nothing is signed before Ctrl-Y.",
+        ],
         #[cfg(feature = "zether")]
         Kind::Op(Op::ZetherBalance) => &[
             BALANCE,
@@ -393,7 +419,7 @@ fn form_lines(
     let mut lines = vec![Line::from(title)];
     let note = look.style(Style::new().fg(Color::Yellow));
     // a send or pay form is tall: its state goes under the title, where 80 x 24 shows it
-    if form.op.is_some() {
+    if tall(form) {
         if form.busy {
             lines.push(Line::from(busy(form.kind)));
         }
@@ -423,10 +449,19 @@ fn form_lines(
     if form.op.is_none() {
         lines.push(Line::from(""));
     }
+    // an import's answer stands beside the setting it is about
+    let about = form.import.as_ref().map_or(&[][..], |p| p.asked());
     let at = |i: usize| {
-        form.fields
-            .get(i)
-            .map(|x| field_line(x, form.focus == i, form.op.is_some(), look))
+        let mut l = field_line(
+            form.fields.get(i)?,
+            form.focus == i,
+            form.op.is_some(),
+            look,
+        );
+        if let Some((_, t)) = about.get(i) {
+            l.push_span(Span::raw(format!("  {}", t.text(look.ascii))));
+        }
+        Some(l)
     };
     if form.kind == Kind::Import {
         // the label, the words in two columns (1-12 left, 13-24 right), the passphrases
@@ -449,7 +484,7 @@ fn form_lines(
     } else {
         lines.extend((0..form.fields.len()).filter_map(at));
     }
-    if form.op.is_some() {
+    if tall(form) {
         lines.extend(payer_lines(form, look));
         return lines;
     }

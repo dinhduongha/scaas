@@ -2024,11 +2024,34 @@ fn unknown_command_before_the_open() {
 
 /// Review E-2 (and E-17): a session of `export` → `import-preview` → `import-review name` → `import` while an app holds
 /// "default": the session opens no user profile, so the import is not `ProfileInUse`; the copy opens with its new passphrase.
+/// The review's settings say which endpoint is over plain `http` (S9A-2), its control the one over `https`.
 #[test]
 fn session_imports_beside_an_open_default() {
     let d = data_dir("simport");
     let dd = d.join("root").to_str().unwrap().to_string();
     protect(&dd);
+    let f = d.join("settings.json");
+    std::fs::write(
+        &f,
+        r#"{"chains":{"local":{"endpoints":[{"list":"rpc","label":"open","url":"http://a.example"},
+        {"list":"rpc","label":"sealed","url":"https://b.example"}]}}}"#,
+    )
+    .unwrap();
+    let o = run(
+        &[
+            "--data-dir",
+            &dd,
+            "--profile-passphrase-fd",
+            "3",
+            "profile",
+            "set-settings",
+            "--file",
+            f.to_str().unwrap(),
+        ],
+        "",
+        &[],
+    );
+    assert!(o.status.success(), "{}", err(&o));
     let x = d.join("default.scaasx");
     let xs = x.to_str().unwrap().to_string();
     let o = run_fds(
@@ -2078,6 +2101,7 @@ fn session_imports_beside_an_open_default() {
                         "3"
                     ]),
                     serde_json::json!(["import-review", "name", "--review", "r"]),
+                    serde_json::json!(["import-review", "settings", "--review", "r"]),
                     serde_json::json!([
                         "profile",
                         "import",
@@ -2097,6 +2121,20 @@ fn session_imports_beside_an_open_default() {
         assert!(o.status.success(), "{}", err(&o));
         assert!(profile_line(&o).is_empty(), "{}", err(&o));
         assert_eq!(lines(&o)[1]["name"], "default");
+        let shown = lines(&o)[2]["settings"].clone();
+        let http: Vec<_> = shown
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|i| i["setting"].get("endpoint"))
+            .map(|e| {
+                (
+                    e["host"].as_str().unwrap(),
+                    e["plain_http"].as_bool().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(http, [("a.example", true), ("b.example", false)], "{shown}");
         held.lock().await;
     });
     let o = run_fds(

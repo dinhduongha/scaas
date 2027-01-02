@@ -30,6 +30,8 @@
 mod chain;
 #[path = "support/group.rs"]
 mod group;
+#[path = "support/node.rs"]
+mod node;
 #[path = "support/pty.rs"]
 mod pty;
 #[path = "../../pqchat-core/tests/e2e/matrix.rs"]
@@ -578,9 +580,8 @@ async fn b3_register() {
     println!("b3_register: {steps} write(s) landed, the second ask refused");
 }
 
-/// A Normal token created by the deployer through the factory's `createToken` (kind 0, release 1; `cast`), its config
-/// `name`, `features`, `admin` the UA id and its minter, its supply `supply` (the amount, its holder), every other field zero: its
-/// address. The router's `UACreateToken` through the TUI waits for the gas rows (decisions CLI-TUI-0032, the controller's Change (j)).
+/// A Normal token ([`create_token`], kind 0) without a confidential part. The router's `UACreateToken` through the TUI waits for
+/// the gas rows (decisions CLI-TUI-0032, the controller's Change (j)).
 fn create_normal(
     w: &World,
     name: &str,
@@ -588,7 +589,24 @@ fn create_normal(
     admin: &str,
     supply: (&str, &str),
 ) -> String {
+    let conf = ["0x,0,0,0,0,0,0,0", "0"];
+    create_token(w, "0", name, features, admin, supply, conf)
+}
+
+/// A token of `kind` created by the deployer through the factory's `createToken` (release 1; `cast`), its config `name`,
+/// `features`, `admin` the UA id and its minter, its supply `supply` (the amount, its holder), `conf` its confidential part's
+/// first eight fields and its pool's mode, every other field zero: its address.
+fn create_token(
+    w: &World,
+    kind: &str,
+    name: &str,
+    features: u64,
+    admin: &str,
+    supply: (&str, &str),
+    conf: [&str; 2],
+) -> String {
     let (amount, holder) = supply;
+    let [conf, pool] = conf;
     let z32 = format!("0x{}", "0".repeat(64));
     let z20 = format!("0x{}", "0".repeat(40));
     let ty = "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,\
@@ -598,7 +616,7 @@ fn create_normal(
               bytes32)))";
     let v = format!(
         "({name},{name},6,{features},0,{admin},({admin},{z32},{z32},{z32},{z32},{z32}),{amount},{holder},[],(0,0),\
-         (0x,0,0,0,0,0,0,0,{z32},false,0,0,0,false,false,0,(0,0,0,0,0,{z32},false,[],0),(0,[],0,false,0,{z32},0)),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
+         ({conf},{z32},false,0,0,0,false,false,0,(0,0,0,0,0,{z32},false,[],0),({pool},[],0,false,0,{z32},0)),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
     );
     let init = chain::cast(&["abi-encode", ty, &v]);
     let salt = format!("0x{}", "5a".repeat(32));
@@ -613,7 +631,7 @@ fn create_normal(
         chain::DEPLOYER_ADDRESS,
         f,
         &format!("{sig}(address)"),
-        "0",
+        kind,
         "1",
         &init,
         &salt,
@@ -626,7 +644,7 @@ fn create_normal(
         chain::DEPLOYER,
         f,
         sig,
-        "0",
+        kind,
         "1",
         &init,
         &salt,
@@ -637,6 +655,67 @@ fn create_normal(
         "no token at {token}"
     );
     token
+}
+
+/// An app call's review and confirm (a second one when its fresh quote is above the reviewed), then landed.
+fn called(i: &mut Instance, entry: &str) {
+    let long = std::time::Duration::from_secs(180);
+    i.confirm_at(
+        "Ctrl-Y: sign, then send or review again",
+        &["max cost", "unquoted: no gas row"],
+    );
+    let next = i.p.wait_until(long, |b| {
+        let s = pty::screen(b).contents();
+        s.contains("second review") || s.contains("[Activity]")
+    });
+    assert!(next, "[{}] {entry} was not sent\n{}", i.user, i.text());
+    if i.text().contains("second review") {
+        i.confirm();
+    }
+    i.wait("[Activity]");
+    i.key(b"\x1b[F");
+    // the activity names it by the call's signature, or `transfer` after a second review
+    let landed = |b: &[u8]| pty::screen(b).contents().contains("> landed  ");
+    assert!(
+        i.p.wait_until(long, landed),
+        "[{}] {entry} never landed\n{}",
+        i.user,
+        i.text()
+    );
+    println!("[{}] {entry}: landed", i.user);
+}
+
+/// The open review paged on until it shows `what` (a refusal stands at its end).
+fn read_to(a: &mut Instance, what: &str) {
+    for _ in 0..120 {
+        if a.text().contains(what) {
+            return;
+        }
+        a.key(b"\x1b[6~");
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    panic!("never {what:?}\n{}", a.text());
+}
+
+/// The line of the screen that holds `what`.
+fn said(a: &Instance, what: &str) -> String {
+    let t = a.text();
+    t.lines()
+        .find(|l| l.contains(what))
+        .unwrap()
+        .trim_matches(['|', ' '])
+        .to_owned()
+}
+
+/// A pay of the row `holder` filled in, its review open: `what` the token, the receiver, the amount and the payment number,
+/// until `until`, by `path`; `payer` picked.
+fn pay(a: &mut Instance, payer: &str, what: [&str; 4], until: u64, path: &str) {
+    a.row("holder");
+    a.p.write(b"p");
+    a.wait("Pay (with its PayMeta)");
+    let until = until.to_string();
+    let rest = ["no", "b3", &until, "0", "0", "", "", path];
+    a.fill(&[&what[..], &rest].concat(), payer);
 }
 
 /// Plan S9's `b3_activity` (owner 2026-11-28, 3): the ends of an operation on the activity list, on the real binary; three pays of
@@ -668,25 +747,7 @@ async fn b3_activity() {
         chain::cast(&at).parse::<u64>().unwrap() + 1800
     };
     let pay = |a: &mut Instance, value: &str, no: &str, until: u64| {
-        a.row("holder");
-        a.p.write(b"p");
-        a.wait("Pay (with its PayMeta)");
-        let until = until.to_string();
-        let v = [
-            &token,
-            &to,
-            value,
-            no,
-            "no",
-            "b3",
-            &until,
-            "0",
-            "0",
-            "",
-            "",
-            "self-relay",
-        ];
-        a.fill(&v, &payer);
+        pay(a, &payer, [&token, &to, value, no], until, "self-relay")
     };
     let no = |i: u8| format!("01890a5d-ac96-774b-bcce-b302099a805{i}");
     // the control: it lands
@@ -774,6 +835,9 @@ async fn b3_activity() {
 
 /// A hidden user profile's name: a canary, in no stream.
 const HIDDEN_NAME: &str = "Uv8Umbra73Violet2Canary";
+/// Plan S9a: the name of the hidden one the TUI makes, the export file's passphrase.
+const SECOND_HIDDEN: &str = "Dw6Dusk41Walnut9Canary";
+const FILE_PASS: &str = "Gt3Glacier58Tundra7Canary";
 
 /// The connections established from this machine to `base` (`http://127.0.0.1:<port>`): the TUI's sync holds one. Read from the
 /// kernel's table: the TUI is not dumpable, so its own open files cannot be read.
@@ -790,13 +854,12 @@ fn connections_to(base: &str) -> usize {
 /// fixture through the SDK, opened in turn by a switch, each with its own UA. After each switch the bytes written since hold
 /// no row of the ones before (the control: each one's rows are in its own part of the stream). The first signs in to Matrix and
 /// accepts a PqChat session another UA made; its Matrix client is connected until the switch (the control) and not after; in
-/// a new process over the same directory the session is still accepted. The hidden one's name is in no stream. Each stream scanned.
+/// a new process over the same directory the session is still accepted. There the TUI itself makes a visible and a hidden
+/// user profile and exports the first one; an instance over another data directory imports the file and has its UA (S9a). No
+/// hidden name and no file passphrase is in a stream. Each stream scanned.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib and Docker (gate tui-b3-user-profiles)"]
 async fn b3_profiles() {
-    for what in ["create", "export", "import"] {
-        println!("NOT RUN {what}: no action of the TUI does it before plan S9a");
-    }
     let w = World::start(4).await;
     // a session of account 3's with account 0, pending there
     let t = Topics::with(w.chain.pq());
@@ -941,6 +1004,25 @@ async fn b3_profiles() {
     // a new process over the same directory
     let d = std::mem::replace(&mut a.p.dirs, pty::dirs());
     a.p = pty::Pty::spawn(&args, &[], d);
+    // a form of plan S9a: its fields, then its review's confirm
+    let asked = |a: &mut Instance, key: &[u8], title: &str, values: &[&str]| {
+        a.p.write(key);
+        a.wait(title);
+        a.submit(values);
+        a.wait(scaas_tui::ui::review::LOCAL_PROMPT);
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        a.p.write(b"\x19");
+    };
+    a.wait("The user profile to open:");
+    a.wait("Second");
+    asked(&mut a, b"N", "A new user profile", &["Third"]);
+    a.wait("no passphrase  Third");
+    let word = user_profile::PROFILE_PASS;
+    let twice = [SECOND_HIDDEN, SECOND_HIDDEN, word, word];
+    asked(&mut a, b"A", "A new hidden user profile", &twice);
+    a.p.wait_for(scaas_tui::vm::user_profile::HIDDEN);
+    a.wait("n new seed");
+    switch(&mut a);
     open(&mut a, "default");
     a.unlock();
     a.chat();
@@ -953,16 +1035,56 @@ async fn b3_profiles() {
         "{}",
         a.text()
     );
+    for _ in 0..2 {
+        a.key(b"\x1b");
+    }
+    a.screen("Seeds");
+    let out = a.p.dirs.path().join("exported.scaas");
+    let out = out.to_str().unwrap().to_owned();
+    let values = ["default", word, FILE_PASS, FILE_PASS, &out];
+    asked(&mut a, b"E", "Export the user profile", &values);
+    a.wait("is exported to the new file");
     assert!(a.quit().success());
     scanned(&a);
-    assert!(!drawn(&a.p.bytes(), HIDDEN_NAME));
-    println!("b3_profiles: three opened in turn, one session accepted across a restart, both streams scanned");
+    // another instance, its own data directory: the first run's "default" opens by itself, then the picker
+    let mut b = Instance {
+        p: pty::Pty::spawn(&args, &[], pty::dirs()),
+        pass: a.pass.clone(),
+        ua: w.mes[0].ua.clone(),
+        user: group::user(1),
+    };
+    b.p.wait_for("n new seed");
+    b.p.write(b"U");
+    b.wait("The user profile to open:");
+    b.p.write(b"I");
+    b.wait("Import a user profile");
+    b.submit(&[&out, FILE_PASS]);
+    b.wait("name in the file");
+    b.submit(&["Moved", word, word]);
+    b.wait(scaas_tui::ui::review::LOCAL_PROMPT);
+    assert!(b.text().contains("name here  Moved"), "{}", b.text());
+    std::thread::sleep(std::time::Duration::from_millis(800));
+    b.p.write(b"\x19");
+    b.wait("passphrase     Moved");
+    open(&mut b, "Moved");
+    accounts(&mut b, 0);
+    b.screen("Seeds");
+    b.unlock();
+    println!("[user profiles] exported by one instance, imported and unlocked by another");
+    assert!(b.quit().success());
+    scanned(&b);
+    for s in [&a.p.bytes(), &b.p.bytes()] {
+        for word in [HIDDEN_NAME, SECOND_HIDDEN, FILE_PASS] {
+            assert!(!drawn(s, word), "drawn: {word}");
+        }
+    }
+    println!("b3_profiles: opened in turn, made, exported and imported, every stream scanned");
 }
 
 /// The envelope's fields of a form after its own (lane, chain word where the entry has one, valid until, fee mode, fee,
 /// relayer, fee recipient, path): lane 1, the chain profile's word, half an hour after the chain's last block (the SDK checks
 /// it against its own clock, the signing policy against the chain's: [`group::clock_to_now`] first), fee 0, self-relay.
-#[cfg(feature = "admin")]
+#[cfg(any(feature = "admin", feature = "zether"))]
 fn envelope(rpc: &str, chain_word: bool) -> Vec<String> {
     let now: u64 = chain::cast(&["block", "latest", "--field", "timestamp", "--rpc-url", rpc])
         .parse()
@@ -1110,6 +1232,212 @@ async fn b3_tokens() {
     println!(
         "b3_tokens: a Normal token minted, a mint refused, a role granted and revoked, burnt, sent"
     );
+}
+
+/// The CPU seconds the process `pid` has used (`/proc/<pid>/stat`, in the kernel's 100 ticks a second).
+#[cfg(feature = "zether")]
+fn cpu_seconds(pid: i32) -> u64 {
+    let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+    // the fields after the name in parentheses: user and system time are the 12th and 13th of them
+    let f: Vec<&str> = s.rsplit(')').next().unwrap().split_whitespace().collect();
+    (f[11].parse::<u64>().unwrap() + f[12].parse::<u64>().unwrap()) / 100
+}
+
+/// `zether-bls12381`, the Zether key of a seed's account as a UA.
+#[cfg(feature = "zether")]
+const ZETHER: u16 = 0x0141;
+
+/// Plan S9's `b3_zether`: a Zether token on the real binary, two instances, each with the Zether UA of its account
+/// (`zether{i}`, registered by the fixture) and the payer. The payer sends A's Zether UA public tokens; A shields, rolls over
+/// and transfers to B (its proof made by the SDK); B rolls over and unshields to the payer. Each balance is read by its holder
+/// on its Zether view, the public ones on the chain. What each has left is a number the other never typed: it is in its
+/// holder's stream only. Zether is UNAUDITED.
+#[cfg(feature = "zether")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-zether)"]
+async fn b3_zether() {
+    const VIEW: &str = "Zether: balances and operations (confidential)";
+    const OPEN: &str = "Zether (confidential)";
+    // shielded, transferred, unshielded; what A and B have left
+    const IN: u64 = 765_432;
+    const OVER: u64 = 234_567;
+    const OUT: u64 = 11_111;
+    let (left_a, left_b) = ((IN - OVER).to_string(), (OVER - OUT).to_string());
+    // `forge` takes it from this process: the deploy adds the Zether stack
+    std::env::set_var("DEPLOY_ZETHER", "true");
+    let w = World::chain(2).await;
+    group::clock_to_now(&w);
+    let (payer, rpc) = (payer_address(), w.chain.rpc.as_str());
+    let n = native_id(&payer);
+    // `NORMAL_ZETHER`, its amounts up to 2^40, no pool (the SDK's e2e's configuration)
+    let none = format!("0x{}", "0".repeat(64));
+    let conf = ["0x,1,1099511627776,0,0,0,0,0", "2"];
+    let token = create_token(&w, "2", "TUIZ", 1, &none, ("1000000", &payer), conf);
+    let mut uas = vec![];
+    for i in 0..2 {
+        let me = chain::register_kind(&w.chain.sdk, &w.chain.seed, i, false, ZETHER).await;
+        uas.push(me.ua);
+    }
+    println!("[zether] token {token}, the Zether UAs {uas:?}");
+    let rows = [[(0, ZETHER, "zether0")], [(1, ZETHER, "zether1")]];
+    let mut a = w.instance_extra(0, &w.chain_profiles, &rows[0]).await;
+    let mut b = w.instance_extra(1, &w.chain_profiles, &rows[1]).await;
+    a.unlock();
+    b.unlock();
+    let env = || envelope(rpc, false);
+    // a proof's last block after the lane: 1,000 blocks on
+    let proved = || {
+        let mut v = envelope(rpc, false);
+        let head = chain::cast(&["block-number", "--rpc-url", rpc]);
+        v.insert(1, (head.parse::<u64>().unwrap() + 1000).to_string());
+        v
+    };
+    let write = |i: &mut Instance, op: &str, entry: &str, head: &[&str], env: Vec<String>| {
+        let v: Vec<&str> = head
+            .iter()
+            .copied()
+            .chain(env.iter().map(String::as_str))
+            .collect();
+        match op {
+            "" => i.p.write(b"s"),
+            _ => i.op(op),
+        }
+        i.wait("fee recipient");
+        i.fill(&v, &payer);
+        i.sent(entry, "landed");
+        // the SDK reads below the head by its finality; anvil mines only on a transaction
+        chain::cast(&["rpc", "--rpc-url", rpc, "evm_mine"]);
+        println!("[zether] {entry} landed");
+    };
+    // a write shows the activity; the accounts screen keeps the view it had
+    let zether = |i: &mut Instance| {
+        i.screen("Accounts");
+        if i.text().contains(OPEN) {
+            return;
+        }
+        let row = format!("zether{}", &i.user[1..]);
+        i.row(&row);
+        i.op(VIEW);
+        i.wait(OPEN);
+    };
+    // the amount stands under its own part: the same number is pending before the rollover and spendable after it
+    let read = |i: &mut Instance, pending: &str, amount: &str| {
+        zether(i);
+        i.key(b"\r");
+        i.wait("pending");
+        i.submit(&[&token, pending]);
+        // a spendable read builds its own table of up to 2^26 entries (zether-prover `BsgsParams::desktop`), anew after each
+        // pending read, whose table is another one. The times printed are of a development build on a shared machine (the
+        // dependencies optimised, many codegen units): no figure of a release
+        let (long, since) = (
+            std::time::Duration::from_secs(600),
+            std::time::Instant::now(),
+        );
+        let of = match pending {
+            "yes" => "of     received, not rolled over",
+            _ => "of     spendable",
+        };
+        let amount = format!("amount {amount} smallest units");
+        let shown = |b: &[u8]| {
+            group::rows_of(&pty::screen(b))
+                .windows(2)
+                .any(|l| l[0].contains(of) && l[1].contains(&amount))
+        };
+        let (pid, used) = (i.p.pid, cpu_seconds(i.p.pid));
+        assert!(
+            i.p.wait_until(long, shown),
+            "[{}] not read: {of}, {amount}\nin {} s, {} s of them computing (none: stuck)\n{}",
+            i.user,
+            since.elapsed().as_secs(),
+            cpu_seconds(pid) - used,
+            i.text()
+        );
+        println!(
+            "[zether] {} read in {} s: {of}, {amount}",
+            i.user,
+            since.elapsed().as_secs()
+        );
+    };
+    let of = |who: &str| group::view(&w.chain, &token, "balanceOfUA(bytes32)(uint256)", &[who]);
+    let (shield, over, out) = (IN.to_string(), OVER.to_string(), OUT.to_string());
+
+    a.row("payer");
+    write(
+        &mut a,
+        "",
+        "mtxExecuteTransfer",
+        &[&token, &uas[0], "900000"],
+        env(),
+    );
+    assert_eq!(of(&uas[0]), "900000", "A's public balance");
+    zether(&mut a);
+    write(
+        &mut a,
+        "Zether: shield (UAShield)",
+        "mtxShield",
+        &[&token, &uas[0], &shield],
+        env(),
+    );
+    assert_eq!(of(&uas[0]), (900_000 - IN).to_string(), "shielded");
+    read(&mut a, "yes", &shield);
+    write(
+        &mut a,
+        "Zether: roll over (UARollOver)",
+        "mtxRollOver",
+        &[&token, &uas[0], "1"],
+        env(),
+    );
+    read(&mut a, "no", &shield);
+    let to = [&token, uas[1].as_str(), &over];
+    write(
+        &mut a,
+        "Zether: transfer (UAZetherTransferSingle)",
+        "mtxConfidentialTransferSingle",
+        &to,
+        proved(),
+    );
+    read(&mut a, "no", &left_a);
+
+    read(&mut b, "yes", &over);
+    write(
+        &mut b,
+        "Zether: roll over (UARollOver)",
+        "mtxRollOver",
+        &[&token, &uas[1], "1"],
+        env(),
+    );
+    read(&mut b, "no", &over);
+    let before: u64 = of(&n).parse().unwrap();
+    write(
+        &mut b,
+        "Zether: unshield (UAZetherUnshield)",
+        "mtxUnshield",
+        &[&token, &n, &out],
+        proved(),
+    );
+    assert_eq!(
+        of(&n),
+        (before + OUT).to_string(),
+        "unshielded to the payer"
+    );
+    read(&mut b, "no", &left_b);
+
+    assert!(a.quit().success() && b.quit().success());
+    for (i, mine, other) in [(&a, &left_a, &left_b), (&b, &left_b, &left_a)] {
+        let s = i.p.bytes();
+        assert!(
+            contains(&s, mine.as_bytes()),
+            "[{}] its own amount, the control",
+            i.user
+        );
+        assert!(
+            !drawn(&s, other),
+            "[{}] the other's amount on its terminal",
+            i.user
+        );
+        scanned(i);
+    }
+    println!("b3_zether: shielded, rolled over, transferred, rolled over, unshielded; each amount in its holder's stream only");
 }
 
 /// Member B's words: `pqvault-core`'s e2e's (records.json `pqvAccount`, public test words).
@@ -1287,37 +1615,11 @@ async fn vault_of_two(leaves: bool) {
         i.key(b"\r");
         i.wait_long(long, shown);
     };
-    // a vault write's review and confirm (a second one when its fresh quote is above the reviewed), then landed
-    let sent = |i: &mut Instance, entry: &str| {
-        i.confirm_at(
-            "Ctrl-Y: sign, then send or review again",
-            &["max cost", "unquoted: no gas row"],
-        );
-        let next = i.p.wait_until(long, |b| {
-            let s = pty::screen(b).contents();
-            s.contains("second review") || s.contains("[Activity]")
-        });
-        assert!(next, "[{}] {entry} was not sent\n{}", i.user, i.text());
-        if i.text().contains("second review") {
-            i.confirm();
-        }
-        i.wait("[Activity]");
-        i.key(b"\x1b[F");
-        // the activity names it by the call's signature, or `transfer` after a second review
-        let landed = |b: &[u8]| pty::screen(b).contents().contains("> landed  ");
-        assert!(
-            i.p.wait_until(long, landed),
-            "[{}] {entry} never landed\n{}",
-            i.user,
-            i.text()
-        );
-        println!("[vault] {} {entry}: landed", i.user);
-    };
     let login = |i: &mut Instance, title: &str, word: &str| {
         i.op("A new login");
         i.wait("username");
         i.submit(&[title, "ann", word, "", ""]);
-        sent(i, "createItem");
+        called(i, "createItem");
     };
     let them = b.ua.clone();
 
@@ -1328,7 +1630,7 @@ async fn vault_of_two(leaves: bool) {
     a.op("Share: add a member");
     a.wait("member");
     a.submit(&[&them, ""]);
-    sent(&mut a, "rekeyVault");
+    called(&mut a, "rekeyVault");
 
     b.unlock();
     list(&mut b);
@@ -1336,7 +1638,7 @@ async fn vault_of_two(leaves: bool) {
     b.op("Accept the vault");
     b.wait("payer");
     b.submit(&[""]);
-    sent(&mut b, "createItem");
+    called(&mut b, "createItem");
     open(&mut b, &old, FIRST);
     b.key(b"\r");
     b.wait("(secret)");
@@ -1351,20 +1653,20 @@ async fn vault_of_two(leaves: bool) {
         b.op("Leave the vault");
         b.wait("payer");
         b.submit(&[""]);
-        sent(&mut b, "leaveVault");
+        called(&mut b, "leaveVault");
     } else {
         open(&mut a, &old, FIRST);
         a.op("Remove a member");
         a.wait("member");
         a.submit(&[&them, ""]);
-        sent(&mut a, "removeVaultMembers");
+        called(&mut a, "removeVaultMembers");
         a.screen("Accounts");
     }
     // from the view as it stands, unlocked before the exit
     a.op("Change the vault passphrase");
     a.wait("again");
     a.submit(&[&new, &new, ""]);
-    sent(&mut a, "rekeyVault");
+    called(&mut a, "rekeyVault");
     open(&mut a, &new, FIRST);
     login(&mut a, SECOND, &second);
     open(&mut a, &new, SECOND);
@@ -1397,4 +1699,320 @@ async fn vault_of_two(leaves: bool) {
         assert!(!contains(&s, later.as_bytes()), "B read the later item");
     }
     println!("[vault] B reads the first item only");
+}
+
+/// Plan S9's `b3_relay` (owner 2026-11-28, 5) over the real `scaas-node` beside the TUI. Relayed, a pay's transaction is the
+/// node's lane's; this half waits for the node's `GET /v1/gateway` and says so. Not relayed (a node without that route, then a
+/// stopped one): a pay by the gateway gets no quote and a public topic's record is signed and not sent, each refusal named,
+/// nothing on the chain; `p` reaches the payer's path, and the same pay and topic land by the payer. The stream scanned.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib and the scaas-node binary (gate tui-b3-relay)"]
+async fn b3_relay() {
+    let w = World::chain(1).await;
+    group::clock_to_now(&w);
+    let rpc = w.chain.rpc.clone();
+    let (payer, holder) = (payer_address(), native_address(1));
+    let n = native_id(&holder);
+    let to = w.mes[0].ua.clone();
+    let token = create_normal(&w, "TUIR", 7, &n, ("1000", &holder));
+    let bal = |who: &str| group::view(&w.chain, &token, "balanceOfUA(bytes32)(uint256)", &[who]);
+    let mut node = node::Node::start(&w.chain, &[&token]).await;
+    let mut row = w.chain_profile(chain::CHAIN, &[&rpc], "failover");
+    row["gateways"] = json!([{"url": node.url}]);
+    let chain_profiles = json!({ "chain_profiles": [row] }).to_string();
+    let mut a = w
+        .instance_extra(0, &chain_profiles, &[(1, 0, "holder")])
+        .await;
+    a.unlock();
+    let head = || {
+        chain::cast(&["block-number", "--rpc-url", &rpc])
+            .parse::<u64>()
+            .unwrap()
+    };
+    // the senders of the transactions to `to` after the block `from`
+    let senders = |to: &str, from: u64| -> Vec<String> {
+        let mut v = vec![];
+        for b in from + 1..=head() {
+            let b = format!("{b:#x}");
+            let get = "eth_getBlockByNumber";
+            let b = chain::cast(&["rpc", "--rpc-url", &rpc, get, &b, "true"]);
+            let b: serde_json::Value = serde_json::from_str(&b).unwrap();
+            let all = b["transactions"].as_array().unwrap();
+            let ours = all
+                .iter()
+                .filter(|t| t["to"].as_str().is_some_and(|x| x.eq_ignore_ascii_case(to)));
+            v.extend(ours.map(|t| t["from"].as_str().unwrap().to_ascii_lowercase()));
+        }
+        v
+    };
+    let (lane, payer_low) = (node.lane.to_ascii_lowercase(), payer.to_ascii_lowercase());
+    let deadline = || -> u64 {
+        let at = ["block", "latest", "--field", "timestamp", "--rpc-url", &rpc];
+        chain::cast(&at).parse::<u64>().unwrap() + 1800
+    };
+    // the relayed half: runs once the node serves the route the SDK asks a gateway first (NODE-GW-0005, SPECIFIED)
+    let served = node.get("/v1/gateway").await;
+    if served == 200 {
+        let from = head();
+        let no = "01890a5d-ac96-774b-bcce-b302099a8060";
+        pay(
+            &mut a,
+            &payer,
+            [&token, &to, "100", no],
+            deadline(),
+            "gateway",
+        );
+        a.sent("mtxPay", "landed");
+        assert_eq!(
+            senders(&token, from),
+            std::slice::from_ref(&lane),
+            "relayed\n{}",
+            node.log()
+        );
+        println!("[relay] a pay by the gateway: landed, sent by the lane");
+    } else {
+        assert_eq!(served, 404, "{}", node.log());
+        println!("\nNOT RUN the relayed writes: this scaas-node serves no GET /v1/gateway (NODE-GW-0005, SPECIFIED), which the SDK asks first");
+    }
+    for (i, stopped) in [false, true].into_iter().enumerate() {
+        if stopped {
+            node.stop();
+        } else if served == 200 {
+            continue;
+        }
+        let state = if stopped {
+            "stopped"
+        } else {
+            "without the route"
+        };
+        // a pay by the gateway, or by `auto` (the gateway first): no quote, named; the payer picked on the form is one `p`
+        // on, or two, and lands it
+        let (from, before) = (head(), bal(&to).parse::<u64>().unwrap());
+        let no = format!("01890a5d-ac96-774b-bcce-b302099a807{i}");
+        let what = [token.as_str(), &to, "100", &no];
+        let path = if stopped { "gateway" } else { "auto" };
+        pay(&mut a, &payer, what, deadline(), path);
+        read_to(&mut a, "no quote: ");
+        if !stopped {
+            a.wait("the node refused: it gave no code (HTTP 404)");
+        }
+        println!("[relay] the node {state}: {}", said(&a, "no quote: "));
+        assert_eq!(senders(&token, from), [] as [String; 0], "nothing sent");
+        a.key(b"p");
+        if !stopped {
+            a.key(b"p");
+        }
+        for _ in 0..20 {
+            a.key(b"\x1b[5~");
+        }
+        a.sent("mtxPay", "landed");
+        assert_eq!(senders(&token, from), std::slice::from_ref(&payer_low));
+        assert_eq!(bal(&to), (before + 100).to_string());
+        // a public topic's record: signed, not sent, named; then the payer's own transaction
+        let from = head();
+        a.row("ua0");
+        a.op("Public topics (pqchat-core, UNAUDITED)");
+        a.wait("Public topics (pqchat-core): public");
+        a.op("A new topic (replies open to any registered UA)");
+        a.wait("about");
+        a.submit(&[&format!("relay{i}"), "b3", ""]);
+        a.confirm_at(
+            "Ctrl-Y: sign this record and relay it",
+            &["relayed: the chain's"],
+        );
+        // at the document's end already; a key would clear the line
+        a.wait(scaas_tui::ui::review::NOTHING_SENT);
+        println!(
+            "[relay] the node {state}: {}",
+            said(&a, scaas_tui::ui::review::NOTHING_SENT)
+        );
+        assert_eq!(
+            senders(&w.chain.home, from),
+            [] as [String; 0],
+            "nothing sent"
+        );
+        a.p.write(b"p");
+        called(&mut a, "createTopic");
+        assert_eq!(
+            senders(&w.chain.home, from),
+            std::slice::from_ref(&payer_low)
+        );
+        println!("[relay] the node {state}: a pay and a topic landed by the payer");
+        // the topics view closed: the next pay starts at the accounts
+        a.screen("Accounts");
+        a.key(b"\x1b");
+    }
+    assert!(a.quit().success());
+    scanned(&a);
+}
+
+/// A topic write of the open topics view (`op`, its form `values`, known by its `field`) by the payer's own transaction (`p` on
+/// the review, the relayed path being the first): landed, the view shown again.
+fn by_payer(i: &mut Instance, op: &str, field: &str, values: &[&str], entry: &str) {
+    i.op(op);
+    i.wait(field);
+    i.submit(values);
+    i.wait("Every line below is what you sign");
+    i.p.write(b"p");
+    called(i, entry);
+    i.screen("Accounts");
+}
+
+/// The topics view of the instance's UA, closed if open, and the one topic named `name` opened in it.
+fn topic(i: &mut Instance, name: &str) {
+    i.screen("Accounts");
+    for _ in 0..3 {
+        i.key(b"\x1b");
+    }
+    let row = format!("ua{}", &i.user[1..]);
+    i.row(&row);
+    i.op("Public topics (pqchat-core, UNAUDITED)");
+    i.wait("Topics: every topic of the instance");
+    i.select(&format!("topic {name}"), b"\x1b[B", 2);
+    i.key(b"\r");
+    i.wait("  about  the group");
+}
+
+/// Plan S9's `b3_topics` (owner 2026-11-28, 10) on three instances: A's public topic, B made a writer by A, C a reader. A's and
+/// B's posts are read by C, each under its author's UA. C's own post is refused before anything is sent: the topic's posts,
+/// C's entries and C's entry nonces on the chain are as before. Posts go by the payer's transaction; the relayed ones wait for
+/// the node's `GET /v1/gateway` (`b3_relay`). The streams scanned.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-topics)"]
+async fn b3_topics() {
+    const POST: &str = "A new post";
+    let w = World::chain(3).await;
+    group::clock_to_now(&w);
+    let home = w.chain.home.clone();
+    let uas: Vec<String> = w.mes.iter().map(|m| m.ua.to_ascii_lowercase()).collect();
+    let mut a = w.instance(0).await;
+    let mut b = w.instance(1).await;
+    let mut c = w.instance(2).await;
+    for i in [&mut a, &mut b, &mut c] {
+        i.unlock();
+    }
+    // A's topic, then B its writer
+    a.row("ua0");
+    a.op("Public topics (pqchat-core, UNAUDITED)");
+    a.wait("Topics: every topic of the instance");
+    let create = "A new topic (replies open to any registered UA)";
+    by_payer(
+        &mut a,
+        create,
+        "about",
+        &["garden", "the group", ""],
+        "createTopic",
+    );
+    let id = chain::cast(&[
+        "call",
+        "--rpc-url",
+        &w.chain.rpc,
+        &home,
+        "topics(uint256,uint256)(bytes32[],uint256)",
+        "0",
+        "1",
+    ]);
+    let id = id
+        .lines()
+        .next()
+        .unwrap()
+        .trim_matches(['[', ']'])
+        .to_owned();
+    let granted = |ua: &str| {
+        group::view(
+            &w.chain,
+            &home,
+            "writerOf(bytes32,bytes32)(bool,uint64)",
+            &[&id, ua],
+        )
+    };
+    assert_eq!(granted(&uas[1]), "false");
+    topic(&mut a, "garden");
+    let grant = "Grant or revoke a writer (the topic owner's)";
+    by_payer(
+        &mut a,
+        grant,
+        "granted",
+        &[&uas[1], "", ""],
+        "setTopicWriter",
+    );
+    assert_eq!(
+        [&uas[1], &uas[2]].map(|u| granted(u)),
+        ["true", "false"],
+        "B is a writer, C is none"
+    );
+    println!("[topics] {id}: A's, B a writer, C none");
+    // a post of each, read by C under its author
+    topic(&mut a, "garden");
+    by_payer(
+        &mut a,
+        POST,
+        "ref instance",
+        &["tomatoes-by-A", "", "", "", "", ""],
+        "postEntry",
+    );
+    topic(&mut b, "garden");
+    by_payer(
+        &mut b,
+        POST,
+        "ref instance",
+        &["beans-by-B", "", "", "", "", ""],
+        "postEntry",
+    );
+    topic(&mut c, "garden");
+    for (body, ua) in [("tomatoes-by-A", &uas[0]), ("beans-by-B", &uas[1])] {
+        // the second post is below the first's four lines: selected, it is scrolled onto the screen whole
+        if body == "beans-by-B" {
+            c.wait("posts 1-2 of 2");
+            c.key(b"\x1b[B");
+        }
+        c.wait(body);
+        let rows = group::rows_of(&pty::screen(&c.p.bytes()));
+        let at = rows.iter().position(|r| r.contains(body)).unwrap();
+        let by = rows[..at]
+            .iter()
+            .rev()
+            .find(|r| r.contains("  by "))
+            .unwrap();
+        assert!(
+            by.to_ascii_lowercase().contains(&ua[..18]),
+            "not under its author: {body}, {by}\n{}",
+            c.text()
+        );
+    }
+    println!("[topics] C reads both posts under their authors");
+    // C's post: refused, nothing of it on the chain
+    let list = |sig: &str, of: &str| {
+        let sig = format!("{sig}(bytes32,uint256,uint256)(bytes32[],uint256)");
+        let v = chain::cast(&["call", "--rpc-url", &w.chain.rpc, &home, &sig, of, "0", "9"]);
+        v.lines().nth(1).unwrap().to_owned()
+    };
+    let head = || chain::cast(&["block-number", "--rpc-url", &w.chain.rpc]);
+    assert_eq!(
+        [list("posts", &id), list("byAuthor", &uas[1])],
+        ["2", "1"],
+        "the control"
+    );
+    let at = head();
+    c.op(POST);
+    c.wait("ref instance");
+    c.submit(&["weeds-by-C", "", "", "", "", ""]);
+    c.wait("Every line below is what you sign");
+    c.p.write(b"p");
+    // no gas row: the signed call is quoted on the confirm, and the contract refuses it there
+    c.confirm_at(
+        "Ctrl-Y: sign, then send or review again",
+        &["unquoted: no gas row"],
+    );
+    c.wait(scaas_tui::ui::review::NOTHING_SENT);
+    let why = said(&c, scaas_tui::ui::review::NOTHING_SENT);
+    println!("[topics] C: {why}");
+    assert!(why.contains("the contract reverted"), "{}", c.text());
+    assert_eq!(head(), at, "no transaction");
+    assert_eq!([list("posts", &id), list("byAuthor", &uas[2])], ["2", "0"]);
+    println!("[topics] C's post refused, nothing on the chain");
+    for i in [&mut a, &mut b, &mut c] {
+        assert!(i.quit().success());
+        scanned(i);
+    }
 }
