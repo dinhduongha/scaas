@@ -2212,7 +2212,12 @@ impl App {
                 // plan T9: a DEX form takes what the view holds (the selected market, the selected order)
                 #[cfg(feature = "dex")]
                 {
-                    let gone = self.target.gone(&self.accounts.view);
+                    let gone = match (&self.target, op) {
+                        (Target::Dex(None), Some(ops::Op::DexCancel)) => {
+                            Some(crate::vm::target::ORDER_UNNAMED)
+                        }
+                        _ => self.target.gone(&self.accounts.view),
+                    };
                     if let (View::Dex(d), Some(op), Some(f)) =
                         (&mut self.accounts.view, op, form.as_mut())
                     {

@@ -1,0 +1,54 @@
+{
+  "markets": {
+    "dex": "0x5ca00000000000000000000000000000000000b4",
+    "markets": [
+      {
+        "id": 3,
+        "base": "0x5ca00000000000000000000000000000000000a1",
+        "quote": "0x5ca00000000000000000000000000000000000b3",
+        "base_decimals": 6,
+        "quote_decimals": 6,
+        "maker_fee_ppm": 1000,
+        "taker_fee_ppm": 2000,
+        "min_base_amount": "1000"
+      }
+    ]
+  },
+  "ticker": { "market_id": 3, "best_bid": "2.4", "best_ask": "2.6", "last": "2.5", "recent_base_volume": "1000" },
+  "depth": {
+    "market_id": 3,
+    "bids": [{ "price": "2.4", "base_amount": "0x3e8", "orders": 1 }],
+    "asks": [{ "price": "2.6", "base_amount": "0x3e8", "orders": 1 }],
+    "min_fill": { "bids": [], "asks": [] }
+  },
+  "trades": {
+    "trades": [
+      { "market_id": 3, "tag": "t1", "price": "2.5", "base_amount": "1000", "taker_side": "buy", "at": 1800000000 }
+    ]
+  },
+  "orders": {
+    "orders": [
+      {
+        "order_hash": "0xabababababababababababababababababababababababababababababababab",
+        "sell_token": "0x5ca00000000000000000000000000000000000a1",
+        "order": {
+          "from": "0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234",
+          "receiveToken": "0x5ca00000000000000000000000000000000000b3",
+          "amount": "1000",
+          "receiveAmount": "2000",
+          "minFill": "250",
+          "fee": "3000",
+          "relayer": "0x5ca00000000000000000000000000000000000b5",
+          "dex": "0x5ca00000000000000000000000000000000000b4",
+          "destination": "0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234",
+          "flags": 0,
+          "batch": "7",
+          "nonce": "5",
+          "validUntil": "1800000300"
+        },
+        "remaining": "1000",
+        "state": "open"
+      }
+    ]
+  }
+}

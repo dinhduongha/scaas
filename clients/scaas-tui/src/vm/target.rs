@@ -30,9 +30,9 @@ pub enum Target {
         vault: pqvault_core::B32,
         item: Option<(pqvault_core::B32, String)>,
     },
-    /// a row of the DEX's view ([`super::dex::Dex::key`])
+    /// a row of the DEX's view ([`super::dex::Dex::key`]); `None`: an order the venue's answer names no hash for
     #[cfg(feature = "dex")]
-    Dex(String),
+    Dex(Option<String>),
 }
 
 /// What a topics form acts on.
@@ -54,6 +54,7 @@ pub const TOPICS_GONE: &str = "the topics view it was opened on is closed: nothi
 pub const VAULT_GONE: &str = "this vault is not listed any more: nothing was sent";
 pub const ITEM_GONE: &str = "this vault item is not listed any more: nothing was sent";
 pub const ORDER_GONE: &str = "the selected market or order is not listed any more";
+pub const ORDER_UNNAMED: &str = "the venue gave this order no hash: not cancelled";
 
 impl Target {
     /// What the next operation of the open view acts on: what is open in it, else its selected row.
@@ -81,7 +82,7 @@ impl Target {
                 }
             }
             #[cfg(feature = "dex")]
-            View::Dex(d) => d.key().map_or(Target::Account, Target::Dex),
+            View::Dex(d) if d.rows() > 0 => Target::Dex(d.key()),
             _ => Target::Account,
         }
     }
@@ -118,10 +119,9 @@ impl Target {
             #[cfg(feature = "pqvault")]
             (Target::Vault { .. }, _) => (false, VAULT_GONE),
             #[cfg(feature = "dex")]
-            (Target::Dex(k), v) => (
-                matches!(v, View::Dex(d) if d.key().as_ref() == Some(k)),
-                ORDER_GONE,
-            ),
+            (Target::Dex(None), _) => (true, ""),
+            #[cfg(feature = "dex")]
+            (Target::Dex(k), v) => (matches!(v, View::Dex(d) if d.key() == *k), ORDER_GONE),
         };
         (!held).then_some(note)
     }

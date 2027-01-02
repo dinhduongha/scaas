@@ -308,7 +308,9 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   orders as `path: value` lines (filtered), the pairs, the listed tokens (`None`: every pair token `unlisted`), the selection, the
   last placement's note. Actions: `dex markets|ticker|depth|trades|orders` reads, trade order (`dex prepare-trade-order`, a review
   with no quote, then `dex place`), cancel order, wrap order, cancel wrap (operations). Flow: reading, ready, a refused read by code;
-  a placement's hash or code ("a gateway may hold it").
+  a placement's hash or code ("a gateway may hold it"). An open order is known by the venue's `order_hash`: the selection stays on it
+  after a partial fill, and a cancel's form takes every term of it, the sell token (`sell_token`) among them. An order whose answer
+  names no hash is drawn and not picked for a cancel. The venue lists trade orders only, so a wrap order's cancel takes the signer alone.
 - **Admin** (`vm/admin.rs`; feature `admin`). One table of the GovernanceRouter's 75 entries (struct, entry point, row, CLI name,
   fields with their type class, an optional field left empty not given); one generic form per entry; a creation's review waits for its CREATE3 preview (salt word, proxy,
   instance). Actions: each entry's prepare, then the ordinary review.

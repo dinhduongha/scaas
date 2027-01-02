@@ -15,9 +15,9 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 │Markets: the answer                                                           │
 │  dex: 0x5ca00000000000000000000000000000000000b4                             │
 │  markets[0].base: 0x5ca00000000000000000000000000000000000a1                 │
+│  markets[0].base_decimals: 6                                                 │
 │  markets[0].id: 3                                                            │
-│  markets[0].quote: 0x5ca00000000000000000000000000000000000b3                │
-│                                                                              │
+│  markets[0].maker_fee_ppm: 1000                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
 [keys]  PgUp page up  PgDn page down  Enter open  o operations  Esc back
 ^P palette  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all

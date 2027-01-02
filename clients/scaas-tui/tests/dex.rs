@@ -259,6 +259,24 @@ impl T {
     }
 }
 
+/// A venue read's answer as scaas-node writes it: `tests/data/dex_answers.json`, whose names `b3_dex` holds to the node's own.
+fn answer_of(read: &str) -> Value {
+    let all: Value = serde_json::from_str(include_str!("data/dex_answers.json")).unwrap();
+    all[read].clone()
+}
+
+/// The orders answer holding one order of each `(hash, nonce)`.
+fn orders_of(each: &[(&str, &str)]) -> Value {
+    let one = &answer_of("orders")["orders"][0];
+    let rows = each.iter().map(|(hash, nonce)| {
+        let mut o = one.clone();
+        o["order_hash"] = json!(hash);
+        o["order"]["nonce"] = json!(nonce);
+        o
+    });
+    json!({ "orders": rows.collect::<Vec<_>>() })
+}
+
 /// The trade order's fields as typed (the market's tokens and DEX first).
 fn trade(dex: &str, min_fill: &str) -> Vec<(&'static str, String)> {
     vec![
@@ -617,8 +635,7 @@ fn pair_marked_in_view() {
     assert!(out
         .iter()
         .any(|c| matches!(c, Cmd::WalletTokens { chain, .. } if chain == CHAIN)));
-    let markets =
-        json!({"dex": DEX, "markets": [{"id": 3, "base": TOKEN, "quote": RECEIVE}]}).to_string();
+    let markets = answer_of("markets").to_string();
     let reads = t.app.msg(Msg::DexRead {
         chain: CHAIN.into(),
         read: Read::Markets,
@@ -710,8 +727,8 @@ async fn reads_fail_over() {
 #[tokio::test(flavor = "multi_thread")]
 async fn dex_read_text_inert() {
     let name = "x\u{1b}[2J\u{0430}https://evil.example";
-    let markets =
-        json!({"dex": DEX, "markets": [{"id": 1, "base": TOKEN, "quote": RECEIVE, "name": name}]});
+    let mut markets = answer_of("markets");
+    markets["markets"][0]["name"] = json!(name);
     let (gw, _) = fake_http::serve(Arc::new(move |_: &str, p: &str, _: &[u8]| {
         if p.starts_with("/v1/dex/markets") {
             (200, markets.to_string().into_bytes())
@@ -752,10 +769,7 @@ async fn dex_read_text_inert() {
 fn cancel_is_reviewed() {
     let mut t = T::new();
     t.view();
-    let order = json!({"orders": [{"orderHash": "0xab", "sellToken": TOKEN, "order": {
-        "from": UA, "receiveToken": RECEIVE, "amount": "1000", "receiveAmount": "2000", "minFill": "250",
-        "fee": "3000", "relayer": RELAYER, "dex": DEX, "destination": "0x00", "flags": 0, "batch": "7",
-        "nonce": "5", "validUntil": "1800000300"}}]});
+    let order = answer_of("orders");
     t.app.msg(Msg::DexRead {
         chain: CHAIN.into(),
         read: Read::Orders,
@@ -845,16 +859,9 @@ async fn dex_goldens() {
         maker: None,
         r: Ok(v.to_string()),
     };
-    t.app.msg(answer(
-        Read::Markets,
-        None,
-        json!({"dex": DEX, "markets": [{"id": 3, "base": TOKEN, "quote": RECEIVE}]}),
-    ));
-    t.app.msg(answer(
-        Read::Ticker,
-        Some(3),
-        json!({"last": "2.5", "bid": "2.4", "ask": "2.6"}),
-    ));
+    t.app.msg(answer(Read::Markets, None, answer_of("markets")));
+    t.app
+        .msg(answer(Read::Ticker, Some(3), answer_of("ticker")));
     t.app.msg(Msg::Tokens {
         chain: CHAIN.into(),
         r: Ok(vec![TokenInfo {
@@ -891,7 +898,7 @@ fn only_this_makers_orders_and_only_json() {
         View::Dex(d) => (d.open.len(), d.orders.clone()),
         v => panic!("{v:?}"),
     };
-    let one = json!({"orders": [{"orderHash": "0xab", "sellToken": TOKEN}]}).to_string();
+    let one = answer_of("orders").to_string();
     t.app.msg(answer("0x00", &one));
     assert_eq!(orders(&t), (0, None), "another account's");
     t.app.msg(answer(UA, "<html>"));
@@ -910,11 +917,16 @@ fn a_long_answer_is_capped_and_said() {
         t.view();
         let n = ROWS_MAX + over;
         let ms: Vec<Value> = (0..n)
-            .map(|i| json!({"id": i, "base": TOKEN, "quote": TOKEN}))
+            .map(|i| {
+                let mut m = answer_of("markets")["markets"][0].clone();
+                m["id"] = json!(i);
+                m
+            })
             .collect();
+        let one = answer_of("orders")["orders"][0].clone();
         for (read, r) in [
             (Read::Markets, json!({"dex": DEX, "markets": ms})),
-            (Read::Orders, json!({"orders": vec![json!({}); n]})),
+            (Read::Orders, json!({"orders": vec![one; n]})),
         ] {
             t.app.msg(Msg::DexRead {
                 chain: CHAIN.into(),
@@ -928,7 +940,7 @@ fn a_long_answer_is_capped_and_said() {
             panic!("not the DEX view")
         };
         assert_eq!((d.rows(), d.more), (2 * ROWS_MAX, (over, over)));
-        let mut all = Terminal::new(TestBackend::new(120, 9000)).unwrap();
+        let mut all = Terminal::new(TestBackend::new(120, 25_000)).unwrap();
         all.draw(|f| {
             scaas_tui::ui::dex::draw(f, f.area(), d, t.app.look);
         })
@@ -947,21 +959,17 @@ fn a_long_answer_is_capped_and_said() {
 /// it is refused by name.
 #[test]
 fn a_cancel_is_of_the_order_its_list_named() {
-    let order = |nonce: &str| {
-        json!({"orderHash": "0xab", "order": {"from": UA, "sellToken": TOKEN, "dex": DEX, "batch": "7",
-            "nonce": nonce}})
-    };
-    let answer = |v: Vec<Value>| Msg::DexRead {
+    let answer = |v: &[(&str, &str)]| Msg::DexRead {
         chain: CHAIN.into(),
         read: Read::Orders,
         market: None,
         maker: Some(UA.into()),
-        r: Ok(json!({ "orders": v }).to_string()),
+        r: Ok(orders_of(v).to_string()),
     };
     for still_there in [true, false] {
         let mut t = T::new();
         t.view();
-        t.app.msg(answer(vec![order("5")]));
+        t.app.msg(answer(&[("0xa5", "5")]));
         t.press(KeyCode::Char('o'));
         let Some(Dialog::Ops { ops, .. }) = &t.app.dialog else {
             panic!("no list")
@@ -969,8 +977,8 @@ fn a_cancel_is_of_the_order_its_list_named() {
         let at = ops.iter().position(|o| *o == Op::DexCancel).unwrap();
         // a newer order is listed first now
         t.app.msg(answer(match still_there {
-            true => vec![order("6"), order("5")],
-            false => vec![order("6")],
+            true => &[("0xa6", "6"), ("0xa5", "5")][..],
+            false => &[("0xa6", "6")],
         }));
         for _ in 0..at {
             t.press(KeyCode::Down);
@@ -985,4 +993,99 @@ fn a_cancel_is_of_the_order_its_list_named() {
             (d, _) => panic!("{still_there}: {d:?}"),
         }
     }
+}
+
+/// An open order is known by its hash: a partial fill, and a newer order listed before it, keep the selection, and the cancel's
+/// form takes every term of it, the sell token among them. A row of no hash is no target: its cancel is refused by name,
+/// whatever the orders read again put there. The control: the same row with its hash.
+#[test]
+fn an_order_is_known_by_its_hash() {
+    let answer = |v: &Value| Msg::DexRead {
+        chain: CHAIN.into(),
+        read: Read::Orders,
+        market: None,
+        maker: Some(UA.into()),
+        r: Ok(v.to_string()),
+    };
+    let nonce = |t: &T| match &t.app.accounts.view {
+        View::Dex(d) => d.order().unwrap()["order"]["nonce"].clone(),
+        v => panic!("{v:?}"),
+    };
+    let mut t = T::new();
+    t.view();
+    t.app
+        .msg(answer(&orders_of(&[("0xa4", "4"), ("0xa5", "5")])));
+    t.press(KeyCode::Down);
+    assert_eq!(nonce(&t), "5");
+    let mut filled = orders_of(&[("0xa6", "6"), ("0xa4", "4"), ("0xa5", "5")]);
+    filled["orders"][2]["remaining"] = json!("400");
+    filled["orders"][2]["state"] = json!("partial");
+    t.app.msg(answer(&filled));
+    assert_eq!(nonce(&t), "5", "the selection left the filled order");
+    t.op_form(Op::DexCancel);
+    let Some(Dialog::Form(f)) = &t.app.dialog else {
+        panic!("no form")
+    };
+    let empty: Vec<&str> = f
+        .fields
+        .iter()
+        .filter(|x| x.text_value().is_empty())
+        .map(|x| x.name)
+        .collect();
+    assert_eq!(empty, [""; 0], "every term is the order's own");
+    t.press(KeyCode::Esc);
+    // no hash: refused, at once and when the orders read again put a known one there
+    let mut none = orders_of(&[("0xa5", "5")]);
+    none["orders"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("order_hash");
+    for again in [false, true] {
+        let mut t = T::new();
+        t.view();
+        t.app.msg(answer(&none));
+        t.press(KeyCode::Char('o'));
+        let Some(Dialog::Ops { ops, .. }) = &t.app.dialog else {
+            panic!("no list")
+        };
+        let at = ops.iter().position(|o| *o == Op::DexCancel).unwrap();
+        if again {
+            t.app.msg(answer(&orders_of(&[("0xa5", "5")])));
+        }
+        for _ in 0..at {
+            t.press(KeyCode::Down);
+        }
+        t.press(KeyCode::Enter);
+        assert!(t.app.dialog.is_none(), "{again}: {:?}", t.app.dialog);
+        let text = t.text();
+        assert!(
+            squash(&text).contains(&squash(scaas_tui::vm::target::ORDER_UNNAMED)),
+            "{text}"
+        );
+    }
+}
+
+/// The venue lists trade orders only, so a wrap order's cancel takes the signer from the view and no term of a trade order.
+#[test]
+fn a_wrap_cancel_takes_no_trade_terms() {
+    let mut t = T::new();
+    t.view();
+    t.app.msg(Msg::DexRead {
+        chain: CHAIN.into(),
+        read: Read::Orders,
+        market: None,
+        maker: Some(UA.into()),
+        r: Ok(answer_of("orders").to_string()),
+    });
+    t.op_form(Op::DexCancelWrap);
+    let Some(Dialog::Form(f)) = &t.app.dialog else {
+        panic!("no form")
+    };
+    let held: Vec<&str> = f
+        .fields
+        .iter()
+        .filter(|x| !x.text_value().is_empty())
+        .map(|x| x.name)
+        .collect();
+    assert_eq!(held, ["from"]);
 }

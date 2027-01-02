@@ -165,12 +165,13 @@ impl Dex {
         self.open.get(self.sel.checked_sub(self.pairs.len())?)
     }
 
-    /// The selected row by its key: a market's id, an order's DEX, token, lane and nonce (all of it where one is missing).
+    /// The selected row by its key: a market's id, an order's hash. An order whose answer names no hash has none, so no cancel
+    /// is opened on it.
     pub fn key(&self) -> Option<String> {
         if let Some(p) = self.pair() {
             return Some(format!("market {}", p.id));
         }
-        self.order().map(order_key)
+        self.order().and_then(order_key)
     }
 
     pub fn step(&mut self, by: isize) {
@@ -204,10 +205,10 @@ impl Dex {
             self.more.1 = cap(&mut self.open);
         }
         // the selection stays on the same market or order
-        let keys = self.pairs.iter().map(|p| format!("market {}", p.id));
+        let keys = self.pairs.iter().map(|p| Some(format!("market {}", p.id)));
         self.sel = keys
             .chain(self.open.iter().map(order_key))
-            .position(|k| Some(k) == was)
+            .position(|k| k.is_some() && k == was)
             .unwrap_or(self.sel)
             .min(self.rows().saturating_sub(1));
         let lines = Some(parsed.map(|v| lines(&v)));
@@ -233,7 +234,8 @@ impl Dex {
         }
         if matches!(op, Op::DexCancel | Op::DexCancelWrap) {
             send::set(f, FROM, &self.maker);
-            if let Some(o) = self.order() {
+            // the venue lists trade orders only: a wrap order's cancel takes no term of one
+            if let Some(o) = self.order().filter(|_| op == Op::DexCancel) {
                 for (field, key) in TERMS {
                     if let Some(v) = find(o, key) {
                         send::set(f, field, &v);
@@ -251,15 +253,8 @@ fn cap<T>(v: &mut Vec<T>) -> usize {
     more
 }
 
-fn order_key(o: &Value) -> String {
-    ["dex", "sellToken", "batch", "nonce"]
-        .iter()
-        .map(|k| find(o, k))
-        .collect::<Option<Vec<_>>>()
-        .map_or_else(
-            || format!("order {o}"),
-            |k| format!("order {}", k.join(" ")),
-        )
+fn order_key(o: &Value) -> Option<String> {
+    Some(format!("order {}", o.get("order_hash")?.as_str()?))
 }
 
 /// The pairs of a markets answer (`{dex, markets: [{id, base, quote, ...}]}`); a market without them is drawn, not listed.
@@ -339,9 +334,9 @@ pub const TOKEN: &str = "token";
 pub const WRAPPED: &str = "wrapped token";
 pub const MIN_MINTED: &str = "min minted";
 
-/// A cancel's fields and the venue's names of them.
-const TERMS: [(&str, &str); 15] = [
-    (SELL, "sellToken"),
+/// A cancel's fields and the venue's names of them (the sell token beside the signed order, in the node's own spelling).
+const TERMS: [(&str, &str); 14] = [
+    (SELL, "sell_token"),
     (FROM, "from"),
     (RECEIVE, "receiveToken"),
     (AMOUNT, "amount"),
@@ -355,7 +350,6 @@ const TERMS: [(&str, &str); 15] = [
     (BATCH, "batch"),
     (NONCE, "nonce"),
     (VALID, "validUntil"),
-    (WRAPPED, "wrappedToken"),
 ];
 
 /// The DEX's operations, in the order its list shows them.
