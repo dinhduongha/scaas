@@ -28,6 +28,8 @@ scaas-sdk library tests, every feature of the confidential kinds | 45ad97a2b | 0
 gas-own-table mutants | 83834058b | 0 | 4 killed of 4
 gasW3 mutants, the bounds of a table from outside | 83834058b | 0 | 6 killed of 6
 sdk-gas-states DEBIT, the row whose text moved | 83834058b | 0 | 1 killed of 1
+pqz-pool-l4 36b, the three rows whose text moved | 4ac8c7323 | 0 | 3 killed of 3
+release libraries, dev's table -> this one | 4ac8c7323 | 0 | wasm32 48,214,169 -> 49,951,788 B; native 112,505,608 -> 114,242,312 B
 scaas-sdk library, filters gas pool fit tax quote | 370bece44 | 101 | 700 passed, 1 failed (the count of the pool's rows, 21 -> 22), 1 ignored
 reference_pool_rows_are_variants_that_run | 83834058b | 0 | 1 passed
 confidential_pqz_pool, confidential_pqz, confidential_tax, confidential, pqz_pool_surface | 370bece44 | 0 | 11, 92, 45, 55, 3 passed
