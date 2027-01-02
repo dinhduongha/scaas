@@ -252,24 +252,61 @@ pub(super) enum Finish<'a> {
     Taxed(&'a crate::confidential::tax_read::Kept),
 }
 
-/// The operation of this install on the note whose spend goes by `key`.
-pub(super) async fn tries_of(
+/// This install's rows on the note whose spend goes by `key`.
+async fn rows_on(
     sdk: &Arc<Sdk>,
     (chain, token): (&str, &[u8; 20]),
     key: W,
-) -> Result<Option<Tries>, SdkError> {
+) -> Result<Vec<state::Row>, SdkError> {
     let of_key = |p: &super::ops::PoolRow| match &p.ends {
         Ends::FirstSpend { key: k, .. } | Ends::Continuation { key: k, .. } => *k == key,
         _ => false,
     };
-    let rows = state::rows(sdk).await?;
+    let mut rows = state::rows(sdk).await?;
     let token = hex(token);
-    let own = rows
-        .iter()
-        .filter(|x| x.chain == chain && x.contract.eq_ignore_ascii_case(&token));
-    let own = own
-        .filter_map(|x| x.pqz_pool.as_ref())
-        .filter(|p| of_key(p));
+    rows.retain(|x| {
+        let here = x.chain == chain && x.contract.eq_ignore_ascii_case(&token);
+        here && x.pqz_pool.as_ref().is_some_and(of_key)
+    });
+    Ok(rows)
+}
+
+/// `node_fault` where the record `s` of a first spend names `named` as its second auditor and its reference, and the one this install
+/// made it by names another or none: an answer no landing can have left, and what follows would be sealed to a key the node chose. An
+/// attempt is the record's by its salt or by its amount's memo, which a row that ended still has: a record with neither opens nothing.
+pub(super) async fn as_chosen(
+    sdk: &Arc<Sdk>,
+    of: (&str, &[u8; 20]),
+    (key, s): (W, &Spend),
+    named: Option<(W, W)>,
+) -> Result<(), SdkError> {
+    for r in rows_on(sdk, of, key).await? {
+        let first = |p: &super::ops::PoolRow| matches!(p.ends, Ends::FirstSpend { .. });
+        let m = &r.message;
+        let is = |k: &str, v: &[u8]| field(m, k).is_ok_and(|x| x == v);
+        let its = is("salt", s.nullifier.salt.as_slice()) || is("wMemo", s.stepA.wMemo.as_slice());
+        if !r.pqz_pool.as_ref().is_some_and(first) || !its {
+            continue;
+        }
+        let same = match named {
+            Some((ua, pay_id)) => is("secondAuditorUA", &ua) && is("payId", &pay_id),
+            None => m.get("secondAuditorUA").is_none(),
+        };
+        if !same {
+            return Err(node_fault());
+        }
+    }
+    Ok(())
+}
+
+/// The operation of this install on the note whose spend goes by `key`.
+pub(super) async fn tries_of(
+    sdk: &Arc<Sdk>,
+    of: (&str, &[u8; 20]),
+    key: W,
+) -> Result<Option<Tries>, SdkError> {
+    let rows = rows_on(sdk, of, key).await?;
+    let own = rows.iter().filter_map(|x| x.pqz_pool.as_ref());
     let groups: BTreeSet<&str> = own.map(|p| p.group.as_str()).collect();
     let mut tries: Option<(u8, Tries)> = None;
     for g in groups {
@@ -436,9 +473,17 @@ pub(super) async fn owed(
     }
     // the operation it belongs to, where this install made its first spend
     let tries = tries_of(sdk, (&r.chain, &at.token), key).await?;
-    // whom its step A named: by its public record, or by this install's own choice before a scan has that
-    let named = match st.held.second.get(&B256::from(key)) {
-        Some(s) => Some((s.secondAuditorUA.0, s.payId.0)),
+    let token = token_json(&reader_, &seen.facts);
+    let w = Words::new(&on.who, (&pages, &st.held, &seen.facts), token.clone());
+    // whom its step A named: by its public record, which is this install's own choice where it made that step, or by that choice before
+    // a scan has the record
+    let recorded = st.held.second.get(&B256::from(key));
+    let recorded = recorded.map(|s| (s.secondAuditorUA.0, s.payId.0));
+    let named = match w.spend(&nf)? {
+        Some(s) => {
+            as_chosen(sdk, (&r.chain, &at.token), (key, s), recorded).await?;
+            recorded
+        }
         None => chosen(sdk, tries.as_ref()).await?,
     };
     let second_key = match named {
@@ -447,8 +492,6 @@ pub(super) async fn owed(
     };
 
     // --- no request from here (CLI-SDK-0010): a note or a memo that does not open asks what one that opens does ---
-    let token = token_json(&reader_, &seen.facts);
-    let w = Words::new(&on.who, (&pages, &st.held, &seen.facts), token.clone());
     let auditors = &seen.facts.auditors;
     // this wallet's own row of a first spend that no committed scan has
     let mut out = None;

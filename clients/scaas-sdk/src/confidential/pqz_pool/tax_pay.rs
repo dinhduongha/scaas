@@ -20,7 +20,9 @@ use super::gas::{Entry, Modes};
 use super::kept::Kept;
 use super::lines::{End, Line as NoteLine, Words};
 use super::ops::{Class, Ends, Tx};
-use super::owed::{displayed, owed, sender, tries_of, Finish, PqzAnonOwed, PqzAnonOwedBy};
+use super::owed::{
+    as_chosen, displayed, owed, sender, tries_of, Finish, PqzAnonOwed, PqzAnonOwedBy,
+};
 use super::pages::{el, token_json, Deposit, Reader, CHAIN_DERIVED, HIDDEN, LANDED, NAMED_ASP};
 use super::paid_second;
 use super::price::{fresh_slots, Later};
@@ -262,6 +264,9 @@ pub(crate) struct Step {
     by: By,
     /// [`words`] of the values confirmed
     shown: Value,
+    /// the second auditor it names
+    #[serde(default)]
+    second: Option<W>,
     /// the last block confirmed for the taxed step B
     until: u64,
     /// none: a restore, no number is given
@@ -1044,6 +1049,7 @@ async fn review(sdk: &Arc<Sdk>, r: PqzAnonTaxPay) -> Result<Arc<PqzAnonTaxReview
         salt: hex(&word_of(step_a, "salt")?),
         shown: words(shown)?,
         terms,
+        second,
         by: By {
             relayer: d.o.relayer,
             fee_recipient: d.o.fee_recipient,
@@ -1306,6 +1312,9 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     if !(second.is_some() || s.nullifier.kind == 3) || a.recipient.0 != payee {
         return Err(SdkError::Argument);
     }
+    // the record is not believed against what was confirmed here: by the row of its step A, or by the payment's record below
+    let named = second.map(|c| (c.ua, c.pay_id));
+    as_chosen(sdk, of, (key, s), named).await?;
     if a.consumed {
         return Ok(PqzAnonTaxNext::Owed(PqzAnonOwed::Landed));
     }
@@ -1345,6 +1354,12 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     let step = kept.as_ref().and_then(|k| k.pool.as_ref());
     let step = step.and_then(|p| p.steps.iter().find(|s| s.salt == salt));
     let step = step.cloned();
+    if let Some(s) = &step {
+        let pay_id = referenced(s.terms.meta, s.terms.seal, false)?.0;
+        if s.second.map(|ua| (ua, pay_id)) != named {
+            return Err(super::pages::node_fault());
+        }
+    }
     let ask = match (&r.terms, &kept) {
         (Some(t), _) => {
             if payee_of(&t.pay, sdk.now())? != payee {
@@ -1556,6 +1571,7 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
         step: Step {
             salt,
             terms,
+            second: second.map(|c| c.ua),
             by,
             shown: now,
             until,

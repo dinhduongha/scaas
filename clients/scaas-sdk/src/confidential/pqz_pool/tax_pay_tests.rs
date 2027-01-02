@@ -200,6 +200,20 @@ impl Paying {
 
     /// The step A `p` sent and written as the contract writes it, and read by a scan; its nullifier.
     async fn land(&mut self, p: &Prepared) -> String {
+        let named = p.t.extra.get("a").map(|a| {
+            let of = |k: &str| word_field(a, k).unwrap().try_into().unwrap();
+            (of("secondAuditorUA"), of("payId"))
+        });
+        self.land_as(p, named, None).await
+    }
+
+    /// The same as a node gives it that names `named` as its second auditor and its reference, and another `salt`.
+    async fn land_as(
+        &mut self,
+        p: &Prepared,
+        named: Option<(W, W)>,
+        other: Option<[u8; 16]>,
+    ) -> String {
         if p.t.paying.get().is_some() {
             self.keep(p).await;
         }
@@ -223,16 +237,14 @@ impl Paying {
             fee: row.fee,
             fee_b: 0,
             fee_l: 0,
-            salt,
+            salt: other.unwrap_or(salt),
             v_memo: [0; 2],
             cw: elem(&word_field(m, "cw").unwrap()),
             w_memo: word_field(m, "wMemo").unwrap().try_into().unwrap(),
             hidden: false,
             paid: None,
         });
-        if let Some(a) = p.t.extra.get("a") {
-            let of = |k: &str| word_field(a, k).unwrap().try_into().unwrap();
-            let named = (of("secondAuditorUA"), of("payId"));
+        if let Some(named) = named {
             self.w.second.insert(key, named);
         }
         self.w.land();
@@ -1303,10 +1315,23 @@ async fn submitted() -> (Paying, String, String) {
 
 /// The same; not `taxed`: a plain withdraw of the same amount.
 async fn submitted_as(taxed: bool) -> (Paying, String, String) {
+    let (mut p, id, a) = submitted_to(taxed, None).await;
+    let nf = p.land(&a).await;
+    (p, id, nf)
+}
+
+/// Its step A sent and not landed yet, with the second auditor and, where it is untaxed, the reference `second`.
+async fn submitted_to(taxed: bool, second: Option<(W, W)>) -> (Paying, String, Arc<Prepared>) {
+    use super::super::paid_second::tests::with_second;
+    use crate::confidential::pqz_second::PqzSecondAuditor;
     use crate::op::{quote::payer_address, ConfirmPayerLink, SubmitPath};
     let mut p = Paying::new(FITS).await;
     let room = |c: &mut crate::ChainProfile| c.tx_gas_cap = Some(1 << 27);
-    p.w.over_edited(&[], rows(FITS), room).await;
+    let gas = with_second(rows(FITS), 5_000_000);
+    if second.is_some() {
+        p.w.with_second(gas.clone()).await;
+    }
+    p.w.over_edited(&[], gas, room).await;
     p.w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
     let payer = native(&p.w.r.seed, 0);
     let account = payer_address(&p.w.sdk, &payer).unwrap().to_string();
@@ -1317,13 +1342,21 @@ async fn submitted_as(taxed: bool) -> (Paying, String, String) {
         fee_b: Some("0".into()),
         fee_l: None,
     };
+    let ua = second.map(|(ua, _)| hex(&ua));
     let a = match taxed {
-        true => p.pay(p.review(ask).await.unwrap(), true).await.unwrap(),
+        true => {
+            let c = ua.clone().map(|ua| B256::from(word32(&ua).unwrap()));
+            if let Some(ua) = c {
+                p.answer(REG, kindOfCall { ua }, 0x0142u32.abi_encode());
+            }
+            ask.second_auditor = ua;
+            p.pay(p.review(ask).await.unwrap(), true).await.unwrap()
+        }
         false => {
             // whom the scripted record pays
             let mut to: Value = serde_json::from_str(&payout_request()).unwrap();
             to["recipient"] = hex(&OTHER).into();
-            let r = PqzAnonWithdraw {
+            let mut r = PqzAnonWithdraw {
                 scan: p.w.r.clone(),
                 note: p.note.0,
                 position: p.note.1,
@@ -1336,8 +1369,16 @@ async fn submitted_as(taxed: bool) -> (Paying, String, String) {
                 confirmed: None,
                 change: None,
                 valid_blocks: 100,
-                second_auditor: None,
+                second_auditor: second.map(|(ua, id)| PqzSecondAuditor {
+                    ua: hex(&ua),
+                    pay_id: Some(hex(&id)),
+                    confirm: None,
+                }),
             };
+            if r.second_auditor.is_some() {
+                let word = p.w.told_of(&r).await.unwrap().confirm;
+                r.second_auditor.as_mut().unwrap().confirm = Some(word);
+            }
             p.w.sdk.confidential().pqz_anon_withdraw(r).await.unwrap()
         }
     };
@@ -1347,8 +1388,7 @@ async fn submitted_as(taxed: bool) -> (Paying, String, String) {
     let link = ConfirmPayerLink { payer: account };
     let id = op.submit_linked(a.clone(), q, link).await.unwrap();
     state::when(&p.w.sdk, &id, |r| r.state == "sent").await;
-    let nf = p.land(&a).await;
-    (p, id, nf)
+    (p, id, a)
 }
 
 /// CLI-SDK-0009: the taxed step B is quoted over its form's rows, the ones its fit was held to, and a `resend` by an own account keeps that
@@ -1681,6 +1721,96 @@ async fn pool_tax_with_a_second_auditor() {
     let f = b.review();
     assert_eq!(shown(&f, "secondAuditor.ua"), Some(hex(&SECOND)));
     assert_eq!(shown(&f, "secondAuditor.cost"), None);
+}
+
+/// SAU-0033, SAU-0039: a node whose record of this wallet's own step A names another second auditor, another reference or none is not
+/// believed: its fault, before that one's key is asked for and with nothing proved; the record as it was made is the control. A taxed
+/// step B is held to its step A's row, whatever salt the record has, and with no row of it left to the payment's record.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_record_that_names_another_second_auditor_is_not_believed() {
+    use super::super::paid_second::tests::SECOND;
+    const THEIRS: W = [0x5d; 32];
+    const REF: W = [0x1d; 32];
+    let fault = super::super::pages::node_fault().code();
+    for (what, taxed, row, named, salt) in [
+        ("as made", false, true, Some((SECOND, REF)), None),
+        ("another", false, true, Some((THEIRS, REF)), None),
+        (
+            "another reference",
+            false,
+            true,
+            Some((SECOND, [3; 32])),
+            None,
+        ),
+        ("none", false, true, None, None),
+        (
+            "another under another salt",
+            false,
+            true,
+            Some((THEIRS, REF)),
+            Some([7; 16]),
+        ),
+        ("as made", true, true, Some((SECOND, [0; 32])), None),
+        ("another", true, true, Some((THEIRS, [0; 32])), None),
+        (
+            "another under another salt",
+            true,
+            true,
+            Some((THEIRS, [0; 32])),
+            Some([7; 16]),
+        ),
+        ("as made", true, false, Some((SECOND, [0; 32])), None),
+        ("another", true, false, Some((THEIRS, [0; 32])), None),
+        ("another reference", true, false, Some((SECOND, REF)), None),
+    ] {
+        let id = if taxed { [0; 32] } else { REF };
+        let (mut p, op, a) = submitted_to(taxed, Some((SECOND, id))).await;
+        let pk = wallet(OWNER).pqz_key_version(0, 2, 1).unwrap().pk();
+        p.w.keyed_own(THEIRS, 0x5d, &pk);
+        let ua = B256::from(THEIRS);
+        p.answer(REG, kindOfCall { ua }, 0x0142u32.abi_encode());
+        if !row {
+            // none that says it is of this note, or of this payment
+            let mut r = state::row(&p.w.sdk, &op).await.unwrap();
+            (r.pqz_pool, r.payment) = (None, None);
+            state::force(&p.w.sdk, &r).await.unwrap();
+        }
+        let nf = p.land_as(&a, named, salt).await;
+        traced(&p.w.node);
+        let made = p.proofs();
+        let got = match taxed {
+            true => {
+                let next = PqzAnonTaxContinue {
+                    // given again, a changed second auditor would only be shown
+                    terms: row.then(|| terms(NET, DUE)),
+                    ..p.on(&nf)
+                };
+                p.next(next).await.map(|_| ())
+            }
+            false => {
+                let by = PqzAnonOwedBy::Anyone {
+                    linked: true,
+                    fee_recipient: None,
+                };
+                let c = p.w.sdk.confidential();
+                let o = c.pqz_anon_withdraw_owed(p.w.r.clone(), nf, by, 100);
+                o.await.map(|_| ())
+            }
+        };
+        let of_it = hex(&THEIRS)[2..].to_owned();
+        let asked = traced(&p.w.node);
+        assert!(
+            !asked.iter().any(|r| r.to_string().contains(&of_it)),
+            "{what}, taxed {taxed}, row {row}"
+        );
+        match what == "as made" {
+            true => assert_eq!(code(got), "ok", "{what}, taxed {taxed}, row {row}"),
+            false => {
+                assert_eq!(code(got), fault, "{what}, taxed {taxed}, row {row}");
+                assert_eq!(p.proofs(), made, "{what}");
+            }
+        }
+    }
 }
 
 /// SAU-0070: on a token with the taxed way out, an untaxed step A with a second auditor says when that one does not fit the chain, and is not
