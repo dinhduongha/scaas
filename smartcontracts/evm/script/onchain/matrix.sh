@@ -37,6 +37,7 @@
 # a heartbeat every 30 s; public ids only: chain id, addresses, tx hashes); every step's full output goes to the
 # git-ignored runs/…/matrix-<target>.log. Never a key or a mnemonic.
 set -eu
+python3 -I script/deploybook.py both-max-payees >/dev/null # SAU-0022: the PQZ releases' payee cap, refused before any send
 command -v anvil >/dev/null || PATH=$HOME/.foundry/bin:$PATH
 if [ "${1:-}" != --one ]; then
     [ $# -ge 1 ] || {

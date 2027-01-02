@@ -2115,7 +2115,9 @@ Exported by the prover (`clients/zether-prover/vectors/`, copied into `smartcont
   of the contracts' `kat.py` files (`tests/s2_crosscheck.rs`).
 
 In `smartcontracts/vectors/zether/` (cross-language rows): `state.json` (storage words of a token, written by
-`test/zether/ZetherStateVectors.t.sol`; its `epochs` section holds the shared auditor's entries and a listed auditor's) and
+`test/zether/ZetherStateVectors.t.sol`; its `epochs` section holds the shared auditor's entries and a listed auditor's),
+`state_second_auditor.json` (the storage words of the entries with a second auditor, written by
+`test/zether/ZetherSecondAuditorStateVectors.t.sol`; readers in the [vectors' README](../../smartcontracts/vectors/README.md)) and
 `auditor_pop.json` (the auditor's proofs of possession over `AuditorConsent` and `AuditorListConsent`, and the binding word of
 a direct payment that names its auditor; written by `zether-cli auditor-pop`).
 

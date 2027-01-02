@@ -920,6 +920,20 @@ void main() {
         reason: r['name'] as String,
       );
     }
+    // SAU-0038: the auditor's read of a payment with a second auditor (the other readers have no door here)
+    final second = load_('../zether/state_second_auditor.json');
+    List of(String k) => [
+      for (final r in second[k] as List)
+        if (r['cmd'] == 'auditorRead') r,
+    ];
+    expect([of('reads').length, of('refused').length], [2, 2]);
+    Future<String> read(r) => auds[r['key']]!.call(cmd: 'auditorRead', requestJson: jsonEncode(r['request']));
+    for (final r in of('reads')) {
+      expect(jsonDecode(await read(r)), r['answer'], reason: r['name'] as String);
+    }
+    for (final r in of('refused')) {
+      expect(await code(() => read(r)), r['error'], reason: r['name'] as String);
+    }
   });
 
   // T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge

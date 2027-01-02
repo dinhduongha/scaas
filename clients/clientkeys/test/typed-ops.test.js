@@ -446,6 +446,32 @@ test("calldata decodes to the message: selector of the full signature, every par
   }
 });
 
+// CTR-PQZ-0082: a `HASH` token takes each PQZ operation without its proof; the signature binds the empty bytes, the verdict the hash
+test("the rows without their proof: the digest, the calldata, the verdict's hash of the proof left out", () => {
+  const H = vectors("typed_ops_pqz_hash.json");
+  assert.deepEqual([H.key, H.context], [V.key, V.context]);
+  const withProof = rows().filter(([, r]) => r.message.proof !== undefined && r.domains.pqz?.abi);
+  assert.deepEqual(Object.keys(H.ops).sort(), withProof.map(([name]) => name).sort());
+  for (const [name, twin] of withProof) {
+    const r = H.ops[name];
+    const d = r.domains.pqz;
+    assert.deepEqual(r.message, { ...twin.message, proof: "0x" }, name);
+    assert.equal(r.proof, twin.message.proof, name);
+    const td = builders[`${bld(name)}TypedData`]({ ...domainOf(r, d), message: r.message });
+    assert.equal(hex(hashStruct(td.types, prim(name), td.message)), r.structHash, name);
+    assert.equal(hex(hashTypedData(td)), d.digest, name);
+    assert.notEqual(d.digest, twin.domains.pqz.digest, `${name}: another signature than with the proof`);
+    const v = d.extra.pqzVerdict.pqzVerdict;
+    assert.equal(v.proofHash, hex(keccak_256(fromHex(r.proof))), name);
+    assert.equal(hex(builders[`${bld(name)}Calldata`](td, d.signature, d.extra)), d.calldata, name);
+    assert.deepEqual(
+      norm(decodeList(paramTypes(d.abi), fromHex(d.calldata).subarray(4))),
+      norm(expectedCall(name, r, d)),
+      name,
+    );
+  }
+});
+
 test("the overloads: selectors from the full signature; the merged entries take the mtx names, UAEnvelope and UASig", () => {
   const env = "(address,uint256,uint256,uint256,uint32,address,uint256,address)";
   const uaEnv = "(bytes32,uint256,uint256,uint256,uint32,address,uint256,address)";

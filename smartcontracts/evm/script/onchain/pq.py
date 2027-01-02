@@ -293,6 +293,7 @@ def create_cfg(sd, fac, kind, name, sym, legs, feat, salt, conf=None, reg=None, 
     lg = next(x for x in r["logs"] if x["address"].lower() == fac.lower())
     t = "0x" + lg["topics"][1][-40:]
     E.log(f"      {sym} at {t}")
+    E.check_both_max(t, kind, sym)
     if conf and conf[7] == 1 and conf[13] == 1:  # OFFCHAIN, its own key: the holders' records of it
         records(PQX[0], sd, t, HOLDERS)
     return t

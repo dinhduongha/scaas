@@ -999,6 +999,23 @@ static void zether_words() {
         CHECK(code_of([&] { (r["key"] == "dave" ? dave : aud).call("auditorRead", r["request"].dump()); }) ==
                   r["error"].get<std::string>(),
               r["name"].get<std::string>());
+    // SAU-0038: the auditor's read of a payment with a second auditor (the other readers have no door here)
+    json second = load_json(std::string(SCAAS_UA_VECTORS_DIR) + "/../zether/state_second_auditor.json");
+    int reads = 0, refused = 0;
+    auto read = [&](const json &r) {
+        return (r["key"] == "dave" ? dave : aud).call("auditorRead", r["request"].dump());
+    };
+    for (auto &r : second["reads"])
+        if (r["cmd"] == "auditorRead") {
+            CHECK(json::parse(read(r)) == r["answer"], r["name"].get<std::string>());
+            ++reads;
+        }
+    for (auto &r : second["refused"])
+        if (r["cmd"] == "auditorRead") {
+            CHECK(code_of([&] { read(r); }) == r["error"].get<std::string>(), r["name"].get<std::string>());
+            ++refused;
+        }
+    CHECK(reads == 2 && refused == 2, "the auditor's rows of a payment with a second auditor");
 }
 
 // T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge

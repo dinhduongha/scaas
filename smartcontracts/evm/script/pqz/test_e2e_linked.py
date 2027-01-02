@@ -310,7 +310,7 @@ def test_pin_release_is_the_sets_build():
         e2e.pin_release(t, set_sol)
         assert e2e.PIN["WrappedPqzToken"]["object"] == "0x" + b"WrappedPqzToken".hex() and len(e2e.PIN) == 10
         for n, sf in (("NormalPqzRegulatedToken",) * 2, ("M12", "Mods")):
-            put(n, sf, False, src + "// another set\n")
+            put(n, sf, n in e2e.RELEASE_FACES, src + "// another set\n")
             e2e.PIN.clear()
             try:
                 e2e.pin_release(t, set_sol)
@@ -318,7 +318,7 @@ def test_pin_release_is_the_sets_build():
             except SystemExit as x:
                 err = str(x)
             assert err.startswith("RELEASE_BUILD_OF_ANOTHER_SET") and n in err and not e2e.PIN, (n, err)
-            put(n, sf, False)
+            put(n, sf, n in e2e.RELEASE_FACES)
         put("WrappedPqzToken", "WrappedPqzToken", False)
         try:
             e2e.pin_release(t, set_sol)
