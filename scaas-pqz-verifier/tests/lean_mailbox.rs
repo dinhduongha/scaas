@@ -314,14 +314,16 @@ async fn json_and_abi_row_two_row_ids_one_record() {
 #[tokio::test]
 async fn disclosure_row_skipped_no_record_no_result_row() {
     let (st, proof) = vector("DISCLOSE-RECEIVER", None);
-    let q = by(disclosure(&st, &proof, 0, 1, 2, C), C);
-    let p = Post::new(world(&st, &[]));
-    p.a.leave(&text(&row(&q))).await;
-    p.pass(0).await;
-    p.publish().await;
-    assert_eq!((p.a.rows().await, p.l.asked(), p.proofs()), (0, 0, 0));
-    assert_eq!(p.l.left(&q).await, None);
-    assert_eq!(p.a.put().len(), 0);
+    let twin = disclosure_2((&st, &proof), (0, 1, 0), 2, C);
+    for q in [by(disclosure(&st, &proof, 0, 1, 2, C), C), twin] {
+        let p = Post::new(world(&st, &[]));
+        p.a.leave(&text(&row(&q))).await;
+        p.pass(0).await;
+        p.publish().await;
+        assert_eq!((p.a.rows().await, p.l.asked(), p.proofs()), (0, 0, 0));
+        assert_eq!(p.l.left(&q).await, None);
+        assert_eq!(p.a.put().len(), 0);
+    }
 }
 
 #[tokio::test]

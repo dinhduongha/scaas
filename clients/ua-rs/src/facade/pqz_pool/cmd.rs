@@ -1643,7 +1643,12 @@ fn sign_verify(f: &F<'_>, h: &PqzPoolHandles<'_>, own: Option<&PqzPoolSpend>) ->
             auditor = opt_reader(&x, "auditor")?;
             let (rules, to, auditor) = (rules(&x)?, to.get(), auditor.as_ref().map(ReaderKey::get));
             match (name, x.opt("stepA")) {
-                ("hidden", None) => PqzPoolVerifyOf::Hidden { rules, to, auditor },
+                ("hidden", None) => PqzPoolVerifyOf::Hidden {
+                    rules,
+                    to,
+                    auditor,
+                    second: None,
+                },
                 ("stepB", Some(_)) => PqzPoolVerifyOf::StepB {
                     rules,
                     to,

@@ -816,7 +816,7 @@ pub(super) struct PaidCt<'a> {
 }
 
 /// The struct a payout with the second auditor is proved over: its twin's `op` with C's words.
-fn with_words<const N: usize>(op: &Value, words: [(&str, Value); N]) -> Value {
+pub(super) fn with_words<const N: usize>(op: &Value, words: [(&str, Value); N]) -> Value {
     let mut op = op.clone();
     for (k, v) in words {
         op[k] = v;

@@ -1,0 +1,4 @@
+# 6 mutants at commit fcfe9662e (name | outcome | test)
+tax-entry-checked-with-pqz-auths-digest | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_subject tax_request_admission
+tax-id-not-read-at-step-3 | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_subject tax_id_is_read_from_the_token
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

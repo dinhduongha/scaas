@@ -2166,8 +2166,10 @@ It refuses what the contract refuses, by the same names. A verdict under one id 
   `secondAuditorOf(entryRef)` at the pinned block names the subject, so on an entry with C only (`SUBJECT_MISMATCH`
   otherwise). On a token without the opening `kind` 3 (`SECOND_AUDITOR`) takes role 4 and no other, and role 4 no
   other kind; on an opening token the one kind `SENDER_S` takes any of the four roles, C holding the leg's seed. On
-  a pool payout with C, which has no sender, the subject is the leg-0 receiver, the auditor where the entry has its
-  copies, or C.
+  a pool payout with C, which has no sender, the subject is the owner of the leg the disclosure names, the auditor
+  where the entry has its copies, or C. The owner is the one `secondAuditorLeg` gives for that leg: the receiver of
+  leg 0 on a single payout, and on a taxed payout the payee, the tax account or the fee payee by the leg
+  ([PPX-0063](2026-12-22-pqz-pool-taxed-payment.md#PPX-0063)); a leg the entry does not have names no subject.
 - **Every read of an entry** (the receiver's leg for role 2, the copies for roles 3 and 4) takes the two
   second-auditor words first and reads the layout they name (SAU-0038), never the built reader on a blob of this
   spec.

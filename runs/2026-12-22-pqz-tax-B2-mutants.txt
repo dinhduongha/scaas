@@ -18,3 +18,6 @@ the-record-read-outside-the-agreement | killed | CARGO_INCREMENTAL=0 ../scripts/
 a-struct-as-an-array | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_request_shape_http
 a-null-as-an-absent-field | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_request_shape_http
 18 mutants, 18 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# B2 mutants at commit fcfe9662e (name | outcome | test)
+the-verdict-under-the-ordinary-id | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_verdict_id
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
