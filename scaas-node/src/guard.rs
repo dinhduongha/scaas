@@ -6564,6 +6564,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             limit,
             amsterdam: true,
             base_fee: None,
+            linea: None,
         };
         let cap = total_cap(u64::MAX, ams(200_000_000));
         assert_eq!(gas_limit(100_000, 0, cap), 120_000);
@@ -6598,6 +6599,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             limit: 200_000_000,
             amsterdam: false,
             base_fee: None,
+            linea: None,
         };
         assert_eq!(
             total_cap(50_000_000, osaka),
